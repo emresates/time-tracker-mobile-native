@@ -173,3 +173,22 @@ export function AppIconPicker({ label, value, onChange, color }: { label: string
     </View>
   );
 }
+
+/** Integer stepper, e.g. "every 2 weeks" or "10 times". */
+export function AppNumberStepper({ label, value, onChange, min = 1, max = 999, format }: {
+  label: string; value: number; onChange: (value: number) => void; min?: number; max?: number; format?: (value: number) => string;
+}) {
+  const { colors, radius } = useTheme();
+  const { t } = useTranslation();
+  const set = (next: number) => { haptics.selection(); onChange(Math.max(min, Math.min(max, next))); };
+  return (
+    <View style={{ gap: 8 }}>
+      <AppText variant="footnote" weight="semibold" tone="secondary">{label}</AppText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, padding: 6 }}>
+        <Stepper icon={Minus} label={t('common.decrease')} onPress={() => set(value - 1)} disabled={value <= min} />
+        <AppText variant="headline" align="center" style={{ flex: 1 }} tabular accessibilityLiveRegion="polite">{format ? format(value) : String(value)}</AppText>
+        <Stepper icon={Plus} label={t('common.increase')} onPress={() => set(value + 1)} disabled={value >= max} />
+      </View>
+    </View>
+  );
+}

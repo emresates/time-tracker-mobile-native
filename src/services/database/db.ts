@@ -98,6 +98,39 @@ const migrations: ((db: SQLiteDatabase) => Promise<void>)[] = [
       CREATE INDEX IF NOT EXISTS entries_by_task ON entities(owner_id, entity_type, deleted, task_ref);
     `);
   },
+  // 3: recurring planner series (RRULE subset as JSON) and per-occurrence exceptions (skip, time change, done).
+  async db => {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS planner_series (
+        owner_id TEXT NOT NULL,
+        id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        notes TEXT,
+        start_date TEXT NOT NULL,
+        start_minute INTEGER NOT NULL,
+        duration_minutes INTEGER NOT NULL,
+        rule TEXT NOT NULL,
+        color TEXT,
+        project_id TEXT,
+        category_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS planner_exceptions (
+        owner_id TEXT NOT NULL,
+        series_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        skipped INTEGER NOT NULL DEFAULT 0,
+        completed INTEGER NOT NULL DEFAULT 0,
+        start_minute INTEGER,
+        duration_minutes INTEGER,
+        title TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, series_id, date)
+      );
+    `);
+  },
 ];
 
 /** The first release kept day plans in a separate file keyed by the account id. Carry them over once. */
@@ -274,7 +307,7 @@ export function wipeOwner(ownerId: string, scope: 'synced' | 'everything' = 'syn
   return writeTransaction(async tx => {
     for (const table of syncedTables) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
     if (scope === 'everything') {
-      await tx.runAsync('DELETE FROM planner_items WHERE owner_id = ?', ownerId);
+      for (const table of ['planner_items', 'planner_series', 'planner_exceptions']) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
       await tx.runAsync('DELETE FROM kv WHERE key LIKE ?', `user:${ownerId}:%`);
     } else {
       const keep = localOnlyKeys.map(name => `user:${ownerId}:${name}`);

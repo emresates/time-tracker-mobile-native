@@ -22,11 +22,12 @@ import { haptics } from '@/utils/haptics';
 type PlannerView = 'day' | 'week' | 'month' | 'agenda';
 
 export default function Planner() {
-  const params = useLocalSearchParams<{ date?: string }>();
-  return <PlannerScreen key={params.date ?? 'today'} initial={params.date ? fromDayKey(params.date) : startOfDay(new Date())} />;
+  const params = useLocalSearchParams<{ date?: string; view?: string }>();
+  const view = (['day', 'week', 'month', 'agenda'] as const).find(value => value === params.view) ?? 'day';
+  return <PlannerScreen key={`${params.date ?? 'today'}-${view}`} initial={params.date ? fromDayKey(params.date) : startOfDay(new Date())} initialView={view} />;
 }
 
-function PlannerScreen({ initial }: { initial: Date }) {
+function PlannerScreen({ initial, initialView }: { initial: Date; initialView: PlannerView }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors, spacing } = useTheme();
@@ -34,7 +35,7 @@ function PlannerScreen({ initial }: { initial: Date }) {
   const weekStartsOn = useWeekStart();
   const lookups = useLookups();
   const start = useStartTimer();
-  const [view, setView] = useState<PlannerView>('day');
+  const [view, setView] = useState<PlannerView>(initialView);
   const [anchor, setAnchor] = useState(initial);
 
   // One query window covering what the current view shows (plus the previous day for items crossing midnight).
@@ -49,11 +50,11 @@ function PlannerScreen({ initial }: { initial: Date }) {
   const tasks = useTasks();
   const weekItems = usePlannerItems(dayKey(startOfWeek(anchor, { weekStartsOn })), dayKey(addDays(startOfWeek(anchor, { weekStartsOn }), 6)));
 
-  const toggle = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item.id, !item.completed));
+  const toggle = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item, !item.completed));
   const move = (item: PlannerItem, startMinute: number, durationMinutes: number) => {
     // Optimistic: update the cached rows immediately, then persist.
     client.setQueriesData<PlannerItem[]>({ queryKey: ['planner'] }, rows => rows?.map(row => row.id === item.id ? { ...row, startMinute, durationMinutes } : row));
-    movePlannerItem(item.id, item.date, startMinute, durationMinutes)
+    movePlannerItem(item, startMinute, durationMinutes)
       .catch(error => showToast(errorMessage(error, t), { tone: 'error' }))
       .finally(() => { void client.invalidateQueries({ queryKey: ['planner'] }); });
   };

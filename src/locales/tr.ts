@@ -185,6 +185,31 @@ export const tr: Translations = {
     allDayTask: 'Görev bitişi', conflict: 'Çakışıyor', endsNextDay: 'ertesi gün biter', range: '{{from}} – {{to}}',
     localOnly: 'Planlayıcı blokları bu cihazda saklanır. Eşitlenmeleri için sunucuda planlayıcı API’si gerekir.',
   },
+  recurrence: {
+    repeat: 'Tekrar', recurring: 'Tekrarlanıyor', onDays: 'Şu günlerde', ends: 'Bitiş', every: 'Sıklık', untilDate: 'Son tarih', occurrences: 'Tekrar sayısı',
+    and: 've', completedThisDay: 'Bu gün tamamlandı', occurrenceOf: '{{date}} tekrarı',
+    presets: {
+      none: 'Tekrarlanmaz', daily: 'Her gün', weekdays: 'Hafta içi her gün (Pzt–Cum)', weekends: 'Her hafta sonu',
+      weekly: 'Her hafta {{day}}', monthly: 'Her ayın {{day}}. günü', yearly: 'Her yıl {{date}}', custom: 'Özel…',
+    },
+    units: { day: 'Gün', week: 'Hafta', month: 'Ay', year: 'Yıl' },
+    intervalHint: {
+      daily_one: 'her gün', daily_other: '{{count}} günde bir', weekly_one: 'her hafta', weekly_other: '{{count}} haftada bir',
+      monthly_one: 'her ay', monthly_other: '{{count}} ayda bir', yearly_one: 'her yıl', yearly_other: '{{count}} yılda bir',
+    },
+    endModes: { never: 'Hiç', until: 'Tarihte', count: 'Sayıda' },
+    summary: {
+      daily_one: 'Her gün', daily_other: '{{count}} günde bir',
+      weekly_one: 'Her {{days}}', weekly_other: '{{count}} haftada bir {{days}}',
+      weekdays: 'Hafta içi her gün', weekends: 'Her cumartesi ve pazar',
+      monthly_one: 'Her ayın {{day}}. günü', monthly_other: '{{count}} ayda bir, ayın {{day}}. günü',
+      yearly_one: 'Her yıl {{date}}', yearly_other: '{{count}} yılda bir, {{date}}',
+      until: '{{date}} tarihine kadar', times_one: '{{count}} kez', times_other: '{{count}} kez',
+    },
+    saveTitle: 'Tekrarlanan bloğu kaydet', deleteTitle: 'Tekrarlanan bloğu sil',
+    scopeMessage: 'Bu değişiklik hangi bloklara uygulansın?',
+    scopes: { this: 'Yalnızca bu', following: 'Bu ve sonrakiler', all: 'Serinin tümü' },
+  },
   track: {
     projects: 'Projeler', recent: 'Son kayıtlar', todayTotal: 'Bugün {{value}}',
     historyHint: 'Takip ettiğin her şeyi filtrele, düzenle ve incele.', categoriesHint: 'Süreni projeler arasında grupla.',

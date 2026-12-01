@@ -60,7 +60,7 @@ export default function Today() {
   const lookups = useLookups();
   const layout = useTodayLayout();
   const start = useStartTimer();
-  const togglePlan = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item.id, !item.completed));
+  const togglePlan = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item, !item.completed));
 
   const entryList = entries.data;
   const taskList = tasks.data;
@@ -158,7 +158,7 @@ export default function Today() {
                   onPress={() => router.push({ pathname: '/planner/edit', params: { id: row.plan.id } })}>
                   <AppText numberOfLines={1} strike={row.plan.completed} tone={row.plan.completed ? 'secondary' : 'primary'}>{row.plan.title}</AppText>
                   <AppText variant="footnote" tone="secondary">
-                    {formatMinuteOfDay(row.plan.startMinute)} – {formatMinuteOfDay((row.plan.startMinute + row.plan.durationMinutes) % 1440)} · {t('today.plannedBadge')}
+                    {formatMinuteOfDay(row.plan.startMinute)} – {formatMinuteOfDay((row.plan.startMinute + row.plan.durationMinutes) % 1440)} · {row.plan.seriesId ? t('recurrence.recurring') : t('today.plannedBadge')}
                   </AppText>
                 </Pressable>
                 <AppIconButton icon={Play} label={t('planner.startTimer')} size={17} variant="tinted"

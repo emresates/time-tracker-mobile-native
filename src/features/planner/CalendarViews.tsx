@@ -220,6 +220,7 @@ export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggl
                   <AppText variant="footnote" tone="secondary" tabular>
                     {formatMinuteOfDay(plan.startMinute)} – {formatMinuteOfDay((plan.startMinute + plan.durationMinutes) % 1440)}
                     {plan.startMinute + plan.durationMinutes > 1440 ? ` · ${t('planner.endsNextDay')}` : ''}
+                    {plan.seriesId ? ` · ${t('recurrence.recurring')}` : ''}
                   </AppText>
                 </Pressable>
                 {conflicts.has(plan.id) ? (

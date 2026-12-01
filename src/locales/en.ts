@@ -183,6 +183,31 @@ export const en = {
     allDayTask: 'Task due', conflict: 'Overlaps', endsNextDay: 'ends the next day', range: '{{from}} – {{to}}',
     localOnly: 'Planner blocks are stored on this device. Syncing them needs a planner API on the server.',
   },
+  recurrence: {
+    repeat: 'Repeat', recurring: 'Repeats', onDays: 'On these days', ends: 'Ends', every: 'Every', untilDate: 'Last date', occurrences: 'Number of times',
+    and: 'and', completedThisDay: 'Completed on this day', occurrenceOf: 'Occurrence on {{date}}',
+    presets: {
+      none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday (Mon–Fri)', weekends: 'Every weekend',
+      weekly: 'Every week on {{day}}', monthly: 'Every month on day {{day}}', yearly: 'Every year on {{date}}', custom: 'Custom…',
+    },
+    units: { day: 'Days', week: 'Weeks', month: 'Months', year: 'Years' },
+    intervalHint: {
+      daily_one: 'every day', daily_other: 'every {{count}} days', weekly_one: 'every week', weekly_other: 'every {{count}} weeks',
+      monthly_one: 'every month', monthly_other: 'every {{count}} months', yearly_one: 'every year', yearly_other: 'every {{count}} years',
+    },
+    endModes: { never: 'Never', until: 'On date', count: 'After' },
+    summary: {
+      daily_one: 'Every day', daily_other: 'Every {{count}} days',
+      weekly_one: 'Every {{days}}', weekly_other: 'Every {{count}} weeks on {{days}}',
+      weekdays: 'Every weekday', weekends: 'Every Saturday and Sunday',
+      monthly_one: 'Monthly on day {{day}}', monthly_other: 'Every {{count}} months on day {{day}}',
+      yearly_one: 'Every year on {{date}}', yearly_other: 'Every {{count}} years on {{date}}',
+      until: 'until {{date}}', times_one: '{{count}} time', times_other: '{{count}} times',
+    },
+    saveTitle: 'Save recurring block', deleteTitle: 'Delete recurring block',
+    scopeMessage: 'Apply this to which blocks?',
+    scopes: { this: 'Only this one', following: 'This and following', all: 'All in the series' },
+  },
   track: {
     projects: 'Projects', recent: 'Recent entries', todayTotal: 'Today {{value}}',
     historyHint: 'Filter, edit and review everything you tracked.', categoriesHint: 'Group time across projects.',

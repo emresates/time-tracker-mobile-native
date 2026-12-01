@@ -1,19 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Play, Trash2 } from 'lucide-react-native';
+import { Play, Repeat, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import {
   AppBanner, AppButton, AppColorPicker, AppDateTimeField, AppDurationPicker, AppInput, AppScreen, AppSelect, AppSwitch, AppText,
-  AppTextArea, confirmAction, InlineError, SkeletonList,
+  AppTextArea, InlineError, SkeletonList,
 } from '@/components/ui';
 import { useCategories, useProjects } from '@/features/data/hooks';
-import { deletePlannerItem, savePlannerItem, usePlannerItem, type PlannerInput, type PlannerItem } from '@/features/planner/repository';
+import { useWeekStart } from '@/features/data/lookups';
+import { normalizeRule, type RecurrenceRule } from '@/features/planner/recurrence';
+import { RecurrenceSection } from '@/features/planner/RecurrenceSection';
+import {
+  deletePlannerItem, savePlannerItem, usePlannerItem, type EditScope, type PlannerInput, type PlannerItem,
+} from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, fromDayKey } from '@/utils/dates';
-import { formatMinuteOfDay } from '@/utils/format';
+import { formatDate, formatMinuteOfDay } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 
 export default function EditPlannerItem() {
@@ -26,6 +31,21 @@ export default function EditPlannerItem() {
   return <PlannerForm key={existing.data?.id ?? 'new'} item={existing.data ?? undefined} date={params.date} minute={params.minute} />;
 }
 
+const sameRule = (a: RecurrenceRule | null, b: RecurrenceRule | null, startDate: string) =>
+  JSON.stringify(a ? normalizeRule(a, startDate) : null) === JSON.stringify(b ? normalizeRule(b, startDate) : null);
+
+/** Asks which occurrences a change applies to, like calendar apps do. Resolves null when cancelled. */
+function askScope(t: ReturnType<typeof useTranslation>['t'], title: string, allowThis: boolean) {
+  return new Promise<EditScope | null>(resolve => {
+    Alert.alert(title, t('recurrence.scopeMessage'), [
+      ...(allowThis ? [{ text: t('recurrence.scopes.this'), onPress: () => resolve('this' as const) }] : []),
+      { text: t('recurrence.scopes.following'), onPress: () => resolve('following') },
+      { text: t('recurrence.scopes.all'), onPress: () => resolve('all') },
+      { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
+    ]);
+  });
+}
+
 function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string; minute?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -33,39 +53,70 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
   const client = useQueryClient();
   const projects = useProjects();
   const categories = useCategories();
+  const weekStartsOn = useWeekStart();
   const start = useStartTimer();
-  const params = { id: item?.id };
   const [form, setForm] = useState<PlannerInput>(() => item ?? {
     title: '', notes: null, date: date ?? dayKey(new Date()),
     startMinute: Math.min(1425, Math.max(0, Number(minute ?? 540) || 540)), durationMinutes: 60,
     color: 'blue', projectId: null, categoryId: null, completed: false,
   });
+  const [rule, setRule] = useState<RecurrenceRule | null>(item?.rule ?? null);
   const [titleError, setTitleError] = useState<string>();
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<PlannerInput>) => setForm(current => ({ ...current, ...patch }));
+  const recurring = !!item?.seriesId;
 
   const startDate = fromDayKey(form.date);
   const startTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), Math.floor(form.startMinute / 60), form.startMinute % 60);
   const endMinute = form.startMinute + form.durationMinutes;
 
+  const done = async () => {
+    await client.invalidateQueries({ queryKey: ['planner'] });
+    router.back();
+  };
+
   const save = async () => {
     if (!form.title.trim()) { setTitleError(t('validation.required')); return; }
+    let scope: EditScope = 'all';
+    if (recurring) {
+      // A different rule cannot apply to a single date, so "only this" is offered only for content/time changes.
+      const choice = await askScope(t, t('recurrence.saveTitle'), sameRule(rule, item?.rule ?? null, form.date));
+      if (!choice) return;
+      scope = choice;
+    }
     setSaving(true);
     try {
-      await savePlannerItem(form, params.id);
-      await client.invalidateQueries({ queryKey: ['planner'] });
+      await savePlannerItem(form, rule, item, scope);
       haptics.success();
-      router.back();
+      await done();
     } catch (err) { setError(err); } finally { setSaving(false); }
   };
 
+  const remove = async () => {
+    if (!item) return;
+    const scope = recurring ? await askScope(t, t('recurrence.deleteTitle'), true) : await new Promise<EditScope | null>(resolve => {
+      Alert.alert(t('planner.deleteTitle'), item.title, [
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
+        { text: t('common.delete'), style: 'destructive', onPress: () => resolve('all') },
+      ]);
+    });
+    if (!scope) return;
+    try { await deletePlannerItem(item, scope); await done(); } catch (err) { setError(err); }
+  };
+
   return (
-    <AppScreen back="close" title={params.id ? t('planner.edit') : t('planner.add')}
-      footer={<AppButton label={t('common.save')} size="lg" loading={saving} onPress={save} fullWidth />}>
-      <AppInput label={t('fields.title')} value={form.title} onChangeText={title => { set({ title }); setTitleError(undefined); }} maxLength={120} error={titleError} autoFocus={!params.id} />
+    <AppScreen back="close" title={item ? t('planner.edit') : t('planner.add')}
+      footer={<AppButton label={t('common.save')} size="lg" loading={saving} onPress={() => void save()} fullWidth />}>
+      <AppInput label={t('fields.title')} value={form.title} onChangeText={title => { set({ title }); setTitleError(undefined); }} maxLength={120} error={titleError} autoFocus={!item} />
+      {recurring ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Repeat size={15} color={theme.colors.primary} />
+          <AppText variant="footnote" tone="secondary">{t('recurrence.occurrenceOf', { date: formatDate(startDate, 'long') })}</AppText>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <AppDateTimeField label={t('fields.date')} mode="date" value={startDate} onChange={date => set({ date: dayKey(date) })} />
+        {recurring ? null : <AppDateTimeField label={t('fields.date')} mode="date" value={startDate} onChange={next => set({ date: dayKey(next) })} />}
         <AppDateTimeField label={t('fields.start')} mode="time" value={startTime}
           onChange={time => set({ startMinute: Math.round((time.getHours() * 60 + time.getMinutes()) / 5) * 5 % 1440 })} />
       </View>
@@ -74,33 +125,30 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
       <AppText variant="footnote" tone="secondary">
         {t('planner.range', { from: formatMinuteOfDay(form.startMinute), to: formatMinuteOfDay(endMinute % 1440) })}{endMinute > 1440 ? ` · ${t('planner.endsNextDay')}` : ''}
       </AppText>
+      <RecurrenceSection rule={rule} onChange={setRule} startDate={form.date} startMinute={form.startMinute}
+        durationMinutes={form.durationMinutes} weekStartsOn={weekStartsOn} />
       <AppSelect label={t('fields.project')} value={form.projectId} noneLabel={t('fields.noProject')} searchable onChange={projectId => {
-        const project = projects.data?.find(item => item.id === projectId);
+        const project = projects.data?.find(entry => entry.id === projectId);
         set({ projectId, color: project?.data.color ?? form.color });
-      }} options={(projects.data ?? []).filter(item => !item.isArchived || item.id === form.projectId).map(item => ({ value: item.id, label: item.data.name, color: theme.entityColor(item.data.color) }))} />
+      }} options={(projects.data ?? []).filter(entry => !entry.isArchived || entry.id === form.projectId).map(entry => ({ value: entry.id, label: entry.data.name, color: theme.entityColor(entry.data.color) }))} />
       <AppSelect label={t('fields.category')} value={form.categoryId} noneLabel={t('fields.noCategory')} onChange={categoryId => set({ categoryId })}
-        options={(categories.data ?? []).filter(item => !item.data.isArchived || item.id === form.categoryId).map(item => ({ value: item.id, label: item.data.name, color: theme.entityColor(item.data.color) }))} />
+        options={(categories.data ?? []).filter(entry => !entry.data.isArchived || entry.id === form.categoryId).map(entry => ({ value: entry.id, label: entry.data.name, color: theme.entityColor(entry.data.color) }))} />
       <AppColorPicker label={t('fields.color')} value={form.color} onChange={color => set({ color })} />
       <AppTextArea label={t('fields.notes')} value={form.notes ?? ''} onChangeText={notes => set({ notes })} maxLength={2000} />
-      {params.id ? (
+      {item ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText>{t('planner.completed')}</AppText>
+          <AppText>{recurring ? t('recurrence.completedThisDay') : t('planner.completed')}</AppText>
           <AppSwitch label={t('planner.completed')} value={!!form.completed} onValueChange={completed => set({ completed })} />
         </View>
       ) : null}
       <AppBanner message={t('planner.localOnly')} />
       <InlineError error={error} />
-      {params.id ? (
+      {item ? (
         <View style={{ gap: 10 }}>
           <AppButton label={t('planner.startTimer')} icon={Play} variant="tinted" onPress={() => {
             void start({ description: form.title.trim() || null, projectId: form.projectId, categoryId: form.categoryId }).then(ok => { if (ok) router.back(); });
           }} />
-          <AppButton label={t('planner.delete')} icon={Trash2} variant="destructive" onPress={() => confirmAction({
-            title: t('planner.deleteTitle'), message: form.title, confirmLabel: t('common.delete'), cancelLabel: t('common.cancel'),
-            onConfirm: () => {
-              void deletePlannerItem(params.id!).then(() => client.invalidateQueries({ queryKey: ['planner'] })).then(() => router.back(), setError);
-            },
-          })} />
+          <AppButton label={t('planner.delete')} icon={Trash2} variant="destructive" onPress={() => void remove()} />
         </View>
       ) : null}
     </AppScreen>

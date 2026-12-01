@@ -1,4 +1,4 @@
-import { Check, Play } from 'lucide-react-native';
+import { Check, Play, Repeat } from 'lucide-react-native';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, PanResponder, Pressable, ScrollView, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
@@ -226,7 +226,12 @@ const Block = memo(function Block({ block, left, width, onOpen, onMove, onToggle
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
           <View style={{ flex: 1 }}>
             <AppText variant={compact ? 'caption' : 'footnote'} weight="semibold" numberOfLines={height >= 84 ? 2 : 1} strike={item.completed}>{item.title}</AppText>
-            {!compact ? <AppText variant="caption" tone="secondary" tabular numberOfLines={1}>{timeLabel}</AppText> : null}
+            {!compact ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                {item.seriesId ? <Repeat size={11} color={theme.colors.textSecondary} accessibilityLabel={t('recurrence.recurring')} /> : null}
+                <AppText variant="caption" tone="secondary" tabular numberOfLines={1}>{timeLabel}</AppText>
+              </View>
+            ) : null}
           </View>
           {!compact && width > 120 ? (
             <View style={{ flexDirection: 'row', gap: 2 }}>

@@ -1,6 +1,6 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { listPlannerItems } from '@/features/planner/repository';
+import { listPlannerItems, listPlannerSeries } from '@/features/planner/repository';
 import type { SyncEntityType } from '@/services/api/contracts';
 import { useSession } from '@/services/api/session';
 import { listEntities, listTimeEntries } from '@/services/database/entities';
@@ -39,7 +39,11 @@ export async function exportData(options: {
   await step(0.5);
   if (want('timeEntries')) data.timeEntries = await listTimeEntries(owner, { from: options.from, until: options.until });
   await step(0.7);
-  if (want('planner')) data.planner = await listPlannerItems('0000-01-01', '9999-12-31');
+  if (want('planner')) {
+    // Single blocks plus recurring series as rules (expanding "forever" series would never end).
+    data.planner = await listPlannerItems('0000-01-01', '9999-12-31', { includeSeries: false });
+    data.plannerSeries = await listPlannerSeries();
+  }
   await step(0.8);
 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
