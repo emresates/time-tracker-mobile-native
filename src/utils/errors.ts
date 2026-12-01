@@ -34,6 +34,8 @@ export function errorMessage(error: unknown, t: TFunction): string {
       case 'timer_conflict': return t('errors.timer_active');
       case 'invalid_timer_transition': return t('errors.invalid_timer_transition');
       case 'validation_error': return t('errors.validation');
+      case 'quota_exceeded': return t('errors.quota_exceeded');
+      case 'internal_error': return t('errors.server');
       default: return error.status >= 500 ? t('errors.server') : t('errors.unknown');
     }
   }
