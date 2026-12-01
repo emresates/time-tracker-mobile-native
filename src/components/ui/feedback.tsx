@@ -1,9 +1,10 @@
-import { AlertTriangle, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react-native';
+import { AlertTriangle, CheckCircle2, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, View, type DimensionValue } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { Alert, Platform, Pressable, View, type DimensionValue } from 'react-native';
+import Animated, { FadeInUp, FadeOutUp, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FullWindowOverlay } from 'react-native-screens';
 import { create } from 'zustand';
 import { useTheme } from '@/theme/ThemeProvider';
 import { errorMessage } from '@/utils/errors';
@@ -81,7 +82,7 @@ export function AppBanner({ icon: Icon = CloudOff, message, tone = 'neutral', ac
       <Icon size={16} color={fg} />
       <AppText variant="footnote" color={tone === 'neutral' ? colors.text : fg} style={{ flex: 1 }}>{message}</AppText>
       {action ? (
-        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
+        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center' }}>
           <AppText variant="footnote" weight="semibold" tone="accent">{action.label}</AppText>
         </Pressable>
       ) : null}
@@ -97,32 +98,53 @@ const useToasts = create<{ current: Toast | null }>(() => ({ current: null }));
 let toastId = 0;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
+/**
+ * Shows a short message at the top of the screen (clear of tab bars, mini players and screen footers).
+ * Errors and messages with an action (e.g. Undo) stay longer, so there is time to read and act on them.
+ */
 export function showToast(message: string, options: { tone?: Toast['tone']; action?: Toast['action']; durationMs?: number } = {}) {
   const id = ++toastId;
-  useToasts.setState({ current: { id, message, tone: options.tone ?? 'neutral', action: options.action } });
+  const tone = options.tone ?? 'neutral';
+  useToasts.setState({ current: { id, message, tone, action: options.action } });
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { if (useToasts.getState().current?.id === id) useToasts.setState({ current: null }); }, options.durationMs ?? 3200);
+  const duration = options.durationMs ?? (options.action ? 6000 : tone === 'error' ? 5000 : 3200);
+  toastTimer = setTimeout(() => { if (useToasts.getState().current?.id === id) useToasts.setState({ current: null }); }, duration);
 }
 
+export const dismissToast = () => useToasts.setState({ current: null });
+
+/**
+ * On iOS the host renders in a full-window overlay, so toasts from modal screens (edit forms) show above the modal
+ * instead of behind it.
+ */
 export function ToastHost() {
   const toast = useToasts(state => state.current);
+  if (!toast) return null;
+  return Platform.OS === 'ios' ? <FullWindowOverlay><ToastView toast={toast} /></FullWindowOverlay> : <ToastView toast={toast} />;
+}
+
+function ToastView({ toast }: { toast: Toast }) {
   const { colors, radius, elevation, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
-  if (!toast) return null;
+  // Inverted surface; the tone shows as an icon and a coloured edge (light status colours read on the dark toast).
+  const accent = toast.tone === 'success' ? colors.successSoft : toast.tone === 'error' ? colors.errorSoft : null;
+  const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? AlertTriangle : null;
   return (
     <Animated.View
       key={toast.id}
-      entering={reduceMotion ? undefined : FadeInDown.duration(180)}
-      exiting={reduceMotion ? undefined : FadeOutDown.duration(160)}
+      entering={reduceMotion ? undefined : FadeInUp.duration(180)}
+      exiting={reduceMotion ? undefined : FadeOutUp.duration(160)}
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 72 }}>
+      style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 8 }}>
       <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[{
-        flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.md,
-        backgroundColor: colors.text, shadowColor: colors.shadow,
+        flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.md,
+        backgroundColor: colors.text, shadowColor: colors.shadow, borderLeftWidth: accent ? 4 : 0, borderLeftColor: accent ?? 'transparent',
       }, elevation.medium]}>
+        {Icon && accent ? <Icon size={18} color={accent} /> : null}
         <AppText variant="subhead" color={colors.background} style={{ flex: 1 }}>{toast.message}</AppText>
         {toast.action ? (
-          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { toast.action?.onPress(); useToasts.setState({ current: null }); }}>
+          <Pressable accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+            onPress={() => { toast.action?.onPress(); useToasts.setState({ current: null }); }}>
             <AppText variant="subhead" weight="bold" color={colors.background}>{toast.action.label}</AppText>
           </Pressable>
         ) : null}

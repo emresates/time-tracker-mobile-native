@@ -1,14 +1,15 @@
-import { addDays, startOfDay } from 'date-fns';
+import { addDays } from 'date-fns';
 import { totalIn } from '@/features/analytics/metrics';
 import { useRouter } from 'expo-router';
 import { Clock, FolderPlus, History, Plus, Tags } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AppButton, AppEmptyState, AppIconButton, AppListGroup, AppListItem, AppScreen, AppText, ScreenSection, SkeletonList,
+  AppButton, AppEmptyState, AppIconButton, AppLink, AppListGroup, AppListItem, AppScreen, AppText, ScreenSection, SkeletonList,
 } from '@/components/ui';
 import { useTimeEntries } from '@/features/data/hooks';
 import { useLookups } from '@/features/data/lookups';
+import { useToday } from '@/features/data/useToday';
 import { ProjectRow } from '@/features/projects/ProjectRow';
 import { emptyStats, useProjectStats } from '@/features/projects/stats';
 import { OfflineBanner, SyncIndicator } from '@/features/synchronization/SyncIndicator';
@@ -22,7 +23,7 @@ export default function Track() {
   const router = useRouter();
   const lookups = useLookups();
   const { projects, stats } = useProjectStats();
-  const [today] = useState(() => startOfDay(new Date()));
+  const today = useToday();
   const recent = useTimeEntries({ limit: 8 });
   const todayEntries = useTimeEntries({ from: today, until: addDays(today, 1) });
   const [refreshing, setRefreshing] = useState(false);
@@ -39,7 +40,7 @@ export default function Track() {
       <TimerCard />
 
       <ScreenSection title={t('track.projects')} action={(
-        <AppText variant="footnote" tone="accent" weight="semibold" accessibilityRole="link" onPress={() => router.push('/projects')}>{t('common.seeAll')}</AppText>
+        <AppLink label={t('common.seeAll')} onPress={() => router.push('/projects')} />
       )}>
         {projects.isPending ? <SkeletonList rows={3} /> : active.length === 0 ? (
           <AppEmptyState compact icon={FolderPlus} title={t('projects.emptyTitle')} message={t('projects.emptyBody')}
@@ -50,7 +51,7 @@ export default function Track() {
       </ScreenSection>
 
       <ScreenSection title={t('track.recent')} action={(
-        <AppText variant="footnote" tone="tertiary" tabular>{t('track.todayTotal', { value: formatDuration(todaySeconds, { compact: true }) })}</AppText>
+        <AppText variant="footnote" tone="secondary" tabular>{t('track.todayTotal', { value: formatDuration(todaySeconds, { compact: true }) })}</AppText>
       )}>
         {recent.isPending ? <SkeletonList rows={3} /> : (recent.data ?? []).length === 0 ? (
           <AppEmptyState compact icon={Clock} title={t('entries.emptyTitle')} message={t('entries.emptyBody')} />

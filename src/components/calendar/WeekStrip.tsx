@@ -29,7 +29,7 @@ export function WeekStrip({ date, onChange, weekStartsOn, marked }: {
           const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
           return (
             <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }}
-              accessibilityLabel={formatDate(day, 'long') + (isToday ? `, ${t('calendar.today')}` : '')}
+              accessibilityLabel={formatDate(day, 'long') + (isToday ? `, ${t('calendar.today')}` : '') + (marked?.has(key) ? `, ${t('calendar.hasItems')}` : '')}
               onPress={() => { haptics.selection(); onChange(day); }}
               style={{ flex: 1, maxWidth: 44, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: radius.md, backgroundColor: selected ? colors.primary : 'transparent' }}>
               <AppText variant="caption" color={selected ? colors.onPrimary : colors.textSecondary} numberOfLines={1}>

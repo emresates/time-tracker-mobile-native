@@ -90,7 +90,7 @@ export default function Insights() {
   const hasPausedEntries = useMemo(() => data.some(entry =>
     (Date.parse(entry.endedAt) - Date.parse(entry.startedAt)) / 1000 - entry.durationSeconds > 60), [data]);
   const weekdayOrder = Array.from({ length: 7 }, (_, index) => (weekStartsOn + index) % 7);
-  const weekdayLabels = weekdayOrder.map(day => formatDate(new Date(2024, 0, 7 + day), 'weekdayShort').slice(0, 2));
+  const weekdayLabels = weekdayOrder.map(day => formatDate(new Date(2024, 0, 7 + day), 'weekdayShort').replace('.', '').slice(0, 3));
 
   const planned = period === 'year' ? null : buckets.map(bucket => {
     const key = dayKey(bucket.start);

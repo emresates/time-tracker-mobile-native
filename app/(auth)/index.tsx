@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { BarChart3, CalendarClock, Layers } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Logo } from '@/components/brand/Logo';
 import { AppBanner, AppButton, AppText } from '@/components/ui';
@@ -22,7 +22,8 @@ export default function Welcome() {
   ];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={{ flex: 1, paddingHorizontal: spacing.xxl, paddingTop: spacing.huge, gap: spacing.xxxl }}>
+      {/* Scrolls with large text or on small phones; the buttons stay pinned below. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.xxl, paddingTop: spacing.huge, paddingBottom: spacing.xl, gap: spacing.xxxl }}>
         <View style={{ gap: spacing.lg }}>
           <Logo size={52} />
           <AppText variant="display" accessibilityRole="header">LifeTracker</AppText>
@@ -41,7 +42,7 @@ export default function Welcome() {
             </View>
           ))}
         </View>
-      </View>
+      </ScrollView>
       <View style={{ paddingHorizontal: spacing.xxl, paddingBottom: spacing.xl, gap: spacing.md }}>
         {expired ? <AppBanner tone="warning" message={t('auth.sessionExpired')} /> : null}
         {online === false ? <AppBanner message={t('auth.firstSignInNeedsInternet')} /> : null}

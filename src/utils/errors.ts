@@ -17,7 +17,8 @@ export function errorMessage(error: unknown, t: TFunction): string {
         const host = apiHostForDiagnostics();
         return host ? t('errors.serverUnreachableDev', { host }) : t('errors.serverUnreachable');
       }
-      return t('errors.network');
+      // Direct API actions (account, preferences, sessions, sign-in) are not queued, so nothing was saved.
+      return t('errors.offline');
     }
     if (error.kind === 'timeout') return t('errors.timeout');
     if (error.kind === 'aborted') return t('errors.aborted');
@@ -36,11 +37,16 @@ export function errorMessage(error: unknown, t: TFunction): string {
       default: return error.status >= 500 ? t('errors.server') : t('errors.unknown');
     }
   }
+  if (error instanceof Error && error.message === 'sharing_unavailable') return t('errors.sharingUnavailable');
+  if (error instanceof Error && error.message === 'not_signed_in') return t('errors.unauthorized');
   return t('errors.unknown');
 }
 
+/** Sync failures: queued changes are kept on the device, so "offline" means "will sync later". */
 export function syncErrorMessage(code: string | null, t: TFunction) {
   if (!code) return t('errors.unknown');
+  if (code === 'network' && useNetwork.getState().online === false) return t('errors.network');
+  if (code === 'validation_error') return t('errors.syncRejected');
   return errorMessage(new ApiError('', code === 'network' || code === 'timeout' ? 0 : 400, code,
     code === 'network' ? 'network' : code === 'timeout' ? 'timeout' : 'http'), t);
 }

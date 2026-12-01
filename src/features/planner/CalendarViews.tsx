@@ -10,6 +10,7 @@ import type { Task, TimeEntry } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, type WeekStart } from '@/utils/dates';
 import { formatDate, formatDuration, formatHourLabel, formatMinuteOfDay } from '@/utils/format';
+import { haptics } from '@/utils/haptics';
 import { clipToDay, placeBlocks, snapMinutes } from './layout';
 import type { PlannerItem } from './repository';
 
@@ -34,8 +35,8 @@ export function conflictingIds(items: PlannerItem[]) {
 
 const WEEK_HOUR = 40;
 
-export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSelectDay }: {
-  anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[];
+export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSelectDay, onDayActions }: {
+  anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[]; onDayActions?: (day: Date) => void;
   onOpen: (item: PlannerItem) => void; onCreate: (day: Date, minute: number) => void; onSelectDay: (day: Date) => void;
 }) {
   const theme = useTheme();
@@ -55,6 +56,7 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
           <View style={{ flexDirection: 'row', paddingLeft: gutter, borderBottomWidth: 1, borderColor: theme.colors.border }}>
             {days.map(day => (
               <Pressable key={day.getTime()} accessibilityRole="button" accessibilityLabel={formatDate(day, 'long')} onPress={() => onSelectDay(day)}
+                onLongPress={onDayActions ? () => { haptics.impact(); onDayActions(day); } : undefined} accessibilityHint={onDayActions ? t('planner.dayActionsHint') : undefined}
                 style={{ width: column, alignItems: 'center', paddingVertical: 6 }}>
                 <AppText variant="caption" tone="secondary">{formatDate(day, 'weekdayShort')}</AppText>
                 <AppText variant="headline" tabular color={isSameDay(day, today) ? theme.colors.primary : theme.colors.text}>{day.getDate()}</AppText>
@@ -114,8 +116,9 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
 
 const absoluteFill = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
-export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay }: {
+export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, onDayActions }: {
   anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[]; entries: TimeEntry[]; onSelectDay: (day: Date) => void;
+  onDayActions?: (day: Date) => void;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -148,6 +151,7 @@ export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay }:
               <Pressable key={key} accessibilityRole="button"
                 accessibilityLabel={`${formatDate(day, 'long')}, ${t('planner.monthCell', { count: plans.length, tracked: formatDuration(seconds) })}`}
                 onPress={() => onSelectDay(day)}
+                onLongPress={onDayActions ? () => { haptics.impact(); onDayActions(day); } : undefined} accessibilityHint={onDayActions ? t('planner.dayActionsHint') : undefined}
                 style={({ pressed }) => ({
                   flex: 1, minHeight: 62, borderRadius: 8, padding: 5, gap: 3,
                   backgroundColor: pressed ? theme.colors.surfacePressed : inMonth ? theme.colors.surface : 'transparent',

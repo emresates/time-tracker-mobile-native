@@ -11,16 +11,22 @@ const light = {
   primaryPressed: '#4356C6',
   primarySoft: '#E8EBFB',
   onPrimary: '#FFFFFF',
+  /** Text primary/accent on a soft (tinted) background, e.g. accent badges. */
+  primaryText: '#4356C6',
+  /** Text and icons on success/warning/error/primary fills (swipe actions, solid badges). */
+  onStatus: '#FFFFFF',
   text: '#18202E',
-  textSecondary: '#727B8C',
-  textTertiary: '#A1A8B5',
+  // Secondary and tertiary text meet WCAG AA (4.5:1) on surface and background.
+  textSecondary: '#5A6373',
+  textTertiary: '#687080',
   border: '#E4E7ED',
   borderStrong: '#D3D7E0',
-  success: '#3A9D78',
+  // Status colours are also used as text (errors, badges), so they meet 4.5:1 on white and on their soft tint.
+  success: '#287356',
   successSoft: '#E3F3EC',
-  warning: '#D99A42',
+  warning: '#94600F',
   warningSoft: '#FBF0E0',
-  error: '#D75C66',
+  error: '#B83946',
   errorSoft: '#FAE6E8',
   overlay: 'rgba(16, 18, 24, 0.36)',
   shadow: '#18202E',
@@ -36,9 +42,11 @@ const dark: typeof light = {
   primaryPressed: '#7383F2',
   primarySoft: '#262B47',
   onPrimary: '#101218',
+  primaryText: '#8998FF',
+  onStatus: '#101218',
   text: '#F1F3F8',
   textSecondary: '#9BA3B4',
-  textTertiary: '#6B7385',
+  textTertiary: '#8B93A5',
   border: '#2B3040',
   borderStrong: '#394055',
   success: '#65C39B',
@@ -71,6 +79,18 @@ export const chartOther: Record<ColorScheme, string> = { light: '#A1A8B5', dark:
 /** Stored identifiers for user-chosen colors (one per palette slot). Values are stable across themes. */
 export const entityColors = ['blue', 'orange', 'aqua', 'yellow', 'magenta', 'green', 'violet', 'red'] as const;
 export type EntityColor = (typeof entityColors)[number];
+
+/** White or near-black, whichever reads better on `background` (a user-chosen entity colour, for instance). */
+export function readableOn(background: string) {
+  const channel = (i: number) => {
+    const v = parseInt(background.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  if (!/^#[0-9a-f]{6}$/i.test(background)) return '#FFFFFF';
+  const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  // Contrast with white is 1.05 / (L + 0.05); with #101218 (L ≈ 0.006) it is (L + 0.05) / 0.056.
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.056 ? '#FFFFFF' : '#101218';
+}
 
 export function resolveEntityColor(value: string | null | undefined, scheme: ColorScheme, fallbackIndex = 0) {
   const palette = chartPalette[scheme];

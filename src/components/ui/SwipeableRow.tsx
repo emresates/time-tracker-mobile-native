@@ -24,8 +24,8 @@ export function SwipeableRow({ leading = [], trailing = [], children }: PropsWit
         <Pressable key={action.label} accessibilityRole="button" accessibilityLabel={action.label}
           onPress={() => { haptics.selection(); ref.current?.close(); action.onPress(); }}
           style={{ width: 76, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: toneColor[action.tone] }}>
-          <action.icon size={20} color="#FFFFFF" />
-          <AppText variant="caption" color="#FFFFFF" numberOfLines={1}>{action.label}</AppText>
+          <action.icon size={20} color={colors.onStatus} />
+          <AppText variant="caption" color={colors.onStatus} numberOfLines={1}>{action.label}</AppText>
         </Pressable>
       ))}
     </View>

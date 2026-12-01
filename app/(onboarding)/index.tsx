@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-import { AppButton, AppCheckbox, AppChip, AppText, EntityIcon, showToast } from '@/components/ui';
+import { AppButton, AppCheckbox, AppChip, AppLink, AppText, EntityIcon, showToast } from '@/components/ui';
 import { listEntities } from '@/services/database/entities';
 import { saveCategory } from '@/features/data/service';
 import { completeOnboarding } from '@/features/onboarding/state';
@@ -74,7 +74,8 @@ export default function Onboarding() {
   };
 
   const finish = async (createCategories: boolean) => {
-    if (!ownerId) return;
+    if (saving) return;
+    if (!ownerId) { showToast(t('errors.unauthorized'), { tone: 'error' }); return; }
     setSaving(true);
     try {
       if (createCategories) {
@@ -97,11 +98,13 @@ export default function Onboarding() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: spacing.xxl, paddingTop: spacing.lg }}
-        accessible accessibilityLabel={t('onboarding.progress', { current: step + 1, total })}>
-        {Array.from({ length: total }, (_, index) => (
-          <View key={index} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? colors.primary : colors.surfaceSecondary }} />
-        ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xxl, paddingTop: spacing.sm }}>
+        <View style={{ flex: 1, flexDirection: 'row', gap: 6 }} accessible accessibilityLabel={t('onboarding.progress', { current: step + 1, total })}>
+          {Array.from({ length: total }, (_, index) => (
+            <View key={index} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? colors.primary : colors.surfaceSecondary }} />
+          ))}
+        </View>
+        {step < total - 1 ? <AppLink label={t('onboarding.skip')} tone="secondary" role="button" onPress={() => void finish(false)} /> : null}
       </View>
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: spacing.xxl, gap: spacing.xl }}>
         {step < 3 ? (
@@ -128,7 +131,7 @@ export default function Onboarding() {
           <View style={{ gap: spacing.lg }}>
             <AppText variant="largeTitle" accessibilityRole="header">{t('onboarding.categoriesTitle')}</AppText>
             <AppText tone="secondary">{suggestions.length ? t('onboarding.categoriesBody') : t('onboarding.categoriesEmpty')}</AppText>
-            <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' }}>
+            {suggestions.length ? <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' }}>
               {suggestions.map((suggestion, index) => {
                 const color = entityColor(suggestion.color);
                 const checked = picked.has(suggestion.key);
@@ -149,14 +152,12 @@ export default function Onboarding() {
                   </Pressable>
                 );
               })}
-            </View>
+            </View> : null}
           </View>
         )}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.xxl, paddingBottom: spacing.lg }}>
-        {step > 0 ? <AppButton label={t('common.back')} variant="secondary" onPress={() => setStep(step - 1)} style={{ flex: 1 }} /> : (
-          <AppButton label={t('onboarding.skip')} variant="ghost" onPress={() => void finish(false)} style={{ flex: 1 }} />
-        )}
+        {step > 0 ? <AppButton label={t('common.back')} variant="secondary" disabled={saving} onPress={() => setStep(step - 1)} style={{ flex: 1 }} /> : null}
         {step < total - 1 ? (
           <AppButton label={t('common.continue')} onPress={() => setStep(step + 1)} style={{ flex: 2 }} />
         ) : (

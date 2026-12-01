@@ -9,6 +9,8 @@ import {
 } from '@/components/ui';
 import { useEntity, useProjects, useTasks } from '@/features/data/hooks';
 import { deleteTask, saveTask } from '@/features/data/service';
+import { NotFoundState } from '@/features/forms/NotFound';
+import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
 import { priorities, taskStatuses, type Task, type TaskInput } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, fromDayKey } from '@/utils/dates';
@@ -20,7 +22,7 @@ export default function EditTask() {
   const params = useLocalSearchParams<{ id?: string; projectId?: string; parentId?: string }>();
   const existing = useEntity('ProjectTask', params.id);
   if (params.id && !existing.data) {
-    return <AppScreen back="close" title={t('tasks.edit')}>{existing.isPending ? <SkeletonList /> : <AppText tone="secondary">{t('errors.not_found')}</AppText>}</AppScreen>;
+    return <AppScreen back="close" title={t('tasks.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }
   return <TaskForm key={existing.data?.id ?? 'new'} task={existing.data ?? undefined} projectId={params.projectId} parentId={params.parentId} />;
 }
@@ -39,6 +41,9 @@ function TaskForm({ task, projectId, parentId }: { task?: Task; projectId?: stri
   const [saving, setSaving] = useState(false);
 
   const set = (patch: Partial<TaskInput>) => setForm(current => ({ ...current, ...patch }));
+  const [initial] = useState(() => JSON.stringify(form));
+  const { allowLeave } = useDiscardGuard(JSON.stringify(form) !== initial);
+  const dueBeforeStart = !!(form.startDate && form.dueDate && form.dueDate < form.startDate);
 
   // A task's parent must be in the same project and must not be the task itself or one of its descendants.
   const parentOptions = useMemo(() => {
@@ -55,12 +60,13 @@ function TaskForm({ task, projectId, parentId }: { task?: Task; projectId?: stri
   const save = async () => {
     const errors = { title: form.title.trim() ? undefined : t('validation.required'), project: form.projectId ? undefined : t('validation.required') };
     setFieldError(errors);
-    if (errors.title || errors.project) return;
+    if (errors.title || errors.project || dueBeforeStart) return;
     setSaving(true);
     try {
       const siblings = (tasks.data ?? []).filter(item => item.data.projectId === form.projectId && (item.data.parentTaskId ?? null) === (form.parentTaskId ?? null));
       await saveTask(task ? form : { ...form, sortOrder: siblings.length }, task);
       haptics.success();
+      allowLeave();
       router.back();
     } catch (err) {
       setError(err);
@@ -72,7 +78,7 @@ function TaskForm({ task, projectId, parentId }: { task?: Task; projectId?: stri
   return (
     <AppScreen back="close" title={task ? t('tasks.edit') : t('tasks.new')}
       footer={<AppButton label={t('common.save')} size="lg" loading={saving} onPress={save} fullWidth />}>
-      <AppInput label={t('fields.title')} value={form.title} onChangeText={title => set({ title })} maxLength={200} error={fieldError.title} autoFocus={!task} />
+      <AppInput label={t('fields.title')} value={form.title} onChangeText={title => { set({ title }); setFieldError(current => ({ ...current, title: undefined })); }} maxLength={200} error={fieldError.title} autoFocus={!task} />
       <AppSelect label={t('fields.project')} value={form.projectId || null} disabled={!!task} searchable
         onChange={projectId => set({ projectId: projectId ?? '', parentTaskId: null })}
         placeholder={t('tasks.chooseProject')}
@@ -98,13 +104,13 @@ function TaskForm({ task, projectId, parentId }: { task?: Task; projectId?: stri
           placeholder={t('common.notSet')} onChange={date => set({ startDate: dayKey(date) })} onClear={() => set({ startDate: null })} />
         <AppDateTimeField label={t('fields.dueDate')} mode="date" value={form.dueDate ? fromDayKey(form.dueDate) : null}
           placeholder={t('common.notSet')} onChange={date => set({ dueDate: dayKey(date) })} onClear={() => set({ dueDate: null })}
-          error={form.startDate && form.dueDate && form.dueDate < form.startDate ? t('validation.dueBeforeStart') : undefined} />
+          error={dueBeforeStart ? t('validation.dueBeforeStart') : undefined} />
       </View>
       <InlineError error={error} />
       {task ? (
         <AppButton label={t('tasks.delete')} icon={Trash2} variant="destructive" onPress={() => confirmAction({
           title: t('tasks.deleteTitle'), message: task.data.title, confirmLabel: t('common.delete'), cancelLabel: t('common.cancel'),
-          onConfirm: () => { deleteTask(task).then(() => router.dismissAll(), err => showToast(errorMessage(err, t), { tone: 'error' })); },
+          onConfirm: () => { deleteTask(task).then(() => { allowLeave(); router.back(); }, err => showToast(errorMessage(err, t), { tone: 'error' })); },
         })} />
       ) : null}
     </AppScreen>

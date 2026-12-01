@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Easing, Modal, Pressable, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { create } from 'zustand';
-import { AppButton, AppText } from '@/components/ui';
+import { AppButton, AppLink, AppText } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { haptics } from '@/utils/haptics';
 
@@ -154,9 +154,7 @@ export function SpotlightOverlay() {
               <AppText variant="subhead" tone="secondary">{step.body}</AppText>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 6 }}>
                 {steps.length > 1 && !last ? (
-                  <AppText variant="subhead" tone="secondary" weight="semibold" accessibilityRole="button" onPress={() => close(false)} style={{ paddingVertical: 8 }}>
-                    {t('help.spotlight.skip')}
-                  </AppText>
+                  <AppLink label={t('help.spotlight.skip')} tone="secondary" role="button" onPress={() => close(false)} />
                 ) : null}
                 <View style={{ flex: 1 }} />
                 {index > 0 ? <AppButton label={t('common.back')} size="sm" variant="secondary" onPress={() => go(-1)} /> : null}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { EntityByType, InputByType, MutationOperation, SyncEntityType } from '../api/contracts';
+import { inputFromView } from '../sync/mapping';
 import { getDatabase, writeTransaction } from './db';
 
 /** Local view of a synced entity: the server payload shape plus local sync markers. */
@@ -174,6 +175,45 @@ export async function deleteEntityInTransaction(tx: SQLiteDatabase, ownerId: str
     await tx.runAsync('UPDATE entities SET deleted = 1, pending = 1, updated_at = ? WHERE owner_id = ? AND entity_type = ? AND id = ?',
       new Date().toISOString(), ownerId, type, id);
   }
+}
+
+/** The stored view of an entity (without local markers), e.g. to restore it after a delete. */
+export async function getStoredView<K extends SyncEntityType>(ownerId: string, type: K, id: string) {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ payload: string }>(
+    'SELECT payload FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ? AND deleted = 0', ownerId, type, id);
+  return row ? JSON.parse(row.payload) as EntityByType[K] : null;
+}
+
+/**
+ * Undoes a delete that has not reached the server yet, keeping the same record (and, for timer entries, the exact
+ * tracked duration). Returns false when the delete was already sent; the caller can then recreate the record.
+ */
+export async function restoreDeletedEntity<K extends SyncEntityType>(ownerId: string, type: K, view: EntityByType[K]) {
+  const id = (view as { id: string }).id;
+  const restored = await writeTransaction(async tx => {
+    const row = await tx.getFirstAsync<{ deleted: number }>(
+      'SELECT deleted FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
+    const last = await tx.getFirstAsync<PendingMutationRow>(
+      'SELECT seq, operation, sent, state FROM mutations WHERE owner_id = ? AND entity_id = ? ORDER BY seq DESC LIMIT 1', ownerId, id);
+    const input = inputFromView(type, view);
+    if (!row) {
+      // Its create never left the device and was dropped with the delete: create it again under the same id.
+      // A record the server has seen (version > 0) whose row is gone was deleted there too: the id cannot be reused.
+      if (last || (view as { version?: number }).version) return false;
+      await writeEntity(tx, ownerId, type, id, 'Create', input, view);
+      return true;
+    }
+    if (!last || last.operation !== 'Delete' || last.sent !== 0 || last.state !== 'pending') return false;
+    // The queued delete may have absorbed an unsent update, so it becomes an update carrying the full record.
+    const now = new Date().toISOString();
+    await tx.runAsync("UPDATE mutations SET operation = 'Update', payload = ?, client_timestamp = ? WHERE seq = ?", JSON.stringify(input), now, last.seq);
+    await tx.runAsync('UPDATE entities SET deleted = 0, pending = 1, payload = ?, updated_at = ? WHERE owner_id = ? AND entity_type = ? AND id = ?',
+      JSON.stringify(view), now, ownerId, type, id);
+    return true;
+  });
+  if (restored) notifyEntitiesChanged([type], 'local');
+  return restored;
 }
 
 export async function deleteEntity(ownerId: string, type: SyncEntityType, id: string) {

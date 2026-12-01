@@ -1,4 +1,4 @@
-import { Check, Play, Repeat } from 'lucide-react-native';
+import { AlertTriangle, Check, Play, Repeat } from 'lucide-react-native';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, PanResponder, Pressable, ScrollView, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
@@ -6,6 +6,7 @@ import { AppText } from '@/components/ui';
 import type { Lookups } from '@/features/data/lookups';
 import type { TimeEntry } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
+import { readableOn } from '@/theme/tokens';
 import { formatHourLabel, formatMinuteOfDay } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import { clamp, clipToDay, placeBlocks, snapMinutes } from './layout';
@@ -123,7 +124,7 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
 }
 
 const Block = memo(function Block({ block, left, width, onOpen, onMove, onToggle, onStartTimer, setScrollEnabled }: {
-  block: TimelineBlock; left: number; width: number; setScrollEnabled: (value: boolean) => void;
+  block: TimelineBlock & { columns: number }; left: number; width: number; setScrollEnabled: (value: boolean) => void;
 } & Pick<Props, 'onOpen' | 'onMove' | 'onToggle' | 'onStartTimer'>) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -197,13 +198,15 @@ const Block = memo(function Block({ block, left, width, onOpen, onMove, onToggle
     ? `${formatMinuteOfDay(preview.start)} – ${formatMinuteOfDay((preview.start + preview.duration) % 1440)}`
     : `${formatMinuteOfDay(item.startMinute)} – ${formatMinuteOfDay((item.startMinute + item.durationMinutes) % 1440)}`;
   const compact = height < 44;
+  // Overlapping blocks are laid out side by side; flag them like the agenda does.
+  const overlaps = block.columns > 1;
 
   return (
     <Animated.View {...(block.editable ? drag.panHandlers : {})}
       style={{ position: 'absolute', top, left, width, height: Animated.add(height, grow), transform: [{ translateY: offset }], zIndex: preview ? 10 : 1 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${timeLabel}${item.completed ? ', ' + t('planner.completed') : ''}`}
+        accessibilityLabel={`${item.title}, ${timeLabel}${item.completed ? ', ' + t('planner.completed') : ''}${overlaps ? ', ' + t('planner.conflict') : ''}`}
         accessibilityHint={block.editable ? t('planner.blockHint') : undefined}
         accessibilityActions={[{ name: 'toggle', label: item.completed ? t('planner.markOpen') : t('planner.markDone') }, { name: 'timer', label: t('planner.startTimer') }]}
         onAccessibilityAction={event => (event.nativeEvent.actionName === 'toggle' ? onToggle(item) : onStartTimer(item))}
@@ -225,7 +228,10 @@ const Block = memo(function Block({ block, left, width, onOpen, onMove, onToggle
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
           <View style={{ flex: 1 }}>
-            <AppText variant={compact ? 'caption' : 'footnote'} weight="semibold" numberOfLines={height >= 84 ? 2 : 1} strike={item.completed}>{item.title}</AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              {overlaps ? <AlertTriangle size={11} color={theme.colors.warning} /> : null}
+              <AppText variant={compact ? 'caption' : 'footnote'} weight="semibold" numberOfLines={height >= 84 ? 2 : 1} strike={item.completed} style={{ flexShrink: 1 }}>{item.title}</AppText>
+            </View>
             {!compact ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 {item.seriesId ? <Repeat size={11} color={theme.colors.textSecondary} accessibilityLabel={t('recurrence.recurring')} /> : null}
@@ -235,13 +241,13 @@ const Block = memo(function Block({ block, left, width, onOpen, onMove, onToggle
           </View>
           {!compact && width > 120 ? (
             <View style={{ flexDirection: 'row', gap: 2 }}>
-              <Pressable accessibilityElementsHidden importantForAccessibility="no" hitSlop={6} onPress={() => onStartTimer(item)}
+              <Pressable accessibilityElementsHidden importantForAccessibility="no" hitSlop={9} onPress={() => onStartTimer(item)}
                 style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
                 <Play size={13} color={color} fill={color} />
               </Pressable>
-              <Pressable accessibilityElementsHidden importantForAccessibility="no" hitSlop={6} onPress={() => onToggle(item)}
+              <Pressable accessibilityElementsHidden importantForAccessibility="no" hitSlop={9} onPress={() => onToggle(item)}
                 style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: color, backgroundColor: item.completed ? color : 'transparent' }}>
-                {item.completed ? <Check size={13} color="#FFFFFF" strokeWidth={3} /> : null}
+                {item.completed ? <Check size={13} color={readableOn(color)} strokeWidth={3} /> : null}
               </Pressable>
             </View>
           ) : null}

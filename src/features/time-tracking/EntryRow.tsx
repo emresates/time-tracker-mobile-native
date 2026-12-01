@@ -2,10 +2,10 @@ import { useRouter } from 'expo-router';
 import { Pencil, Play, Trash2, UploadCloud } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
-import { AppText, confirmAction, showToast, SwipeableRow } from '@/components/ui';
-import { deleteTimeEntry } from '@/features/data/service';
+import { AppText, showToast, SwipeableRow } from '@/components/ui';
 import type { Lookups } from '@/features/data/lookups';
 import { useStartTimer } from '@/features/timer/components';
+import { deleteEntryWithUndo } from './deleteEntry';
 import type { Local } from '@/services/database/entities';
 import type { TimeEntry } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -21,10 +21,8 @@ export function EntryRow({ entry, lookups }: { entry: Local<TimeEntry>; lookups:
   const title = lookups.nameOf(entry.activity, t('entries.untitled'));
   const context = lookups.contextOf(entry.activity);
   const range = `${formatTime(entry.startedAt)} – ${formatTime(entry.endedAt)}`;
-  const remove = () => confirmAction({
-    title: t('entries.deleteTitle'), message: t('entries.deleteMessage'), confirmLabel: t('common.delete'), cancelLabel: t('common.cancel'),
-    onConfirm: () => { deleteTimeEntry(entry).catch(error => showToast(errorMessage(error, t), { tone: 'error' })); },
-  });
+  // Deleted at once with Undo in a toast (no confirmation), like pasted planner blocks.
+  const remove = () => { deleteEntryWithUndo(entry, t).catch(error => showToast(errorMessage(error, t), { tone: 'error' })); };
   return (
     <SwipeableRow
       leading={[{ label: t('entries.restart'), icon: Play, tone: 'accent', onPress: () => { void start(entry.activity); } }]}

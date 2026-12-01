@@ -237,9 +237,12 @@ export function WidgetBridge() {
     const appState = AppState.addEventListener('change', state => { if (state !== 'unknown') schedule(0); });
     // Delivered only when the widget's button ran while this process was alive; otherwise commands wait in the timeline.
     const interaction = onWidgetInteraction(() => schedule(0));
+    // The widget shows translated labels: refresh it in the new language.
+    const onLanguage = () => schedule(0);
+    i18n.on('languageChanged', onLanguage);
     return () => {
       if (debounce) clearTimeout(debounce);
-      stopEntities(); stopPomodoro(); stopTimer(); appState.remove(); interaction?.remove();
+      stopEntities(); stopPomodoro(); stopTimer(); appState.remove(); interaction?.remove(); i18n.off('languageChanged', onLanguage);
     };
   }, []);
   return null;

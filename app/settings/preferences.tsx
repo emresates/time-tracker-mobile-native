@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AppErrorState, AppListGroup, AppListItem, AppRadio, AppScreen, AppSelect, InlineError, SkeletonList } from '@/components/ui';
+import { AppErrorState, AppListGroup, AppListItem, AppRadio, AppScreen, AppSelect, InlineError, SkeletonList, showToast } from '@/components/ui';
 import { useProfile } from '@/features/data/hooks';
 import { resolveLanguage } from '@/locales/i18n';
 import { users } from '@/services/api';
@@ -27,9 +27,20 @@ export default function PreferencesSettings() {
         language: current.language, weekStartDay: current.weekStartDay, ...patch,
       });
     },
-    onSuccess: async (next: Profile) => {
+    // Optimistic: the new value shows at once and rolls back if the server refuses it (or the device is offline).
+    onMutate: (patch: Partial<ProfileUpdate>) => {
+      const previous = client.getQueryData<Profile>(['profile', owner]);
+      if (previous) client.setQueryData(['profile', owner], { ...previous, ...patch });
+      return { previous };
+    },
+    onError: (_error, _patch, context) => {
+      if (context?.previous) client.setQueryData(['profile', owner], context.previous);
+    },
+    onSuccess: async (next: Profile, patch) => {
       client.setQueryData(['profile', owner], next);
       if (owner) await kvSetJson(userKey(owner, 'profile'), next);
+      // The language radio already shows its own change; account fields confirm the save.
+      if (!('language' in patch)) showToast(t('common.saved'), { tone: 'success' });
     },
   });
 

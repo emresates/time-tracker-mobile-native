@@ -1,9 +1,11 @@
 export const en = {
+  forms: { discardTitle: 'Discard changes?', discardBody: 'Your unsaved changes will be lost.', discard: 'Discard', keepEditing: 'Keep editing' },
   tabs: { today: 'Today', planner: 'Planner', track: 'Track', insights: 'Insights', profile: 'Profile' },
   common: {
     back: 'Back', cancel: 'Cancel', clear: 'Clear', close: 'Close', continue: 'Continue', decrease: 'Decrease', delete: 'Delete',
     done: 'Done', edit: 'Edit', increase: 'Increase', keep: 'Keep', loadMore: 'Load more', loading: 'Loading', notSet: 'Not set',
     retry: 'Try again', save: 'Save', saved: 'Saved', search: 'Search', seeAll: 'See all',
+    noMatches: 'No matches', noMatchesBody: 'Try a different search or filters.', clearSearch: 'Clear search', clearFilters: 'Clear filters', undo: 'Undo',
   },
   units: {
     lessThanMinute: '<1 min',
@@ -16,7 +18,7 @@ export const en = {
   colors: { blue: 'Blue', orange: 'Orange', aqua: 'Aqua', yellow: 'Yellow', magenta: 'Magenta', green: 'Green', violet: 'Violet', red: 'Red' },
   periods: { day: 'Day', week: 'Week', month: 'Month', year: 'Year', all: 'All' },
   calendar: {
-    today: 'Today', backToToday: 'Back to today', previous: 'Previous', next: 'Next', previousWeek: 'Previous week', nextWeek: 'Next week',
+    today: 'Today', backToToday: 'Back to today', previous: 'Previous', next: 'Next', previousWeek: 'Previous week', nextWeek: 'Next week', hasItems: 'has items',
   },
   priorities: { Low: 'Low', Normal: 'Normal', High: 'High', Urgent: 'Urgent' },
   validation: {
@@ -26,6 +28,10 @@ export const en = {
   },
   errors: {
     network: 'You appear to be offline. Changes are saved on this device and will sync later.',
+    offline: 'You’re offline. Connect to the internet and try again.',
+    notFoundTitle: 'This item no longer exists', notFoundBody: 'It may have been deleted, here or on another device.',
+    syncRejected: 'The server did not accept this change. Use the server version, or edit the item and save it again.',
+    sharingUnavailable: 'Sharing is not available on this device.',
     serverUnreachable: "Can't reach the LifeTracker server. Changes are saved on this device and will sync later.",
     serverUnreachableDev: "Can't reach the API at {{host}}. Check that the server is running and reachable from this device.",
     timeout: 'The server took too long to respond. Try again.',
@@ -238,6 +244,7 @@ export const en = {
     createCategory: 'Add category',
   },
   entries: {
+    deleted: 'Entry deleted', zeroLength: 'Start and end can’t be the same.',
     title: 'Time entries', add: 'Log time', edit: 'Edit entry', delete: 'Delete entry', untitled: 'Time entry',
     deleteTitle: 'Delete this entry?', deleteMessage: 'The tracked time will be removed.', restart: 'Restart', editHint: 'Opens the entry',
     search: 'Search notes, projects, tags', allTime: 'All time',
@@ -276,7 +283,7 @@ export const en = {
   },
   categories: {
     title: 'Categories', new: 'New category', edit: 'Edit category', delete: 'Delete category', deleteTitle: 'Delete this category?',
-    archive: 'Archived', archiveHint: 'Archived categories are hidden from new entries.', archived: 'Archived',
+    archive: 'Archive category', unarchive: 'Unarchive', archiveHint: 'Archived categories are hidden from new entries.', archived: 'Archived',
     emptyTitle: 'No categories yet', emptyBody: 'Categories group time across projects, e.g. Work, Study or Health.',
   },
   planner: {
@@ -289,6 +296,9 @@ export const en = {
     legendPlanned: 'Planned blocks', legendTracked: 'Tracked time',
     agendaEmptyTitle: 'Nothing planned', agendaEmptyBody: 'Planned blocks and tasks with due dates appear here.',
     allDayTask: 'Task due', conflict: 'Overlaps', endsNextDay: 'ends the next day', range: '{{from}} – {{to}}',
+    deleted: 'Block deleted', moved: 'Block moved', movedOccurrence: 'Only this day’s occurrence was moved',
+    gestureHint: 'Press and hold a block, then drag to move it; drag its bottom edge to change the length.', gotIt: 'Got it',
+    dayActionsHint: 'Long-press for this day’s actions: copy, paste, templates.',
   },
   dayPlan: {
     actions: 'Day actions', copy: 'Copy day', paste: 'Paste here', saveTemplate: 'Save day as template',
@@ -356,7 +366,7 @@ export const en = {
   },
   charts: {
     noData: 'No data', dragToInspect: 'Drag across the chart to inspect a value.', tapToInspect: 'Tap a cell to see its value.',
-    other: 'Other', less: 'Less', more: 'More', heatmapCell: '{{day}} {{hour}}:00 · {{value}}',
+    other: 'Other', less: 'Less', more: 'More', heatmapCell: '{{day}} {{hour}} · {{value}}',
     distributionSummary: 'Distribution: {{items}}.',
   },
   sync: {
@@ -371,7 +381,7 @@ export const en = {
     review: 'Review',
   },
   profile: {
-    verified: 'Verified', unverified: 'Not verified', totalTracked: 'Total tracked', projects: 'Projects', entries: 'Entries',
+    verified: 'Verified', unverified: 'Not verified', verifyHint: 'Opens email verification', totalTracked: 'Total tracked', projects: 'Projects', entries: 'Entries',
     memberSince: 'Member since {{date}}', settings: 'Settings', account: 'Account', signOut: 'Sign out',
     signOutTitle: 'Sign out?', signOutBody: 'Your data, including planner blocks, is removed from this device and downloaded again when you sign back in.',
     signOutPending_one: '{{count}} change has not synced yet and will be lost if you sign out now.',
@@ -400,7 +410,7 @@ export const en = {
     },
     sessions: {
       title: 'Devices', hint: 'Tap a device to sign it out.', thisDevice: 'This device', signedIn: 'Signed in {{date}}',
-      revokeTitle: 'Sign out this device?', revoke: 'Sign out', logoutAll: 'Sign out everywhere',
+      revokeTitle: 'Sign out this device?', revokeBody: '{{device}} will be signed out. Changes on it that have not synced yet are lost.', revoke: 'Sign out', logoutAll: 'Sign out everywhere',
       logoutAllBody: 'Every device, including this one, will be signed out.',
     },
     sync: {
@@ -419,6 +429,10 @@ export const en = {
       export: 'Export', exportHint: 'Exports the data stored on this device. Sync first to include everything. Files can be restored later with Import; JSON is the most complete backup.',
       scopes: { all: 'All data', projects: 'Projects', tasks: 'Tasks', timeEntries: 'Time entries', categories: 'Categories', planner: 'Planner' },
       exportAction: 'Export and share', exporting: 'Exporting',
+      nothingToExport: 'There is no data to export.', csvAllHint: 'CSV makes one file per type; the files are shared one after another.',
+      rebuilt: 'The local copy was rebuilt from the server.',
+      keepMineTitle: 'Keep this device’s version?', keepMineBody: 'The server’s version (changes from your other devices) is replaced. This can’t be undone.',
+      useServerTitle: 'Use the server version?', useServerBody: 'The changes on this device are discarded. This can’t be undone.',
       import: 'Import', importHint: 'Adds the data from an exported JSON file, or from one or more CSV files, to this account. Your existing data is not changed or deleted.',
       importAction: 'Choose a file (JSON or CSV)', importFiles: 'Selected files', importIgnored: 'Not recognised, will be skipped', importTitle: 'Import a backup', importing: 'Importing', importStart: 'Import',
       importFrom: 'Export from {{date}}', importContents: 'In this file',

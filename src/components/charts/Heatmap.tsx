@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { haptics } from '@/utils/haptics';
+import { formatHourLabel } from '@/utils/format';
 
 /**
  * Weekday × hour activity heatmap. Sequential encoding: one hue, opacity steps from the surface toward the series
@@ -23,7 +24,7 @@ export function HourHeatmap({ rows, rowLabels, color, formatValue, summary }: {
       <View style={{ minHeight: 20 }} accessibilityLiveRegion="polite">
         {selected ? (
           <AppText variant="footnote" tabular>
-            {t('charts.heatmapCell', { day: rowLabels[selected[0]], hour: String(selected[1]).padStart(2, '0'), value: formatValue(rows[selected[0]][selected[1]]) })}
+            {t('charts.heatmapCell', { day: rowLabels[selected[0]], hour: formatHourLabel(selected[1]), value: formatValue(rows[selected[0]][selected[1]]) })}
           </AppText>
         ) : <AppText variant="footnote" tone="tertiary">{t('charts.tapToInspect')}</AppText>}
       </View>

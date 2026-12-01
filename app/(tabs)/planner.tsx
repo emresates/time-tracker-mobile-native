@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { addDays, addMonths, isSameDay, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarCog, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { CalendarCog, ChevronLeft, ChevronRight, Move, Plus } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { markKey, WeekStrip } from '@/components/calendar/WeekStrip';
-import { AppIconButton, AppScreen, AppSegmentedControl, AppText, showToast } from '@/components/ui';
+import { AppBanner, AppErrorState, AppIconButton, AppLink, AppScreen, AppSegmentedControl, AppText, showToast, SkeletonList } from '@/components/ui';
 import { useTasks, useTimeEntries } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { AgendaView, MonthView, WeekView } from '@/features/planner/CalendarViews';
@@ -16,6 +16,8 @@ import { DayActionsSheet } from '@/features/planner/DayActionsSheet';
 import { DayTimeline } from '@/features/planner/DayTimeline';
 import { movePlannerItem, setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
+import { useSession } from '@/services/api/session';
+import { kvGet, kvSet, userKey } from '@/services/database/db';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, fromDayKey } from '@/utils/dates';
 import { errorMessage } from '@/utils/errors';
@@ -40,7 +42,9 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
   const start = useStartTimer();
   const [view, setView] = useState<PlannerView>(initialView);
   const [anchor, setAnchor] = useState(initial);
-  const [dayActions, setDayActions] = useState(false);
+  // The day the day-actions sheet is open for (Day view: the shown day; Week/Month: a long-pressed day).
+  const [actionsDay, setActionsDay] = useState<Date | null>(null);
+  const gestureHint = useGestureHint();
 
   // One query window covering what the current view shows (plus the previous day for items crossing midnight).
   const window = useMemo(() => {
@@ -55,12 +59,26 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
   const weekItems = usePlannerItems(dayKey(startOfWeek(anchor, { weekStartsOn })), dayKey(addDays(startOfWeek(anchor, { weekStartsOn }), 6)));
 
   const toggle = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item, !item.completed));
-  const move = (item: PlannerItem, startMinute: number, durationMinutes: number) => {
+  const persistMove = (item: PlannerItem, startMinute: number, durationMinutes: number) => {
     // Optimistic: update the cached rows immediately, then persist.
     client.setQueriesData<PlannerItem[]>({ queryKey: ['planner'] }, rows => rows?.map(row => row.id === item.id ? { ...row, startMinute, durationMinutes } : row));
-    movePlannerItem(item, startMinute, durationMinutes)
-      .catch(error => showToast(errorMessage(error, t), { tone: 'error' }))
+    return movePlannerItem(item, startMinute, durationMinutes)
       .finally(() => { void client.invalidateQueries({ queryKey: ['planner'] }); });
+  };
+  const move = (item: PlannerItem, startMinute: number, durationMinutes: number) => {
+    gestureHint.dismiss();
+    persistMove(item, startMinute, durationMinutes).then(() => {
+      // A drag on a recurring block changes only that date; say so, and offer Undo like other quick edits.
+      showToast(item.seriesId ? t('planner.movedOccurrence') : t('planner.moved'), {
+        action: {
+          label: t('common.undo'),
+          onPress: () => {
+            persistMove({ ...item, startMinute, durationMinutes }, item.startMinute, item.durationMinutes)
+              .catch(error => showToast(errorMessage(error, t), { tone: 'error' }));
+          },
+        },
+      });
+    }, error => showToast(errorMessage(error, t), { tone: 'error' }));
   };
 
   const openItem = (item: PlannerItem) => router.push({ pathname: '/planner/edit', params: { id: item.id } });
@@ -82,17 +100,18 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
       headerRight={(
         <>
           {!isSameDay(anchor, today) ? (
-            <AppText variant="subhead" tone="accent" weight="semibold" accessibilityRole="button" onPress={() => setAnchor(today)} style={{ paddingHorizontal: 8 }}>
-              {t('calendar.today')}
-            </AppText>
+            <AppLink label={t('calendar.today')} role="button" onPress={() => setAnchor(today)} style={{ paddingHorizontal: 8 }} />
           ) : null}
-          {view === 'day' ? <AppIconButton icon={CalendarCog} label={t('dayPlan.actions')} onPress={() => setDayActions(true)} /> : null}
+          {view === 'day' ? <AppIconButton icon={CalendarCog} label={t('dayPlan.actions')} onPress={() => setActionsDay(anchor)} /> : null}
           <SpotlightTarget id="planner.add"><AppIconButton icon={Plus} label={t('planner.add')} variant="tinted" onPress={() => create(anchor, Math.min(1380, Math.ceil((new Date().getHours() * 60 + new Date().getMinutes()) / 15) * 15))} /></SpotlightTarget>
         </>
       )}
       toolbar={(
         <View style={{ paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.sm }}>
           <TourHint step="plan" />
+          {view === 'day' && gestureHint.visible && (items.data ?? []).some(item => item.date === dayKey(anchor)) ? (
+            <AppBanner icon={Move} message={t('planner.gestureHint')} action={{ label: t('planner.gotIt'), onPress: gestureHint.dismiss }} />
+          ) : null}
           <AppSegmentedControl value={view} onChange={setView} options={[
             { value: 'day', label: t('planner.views.day') }, { value: 'week', label: t('planner.views.week') },
             { value: 'month', label: t('planner.views.month') }, { value: 'agenda', label: t('planner.views.agenda') },
@@ -109,16 +128,20 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
         </View>
       )}>
       <View style={{ flex: 1, borderTopWidth: 1, borderColor: colors.border }}>
-        {view === 'day' ? (
+        {items.isError ? (
+          <AppErrorState error={items.error} onRetry={() => void items.refetch()} />
+        ) : items.isPending ? (
+          <View style={{ padding: 20 }}><SkeletonList rows={4} /></View>
+        ) : view === 'day' ? (
           <DayTimeline day={anchor} items={items.data ?? []} entries={entries.data ?? []} lookups={lookups}
             onCreate={minute => create(anchor, minute)} onOpen={openItem} onMove={move} onToggle={toggleItem} onStartTimer={startFor} />
         ) : view === 'week' ? (
           <WeekView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} onOpen={openItem} onCreate={create}
-            onSelectDay={day => { setAnchor(day); setView('day'); }} />
+            onSelectDay={day => { setAnchor(day); setView('day'); }} onDayActions={setActionsDay} />
         ) : view === 'month' ? (
           <ScrollView contentContainerStyle={{ paddingVertical: 12, paddingBottom: 80 }}>
             <MonthView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} entries={entries.data ?? []}
-              onSelectDay={day => { setAnchor(day); setView('agenda'); }} />
+              onSelectDay={day => { setAnchor(day); setView('day'); }} onDayActions={setActionsDay} />
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 80 }}>
@@ -127,9 +150,27 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
           </ScrollView>
         )}
       </View>
-      {view === 'day' ? (
-        <DayActionsSheet visible={dayActions} onClose={() => setDayActions(false)} day={anchor} items={items.data ?? []} />
+      {actionsDay ? (
+        <DayActionsSheet visible onClose={() => setActionsDay(null)} day={actionsDay} items={items.data ?? []} />
       ) : null}
     </AppScreen>
   );
+}
+
+/** One-time hint that blocks can be dragged and resized; dismissed with "Got it" or after the first drag. */
+function useGestureHint() {
+  const ownerId = useSession(state => state.ownerId);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!ownerId) return;
+    kvGet(userKey(ownerId, 'plannerGestureHint')).then(value => setVisible(value !== 'seen'), () => undefined);
+  }, [ownerId]);
+  return {
+    visible,
+    dismiss: () => {
+      if (!visible || !ownerId) return;
+      setVisible(false);
+      void kvSet(userKey(ownerId, 'plannerGestureHint'), 'seen').catch(() => undefined);
+    },
+  };
 }

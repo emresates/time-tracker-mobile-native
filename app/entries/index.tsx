@@ -136,8 +136,13 @@ export default function EntriesScreen() {
           </View>
         )}
         ListEmptyComponent={query.isPending ? <SkeletonList rows={5} /> : query.isError ? <AppErrorState error={query.error} onRetry={() => void query.refetch()} /> : (
-          <AppEmptyState icon={Clock} title={t('entries.emptyTitle')} message={t('entries.emptyBody')}
-            action={<AppButton label={t('entries.add')} icon={Plus} onPress={() => router.push('/entries/edit')} />} />
+          projectId || categoryId || source || search.trim() ? (
+            <AppEmptyState icon={Clock} title={t('common.noMatches')} message={t('common.noMatchesBody')}
+              action={<AppButton label={t('common.clearFilters')} variant="secondary" onPress={() => { setProjectId(null); setCategoryId(null); setSource(null); setSearch(''); }} />} />
+          ) : (
+            <AppEmptyState icon={Clock} title={t('entries.emptyTitle')} message={t('entries.emptyBody')}
+              action={<AppButton label={t('entries.add')} icon={Plus} onPress={() => router.push('/entries/edit')} />} />
+          )
         )}
         ListFooterComponent={range === 'all' && (query.data?.length ?? 0) >= limit ? (
           <AppButton label={t('common.loadMore')} variant="secondary" onPress={() => setLimit(limit + pageSize)} style={{ marginTop: 16 }} />

@@ -1,14 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { CheckCircle2 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormInput } from '@/components/forms/FormInput';
+import { Pressable, type TextInputInstance } from 'react-native';
 import { AppButton, AppEmptyState, AppScreen, AppText, InlineError } from '@/components/ui';
 import { resetPasswordSchema, verifyEmailSchema } from '@/schemas/auth';
 import { auth } from '@/services/api';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /** Reads `token` from the URL fragment (`lifetracker://verify-email#token=…`) so it is never sent to a server log. */
 function useLinkedToken() {
@@ -24,6 +26,9 @@ export function EmailTokenScreen({ mode }: { mode: 'verify' | 'reset' }) {
   const linked = useLinkedToken();
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const { colors } = useTheme();
+  const passwordRef = useRef<TextInputInstance>(null);
   const { control, handleSubmit, formState, setValue } = useForm({
     resolver: zodResolver(mode === 'reset' ? resetPasswordSchema : verifyEmailSchema),
     defaultValues: { token: '', password: '' },
@@ -53,10 +58,16 @@ export function EmailTokenScreen({ mode }: { mode: 'verify' | 'reset' }) {
       ) : (
         <>
           <AppText tone="secondary">{mode === 'reset' ? t('auth.resetCodeIntro') : t('auth.verifyIntro')}</AppText>
-          <FormInput control={control} name="token" label={t('auth.code')} autoCapitalize="none" autoCorrect={false} maxLength={64} />
+          <FormInput control={control} name="token" label={t('auth.code')} autoCapitalize="none" autoCorrect={false} maxLength={64}
+            returnKeyType={mode === 'reset' ? 'next' : 'go'} onSubmitEditing={() => (mode === 'reset' ? passwordRef.current?.focus() : void submit())} />
           {mode === 'reset' ? (
-            <FormInput control={control} name="password" label={t('auth.newPassword')} hint={t('auth.passwordHint')} secureTextEntry
-              autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" />
+            <FormInput ref={passwordRef} control={control} name="password" label={t('auth.newPassword')} hint={t('auth.passwordHint')} secureTextEntry={!visible}
+              autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" returnKeyType="go" onSubmitEditing={() => void submit()}
+              trailing={(
+                <Pressable accessibilityRole="button" accessibilityLabel={visible ? t('auth.hidePassword') : t('auth.showPassword')} hitSlop={10} onPress={() => setVisible(!visible)}>
+                  {visible ? <EyeOff size={20} color={colors.textSecondary} /> : <Eye size={20} color={colors.textSecondary} />}
+                </Pressable>
+              )} />
           ) : null}
           <InlineError error={error} />
           <AppButton label={mode === 'reset' ? t('auth.savePassword') : t('auth.verify')} size="lg" loading={formState.isSubmitting} onPress={() => void submit()} fullWidth />

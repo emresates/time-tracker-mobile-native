@@ -43,9 +43,15 @@ export default function ProjectsScreen() {
       ]} />
       {(projects.data?.length ?? 0) > 6 ? <AppSearchBar value={search} onChangeText={setSearch} placeholder={t('projects.search')} /> : null}
       {projects.isPending ? <SkeletonList /> : projects.isError ? <AppErrorState error={projects.error} onRetry={() => void projects.refetch()} /> : list.length === 0 ? (
-        <AppEmptyState icon={FolderPlus} title={t(filter === 'active' ? 'projects.emptyTitle' : 'projects.emptyFilteredTitle')}
-          message={filter === 'active' ? t('projects.emptyBody') : undefined}
-          action={filter === 'active' ? <AppButton label={t('projects.new')} icon={Plus} onPress={() => router.push('/projects/edit')} /> : undefined} />
+        // "No projects yet" only when there are none at all; a search or filter with no match says so and offers to clear it.
+        needle ? (
+          <AppEmptyState icon={FolderPlus} title={t('common.noMatches')} message={t('common.noMatchesBody')}
+            action={<AppButton label={t('common.clearSearch')} variant="secondary" onPress={() => setSearch('')} />} />
+        ) : (
+          <AppEmptyState icon={FolderPlus} title={t(filter === 'active' && !(projects.data ?? []).length ? 'projects.emptyTitle' : 'projects.emptyFilteredTitle')}
+            message={filter === 'active' && !(projects.data ?? []).length ? t('projects.emptyBody') : undefined}
+            action={filter === 'active' ? <AppButton label={t('projects.new')} icon={Plus} onPress={() => router.push('/projects/edit')} /> : undefined} />
+        )
       ) : (
         <View>
           <AppListGroup>

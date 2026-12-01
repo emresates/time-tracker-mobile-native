@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/locales/i18n';
 import { AppState } from 'react-native';
 import { showToast } from '@/components/ui';
 import { schedulePomodoroAlarms } from '@/features/focus/alarms';
@@ -58,9 +59,12 @@ export function NotificationDriver() {
     const stopPomodoro = onPomodoroChange(() => schedule());
     const stopTimer = useTimerStore.subscribe((state, previous) => { if (state.snapshot !== previous.snapshot) schedule(); });
     const appState = AppState.addEventListener('change', state => { if (state === 'active') schedule(500); });
+    // Scheduled notifications carry their text: re-plan them in the new language.
+    const onLanguage = () => schedule(300);
+    i18n.on('languageChanged', onLanguage);
     return () => {
       if (debounce) clearTimeout(debounce);
-      stopEntities(); stopSettings(); stopPomodoro(); stopTimer(); appState.remove();
+      stopEntities(); stopSettings(); stopPomodoro(); stopTimer(); appState.remove(); i18n.off('languageChanged', onLanguage);
     };
   }, []);
 

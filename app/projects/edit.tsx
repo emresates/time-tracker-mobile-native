@@ -9,6 +9,8 @@ import {
 } from '@/components/ui';
 import { useCategories, useEntity } from '@/features/data/hooks';
 import { deleteProject, saveProject } from '@/features/data/service';
+import { NotFoundState } from '@/features/forms/NotFound';
+import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
 import { priorities, projectStatuses, type Project, type ProjectInput } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, fromDayKey } from '@/utils/dates';
@@ -20,7 +22,7 @@ export default function EditProject() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useEntity('Project', id);
   if (id && !existing.data) {
-    return <AppScreen back="close" title={t('projects.edit')}>{existing.isPending ? <SkeletonList /> : <AppText tone="secondary">{t('errors.not_found')}</AppText>}</AppScreen>;
+    return <AppScreen back="close" title={t('projects.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }
   return <ProjectForm key={existing.data?.id ?? 'new'} project={existing.data ?? undefined} />;
 }
@@ -36,13 +38,17 @@ function ProjectForm({ project }: { project?: Project }) {
   const [saving, setSaving] = useState(false);
 
   const set = (patch: Partial<ProjectInput>) => setForm(current => ({ ...current, ...patch }));
+  const [initial] = useState(() => JSON.stringify(form));
+  const { allowLeave } = useDiscardGuard(JSON.stringify(form) !== initial);
+  const dueBeforeStart = !!(form.startDate && form.dueDate && form.dueDate < form.startDate);
   const save = async () => {
     if (!form.name.trim()) { setNameError(t('validation.required')); return; }
-    if (form.startDate && form.dueDate && form.dueDate < form.startDate) { setError(null); setNameError(undefined); showToast(t('validation.dueBeforeStart'), { tone: 'error' }); return; }
+    if (dueBeforeStart) return; // Shown on the due date field.
     setSaving(true);
     try {
       const savedId = await saveProject(form, project);
       haptics.success();
+      allowLeave();
       if (project) router.back(); else router.replace({ pathname: '/projects/[id]', params: { id: savedId } });
     } catch (err) {
       setError(err);
@@ -65,6 +71,7 @@ function ProjectForm({ project }: { project?: Project }) {
       <AppSelect label={t('fields.status')} value={form.status ?? 'Active'} onChange={status => set({ status: status ?? 'Active' })}
         options={projectStatuses.map(status => ({ value: status, label: t(`projects.statuses.${status}`) }))} />
       <View style={{ gap: 6 }}>
+        <AppText variant="footnote" weight="semibold" tone="secondary">{t('fields.priority')}</AppText>
         <AppSegmentedControl value={form.priority ?? 'Normal'} onChange={priority => set({ priority })}
           options={priorities.map(priority => ({ value: priority, label: t(`priorities.${priority}`) }))} />
       </View>
@@ -74,7 +81,8 @@ function ProjectForm({ project }: { project?: Project }) {
         <AppDateTimeField label={t('fields.startDate')} mode="date" value={form.startDate ? fromDayKey(form.startDate) : null}
           placeholder={t('common.notSet')} onChange={date => set({ startDate: dayKey(date) })} onClear={() => set({ startDate: null })} />
         <AppDateTimeField label={t('fields.dueDate')} mode="date" value={form.dueDate ? fromDayKey(form.dueDate) : null}
-          placeholder={t('common.notSet')} onChange={date => set({ dueDate: dayKey(date) })} onClear={() => set({ dueDate: null })} />
+          placeholder={t('common.notSet')} onChange={date => set({ dueDate: dayKey(date) })} onClear={() => set({ dueDate: null })}
+          error={dueBeforeStart ? t('validation.dueBeforeStart') : undefined} />
       </View>
       <InlineError error={error} />
       {project ? (
@@ -83,12 +91,13 @@ function ProjectForm({ project }: { project?: Project }) {
             variant="secondary" onPress={async () => {
               try {
                 await saveProject({ ...project.data, status: project.isArchived ? 'Active' : 'Archived' }, project);
+                allowLeave();
                 router.back();
               } catch (err) { setError(err); }
             }} />
           <AppButton label={t('projects.delete')} icon={Trash2} variant="destructive" onPress={() => confirmAction({
             title: t('projects.deleteTitle'), message: t('projects.deleteMessage'), confirmLabel: t('common.delete'), cancelLabel: t('common.cancel'),
-            onConfirm: () => { deleteProject(project).then(() => router.dismissAll(), err => showToast(errorMessage(err, t), { tone: 'error' })); },
+            onConfirm: () => { deleteProject(project).then(() => { allowLeave(); router.back(); }, err => showToast(errorMessage(err, t), { tone: 'error' })); },
           })} />
         </View>
       ) : null}

@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Pressable, ScrollView, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '@/theme/ThemeProvider';
-import { touchTarget } from '@/theme/tokens';
+import { readableOn, touchTarget } from '@/theme/tokens';
 import { haptics } from '@/utils/haptics';
 import { AppText } from './AppText';
 
@@ -25,7 +25,7 @@ export function AppSegmentedControl<T extends string>({ options, value, onChange
             accessibilityLabel={option.label}
             onPress={() => { if (!selected) { haptics.selection(); onChange(option.value); } }}
             style={[{
-              flex: 1, minHeight: 34, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6,
+              flex: 1, minHeight: 40, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6,
               backgroundColor: selected ? colors.surface : 'transparent', shadowColor: colors.shadow,
             }, selected ? elevation.low : null]}>
             <AppText variant="footnote" weight={selected ? 'semibold' : 'medium'} tone={selected ? 'primary' : 'secondary'} numberOfLines={1}>
@@ -99,7 +99,7 @@ export function AppCheckbox({ checked, onPress, label, color, size = 24 }: { che
         width: size, height: size, borderRadius: size / 2, borderWidth: 1.8, alignItems: 'center', justifyContent: 'center',
         borderColor: checked ? tint : colors.borderStrong, backgroundColor: checked ? tint : 'transparent',
       }}>
-      {checked ? <Check size={size * 0.62} color={colors.onPrimary} strokeWidth={3} /> : null}
+      {checked ? <Check size={size * 0.62} color={color ? readableOn(tint) : colors.onPrimary} strokeWidth={3} /> : null}
     </Pressable>
   );
 }
@@ -122,7 +122,7 @@ export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'error';
 export function AppBadge({ label, tone = 'neutral' }: { label: string; tone?: BadgeTone }) {
   const { colors, radius } = useTheme();
   const palette = {
-    neutral: [colors.surfaceSecondary, colors.textSecondary], accent: [colors.primarySoft, colors.primary],
+    neutral: [colors.surfaceSecondary, colors.textSecondary], accent: [colors.primarySoft, colors.primaryText],
     success: [colors.successSoft, colors.success], warning: [colors.warningSoft, colors.warning], error: [colors.errorSoft, colors.error],
   }[tone];
   return (

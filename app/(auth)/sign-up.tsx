@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { Eye, EyeOff, MailCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Pressable } from 'react-native';
 import { FormInput } from '@/components/forms/FormInput';
+import { Pressable, type TextInputInstance } from 'react-native';
 import { AppButton, AppEmptyState, AppScreen, InlineError } from '@/components/ui';
 import { signUpSchema, type SignUpValues } from '@/schemas/auth';
 import { auth } from '@/services/api';
@@ -20,6 +20,10 @@ export default function SignUp() {
   const [error, setError] = useState<unknown>(null);
   const [registered, setRegistered] = useState<SignUpValues | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  // Return moves to the next field; on the password it submits (like sign-in).
+  const usernameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const { control, handleSubmit, formState } = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema), defaultValues: { displayName: '', username: '', email: '', password: '' },
   });
@@ -52,13 +56,14 @@ export default function SignUp() {
 
   return (
     <AppScreen title={t('auth.createAccount')} large back="back">
-      <FormInput control={control} name="displayName" label={t('auth.displayName')} autoComplete="name" textContentType="name" />
-      <FormInput control={control} name="username" label={t('auth.username')} hint={t('auth.usernameHint')} autoCapitalize="none"
-        autoCorrect={false} autoComplete="username" textContentType="username" />
-      <FormInput control={control} name="email" label={t('auth.email')} keyboardType="email-address" autoCapitalize="none"
-        autoComplete="email" textContentType="emailAddress" />
-      <FormInput control={control} name="password" label={t('auth.password')} hint={t('auth.passwordHint')} secureTextEntry={!visible}
-        autoCapitalize="none" autoComplete="new-password" textContentType="newPassword"
+      <FormInput control={control} name="displayName" label={t('auth.displayName')} autoComplete="name" textContentType="name"
+        returnKeyType="next" onSubmitEditing={() => usernameRef.current?.focus()} />
+      <FormInput ref={usernameRef} control={control} name="username" label={t('auth.username')} hint={t('auth.usernameHint')} autoCapitalize="none"
+        autoCorrect={false} autoComplete="username" textContentType="username" returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} />
+      <FormInput ref={emailRef} control={control} name="email" label={t('auth.email')} keyboardType="email-address" autoCapitalize="none"
+        autoComplete="email" textContentType="emailAddress" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} />
+      <FormInput ref={passwordRef} control={control} name="password" label={t('auth.password')} hint={t('auth.passwordHint')} secureTextEntry={!visible}
+        autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" returnKeyType="go" onSubmitEditing={() => void submit()}
         trailing={(
           <Pressable accessibilityRole="button" accessibilityLabel={visible ? t('auth.hidePassword') : t('auth.showPassword')} hitSlop={10} onPress={() => setVisible(!visible)}>
             {visible ? <EyeOff size={20} color={colors.textSecondary} /> : <Eye size={20} color={colors.textSecondary} />}

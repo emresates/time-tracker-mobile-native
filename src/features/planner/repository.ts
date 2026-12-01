@@ -312,6 +312,11 @@ export function deletePlannerItem(item: PlannerItem, scope: EditScope = 'all') {
   });
 }
 
+/** Undoes "delete only this occurrence". */
+export function restoreOccurrence(item: PlannerItem) {
+  return planner(async w => { if (item.seriesId) await patchOccurrence(w, item.seriesId, item.date, { skipped: false }); });
+}
+
 /** Completion is per date for recurring blocks. */
 export function setPlannerCompleted(item: PlannerItem, completed: boolean) {
   return planner(async w => {

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import {
   AppBadge, AppBottomSheet, AppButton, AppChip, AppEmptyState, AppListGroup, AppListItem, AppProgressBar, AppScreen, AppSegmentedControl,
-  AppText, ChipRow, InlineError, ScreenSection, showToast,
+  AppText, ChipRow, confirmAction, InlineError, ScreenSection, showToast,
 } from '@/components/ui';
 import { ExportCancelled, exportData, type ExportFormat, type ExportScope } from '@/features/export/exporter';
 import { ImportSection } from '@/features/export/ImportSheet';
@@ -20,7 +20,8 @@ import {
 } from '@/services/sync/engine';
 import { rebuildLocalCache, storageInfo } from '@/services/sync/maintenance';
 import { errorMessage, syncErrorMessage } from '@/utils/errors';
-import { formatDateTime, formatNumber } from '@/utils/format';
+import type { TFunction } from 'i18next';
+import { formatDate, formatDateTime, formatNumber } from '@/utils/format';
 
 export default function SyncSettings() {
   const { t } = useTranslation();
@@ -45,7 +46,8 @@ export default function SyncSettings() {
     setExportError(null);
     setProgress(0);
     try {
-      await exportData({ scope, format, signal, onProgress: setProgress });
+      const shared = await exportData({ scope, format, signal, onProgress: setProgress });
+      if (shared === 0) showToast(t('settings.sync.nothingToExport'));
     } catch (error) {
       if (!(error instanceof ExportCancelled)) setExportError(error);
     } finally {
@@ -57,7 +59,8 @@ export default function SyncSettings() {
   const clearCache = () => Alert.alert(t('settings.sync.clearTitle'), t('settings.sync.clearBody', { count: sync.pending + sync.conflicts + sync.failed }), [
     { text: t('common.cancel'), style: 'cancel' },
     { text: t('settings.sync.clear'), style: 'destructive', onPress: () => {
-      rebuildLocalCache(owner).then(() => client.invalidateQueries(), error => showToast(errorMessage(error, t), { tone: 'error' }));
+      rebuildLocalCache(owner).then(() => { void client.invalidateQueries(); showToast(t('settings.sync.rebuilt'), { tone: 'success' }); },
+        error => showToast(errorMessage(error, t), { tone: 'error' }));
     } },
   ]);
 
@@ -96,6 +99,7 @@ export default function SyncSettings() {
           ))}
         </ChipRow>
         <AppSegmentedControl value={format} onChange={setFormat} options={[{ value: 'json', label: 'JSON' }, { value: 'csv', label: 'CSV' }]} />
+        {format === 'csv' && scope === 'all' ? <AppText variant="footnote" tone="secondary">{t('settings.sync.csvAllHint')}</AppText> : null}
         {progress !== null ? (
           <View style={{ gap: 8 }}>
             <AppProgressBar progress={progress} label={t('settings.sync.exporting')} />
@@ -136,22 +140,30 @@ function IssueSheet({ issue, ownerId, onClose }: { issue: SyncIssue; ownerId: st
     setError(null);
     try { await action(); onClose(); } catch (err) { setError(err); } finally { setBusy(false); }
   };
-  const fields = describe(issue.entityType, issue.local);
-  const remote = server.data ? describe(issue.entityType, server.data) : null;
+  const fields = describe(issue.entityType, issue.local, t);
+  const remote = server.data ? describe(issue.entityType, server.data, t) : null;
   const keys = [...new Set([...Object.keys(fields), ...Object.keys(remote ?? {})])];
   return (
     <AppBottomSheet visible onClose={onClose} title={issue.state === 'conflict' ? t('settings.sync.conflictTitle') : t('settings.sync.failedTitle')}
       footer={(
         <View style={{ gap: 8 }}>
           {issue.state === 'conflict' ? (
-            <AppButton label={t('settings.sync.keepMine')} loading={busy} fullWidth onPress={() => void run(async () => {
-              const result = await resolveWithLocal(ownerId, issue);
-              if (result === 'server_deleted') showToast(t('settings.sync.serverDeleted'), { tone: 'error' });
+            <AppButton label={t('settings.sync.keepMine')} loading={busy} fullWidth onPress={() => confirmAction({
+              title: t('settings.sync.keepMineTitle'), message: t('settings.sync.keepMineBody'),
+              confirmLabel: t('settings.sync.keepMine'), cancelLabel: t('common.cancel'), destructive: false,
+              onConfirm: () => void run(async () => {
+                const result = await resolveWithLocal(ownerId, issue);
+                if (result === 'server_deleted') showToast(t('settings.sync.serverDeleted'), { tone: 'error' });
+              }),
             })} />
           ) : (
             <AppButton label={t('common.retry')} loading={busy} fullWidth onPress={() => void run(() => resolveWithLocal(ownerId, issue))} />
           )}
-          <AppButton label={t('settings.sync.useServer')} variant="secondary" disabled={busy} fullWidth onPress={() => void run(() => resolveWithServer(ownerId, issue))} />
+          <AppButton label={t('settings.sync.useServer')} variant="secondary" disabled={busy} fullWidth onPress={() => confirmAction({
+            title: t('settings.sync.useServerTitle'), message: t('settings.sync.useServerBody'),
+            confirmLabel: t('settings.sync.useServer'), cancelLabel: t('common.cancel'),
+            onConfirm: () => void run(() => resolveWithServer(ownerId, issue)),
+          })} />
         </View>
       )}>
       <AppText variant="subhead" tone="secondary">{syncErrorMessage(issue.errorCode, t)}</AppText>
@@ -179,7 +191,8 @@ function IssueSheet({ issue, ownerId, onClose }: { issue: SyncIssue; ownerId: st
   );
 }
 
-function describe(type: SyncIssue['entityType'], view: unknown): Record<string, string> {
+/** Readable field values for the comparison: translated statuses and priorities, formatted dates. */
+function describe(type: SyncIssue['entityType'], view: unknown, t: TFunction): Record<string, string> {
   if (!view || typeof view !== 'object') return {};
   const record = view as Record<string, unknown>;
   if (type === 'TimeEntry') {
@@ -192,7 +205,12 @@ function describe(type: SyncIssue['entityType'], view: unknown): Record<string, 
   const data = (record.data ?? {}) as Record<string, unknown>;
   const result: Record<string, string> = {};
   for (const key of ['name', 'title', 'date', 'startDate', 'status', 'priority', 'dueDate', 'description']) {
-    if (data[key] !== undefined && data[key] !== null && data[key] !== '') result[key] = String(data[key]);
+    const value = data[key];
+    if (value === undefined || value === null || value === '') continue;
+    if (key === 'status') result[key] = type === 'Project' ? t(`projects.statuses.${String(value)}` as 'projects.statuses.Active') : t(`tasks.statuses.${String(value)}` as 'tasks.statuses.Pending');
+    else if (key === 'priority') result[key] = t(`priorities.${String(value)}` as 'priorities.Normal');
+    else if ((key === 'date' || key === 'startDate' || key === 'dueDate') && /^\d{4}-\d{2}-\d{2}/.test(String(value))) result[key] = formatDate(`${String(value).slice(0, 10)}T00:00:00`, 'medium');
+    else result[key] = String(value);
   }
   result.version = String(record.version ?? '');
   return result;

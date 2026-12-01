@@ -44,6 +44,7 @@ export function AppSelect<T extends string>({ label, value, options, onChange, p
   renderTrigger?: (open: () => void) => ReactNode;
 }) {
   const { colors, radius } = useTheme();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const selected = options.find(option => option.value === value);
@@ -77,6 +78,7 @@ export function AppSelect<T extends string>({ label, value, options, onChange, p
               selected={option.value === value} onPress={() => choose(option.value)} />
           ))}
         </View>
+        {search && !filtered.length ? <AppText variant="subhead" tone="secondary" align="center" style={{ paddingVertical: 8 }}>{t('common.noMatches')}</AppText> : null}
       </AppBottomSheet>
     </View>
   );

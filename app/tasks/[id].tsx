@@ -15,6 +15,7 @@ import { EntryRow } from '@/features/time-tracking/EntryRow';
 import { useStartTimer } from '@/features/timer/components';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fromDayKey } from '@/utils/dates';
+import { useLeaveWhenDeleted } from '@/features/forms/useLeaveWhenDeleted';
 import { errorMessage } from '@/utils/errors';
 import { formatDate, formatDuration } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
@@ -33,6 +34,7 @@ export default function TaskDetail() {
   const subtasks = useMemo(() => (tasks.data ?? []).filter(item => item.data.parentTaskId === id), [tasks.data, id]);
 
   const data = task.data;
+  useLeaveWhenDeleted(data, task.isPending);
   if (!data) return <AppScreen back="back" title={t('tasks.title')}>{task.isPending ? <SkeletonList /> : <AppEmptyState icon={ListChecks} title={t('errors.not_found')} />}</AppScreen>;
 
   const project = lookups.projects.get(data.data.projectId);

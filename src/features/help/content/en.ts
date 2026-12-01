@@ -161,7 +161,7 @@ export const helpEn: HelpContent = {
           title: 'Focus mode',
           tips: [
             'The screen stays on and shows a large countdown.',
-            'Leave with the × at the top right or “Exit focus mode” at the bottom. The Pomodoro keeps running.',
+            'Leave with the × at the top right or “Leave focus mode” at the bottom. The Pomodoro keeps running.',
             'To silence notifications, turn on the iPhone’s Focus (Do Not Disturb) in Control Center.',
           ],
         },
@@ -319,7 +319,7 @@ export const helpEn: HelpContent = {
             'Slide your finger over the daily or monthly chart to inspect a value.',
             'The breakdown shows your time by project and category.',
             'The “When you work” heatmap shows activity by weekday and hour.',
-            '“Planned vs actual” compares your planned blocks with what you tracked.',
+            '“Planned vs tracked” compares your planned blocks with what you tracked.',
           ],
         },
       ],
@@ -339,7 +339,7 @@ export const helpEn: HelpContent = {
           tips: [
             'Before an activity: you choose how early (e.g. 10 min before).',
             'When an activity starts: start the timer right from the notification.',
-            'Long-running timer: a warning for timers left running.',
+            'Timer running for a long time: a warning for timers left running.',
             'Pomodoro phase alarms.',
             'Morning plan, daily summary and weekly report: you choose the time and day.',
           ],
@@ -449,7 +449,7 @@ export const helpEn: HelpContent = {
       id: 'faq', group: 'account', title: 'Frequently asked questions',
       summary: 'Short answers.',
       sections: [
-        { title: 'I forgot to stop the timer. What now?', body: 'Stop it, delete the entry and log the right times manually. Turn on the “Long-running timer” warning in Notifications so it doesn’t happen again.' },
+        { title: 'I forgot to stop the timer. What now?', body: 'Stop it, delete the entry and log the right times manually. Turn on the “Timer running for a long time” warning in Notifications so it doesn’t happen again.' },
         { title: 'Why aren’t my breaks in my statistics?', body: 'Pomodoro breaks are deliberately not saved; only focus time counts.' },
         { title: 'Can I run timers on two devices at once?', body: 'No, one timer runs per account. You can stop a timer running on another device from this one.' },
         { title: 'I don’t get notifications.', body: 'Check Profile > Notifications for a permission warning; if permission is off, use “Open Settings” to turn it on in the iPhone settings. Then send a test notification.' },

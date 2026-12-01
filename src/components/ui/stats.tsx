@@ -10,7 +10,7 @@ import { AppText } from './AppText';
 export function StatCard({ label, value, detail, trend, accent }: { label: string; value: string; detail?: string; trend?: ReactNode; accent?: string }) {
   const { spacing } = useTheme();
   return (
-    <View accessible accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')} style={{ flex: 1, gap: spacing.xxs, minWidth: 96 }}>
+    <View accessible accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')} style={{ flex: 1, gap: spacing.xxs, minWidth: 72 }}>
       <AppText variant="caption" tone="secondary" numberOfLines={1}>{label}</AppText>
       <AppText variant="title" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} color={accent}>{value}</AppText>
       {detail || trend ? (
@@ -27,7 +27,7 @@ export function StatCard({ label, value, detail, trend, accent }: { label: strin
 export function StatRow({ children }: { children: ReactNode }) {
   const { colors, radius } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 16, padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
       {children}
     </View>
   );

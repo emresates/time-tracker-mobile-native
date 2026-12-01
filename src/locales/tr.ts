@@ -1,11 +1,13 @@
 import type { Translations } from './en';
 
 export const tr: Translations = {
+  forms: { discardTitle: 'Değişiklikler silinsin mi?', discardBody: 'Kaydetmediğin değişiklikler kaybolacak.', discard: 'Sil', keepEditing: 'Düzenlemeye devam et' },
   tabs: { today: 'Bugün', planner: 'Planlayıcı', track: 'Takip', insights: 'Analiz', profile: 'Profil' },
   common: {
     back: 'Geri', cancel: 'Vazgeç', clear: 'Temizle', close: 'Kapat', continue: 'Devam et', decrease: 'Azalt', delete: 'Sil',
     done: 'Tamam', edit: 'Düzenle', increase: 'Artır', keep: 'Devam et', loadMore: 'Daha fazla yükle', loading: 'Yükleniyor', notSet: 'Belirtilmedi',
     retry: 'Tekrar dene', save: 'Kaydet', saved: 'Kaydedildi', search: 'Ara', seeAll: 'Tümünü gör',
+    noMatches: 'Eşleşen sonuç yok', noMatchesBody: 'Aramayı ya da filtreleri değiştirmeyi dene.', clearSearch: 'Aramayı temizle', clearFilters: 'Filtreleri temizle', undo: 'Geri al',
   },
   units: {
     lessThanMinute: '<1 dk',
@@ -18,7 +20,7 @@ export const tr: Translations = {
   colors: { blue: 'Mavi', orange: 'Turuncu', aqua: 'Turkuaz', yellow: 'Sarı', magenta: 'Pembe', green: 'Yeşil', violet: 'Mor', red: 'Kırmızı' },
   periods: { day: 'Gün', week: 'Hafta', month: 'Ay', year: 'Yıl', all: 'Tümü' },
   calendar: {
-    today: 'Bugün', backToToday: 'Bugüne dön', previous: 'Önceki', next: 'Sonraki', previousWeek: 'Önceki hafta', nextWeek: 'Sonraki hafta',
+    today: 'Bugün', backToToday: 'Bugüne dön', previous: 'Önceki', next: 'Sonraki', previousWeek: 'Önceki hafta', nextWeek: 'Sonraki hafta', hasItems: 'kayıt var',
   },
   priorities: { Low: 'Düşük', Normal: 'Normal', High: 'Yüksek', Urgent: 'Acil' },
   validation: {
@@ -28,6 +30,10 @@ export const tr: Translations = {
   },
   errors: {
     network: 'Çevrimdışı görünüyorsun. Değişiklikler bu cihazda saklanıyor, sonra eşitlenecek.',
+    offline: 'İnternet bağlantısı yok. Bunu yapmak için bağlanıp tekrar dene.',
+    notFoundTitle: 'Bu öğe artık yok', notFoundBody: 'Silinmiş olabilir; başka bir cihazda silindiyse eşitlemeyle buradan da kalkar.',
+    syncRejected: 'Sunucu bu değişikliği kabul etmedi. Sunucudaki sürümü kullan ya da öğeyi düzenleyip tekrar kaydet.',
+    sharingUnavailable: 'Bu cihazda paylaşım kullanılamıyor.',
     serverUnreachable: 'LifeTracker sunucusuna ulaşılamıyor. Değişiklikler bu cihazda saklanıyor, sonra eşitlenecek.',
     serverUnreachableDev: '{{host}} adresindeki API’ye ulaşılamıyor. Sunucunun çalıştığını ve bu cihazdan erişilebildiğini kontrol et.',
     timeout: 'Sunucu zamanında yanıt vermedi. Tekrar dene.',
@@ -117,17 +123,17 @@ export const tr: Translations = {
   },
   notifications: {
     title: 'Bildirimler', master: 'Bildirimlere izin ver',
-    masterHint: 'Her şey planlayıcın ve zamanlayıcından bu cihazda kurulur; hatırlatmalar internetsizken de gelir.',
+    masterHint: 'Her şey planlayıcın ve kronometrenden bu cihazda kurulur; hatırlatmalar internetsizken de gelir.',
     permissionDenied: 'LifeTracker bildirimleri sistem ayarlarında kapalı.', openSettings: 'Ayarları aç',
     permissionAsk: 'Hatırlatma ve özet almak için bildirimlere izin ver.', allow: 'İzin ver',
     planner: 'Planlayıcı', activityReminder: 'Aktiviteden önce hatırlat', reminderLead: 'Hatırlatma süresi', atStart: 'Başlangıçta',
     minutesBefore_one: '{{count}} dk', minutesBefore_other: '{{count}} dk',
     activityStart: 'Aktivite başladığında', recurring: 'Tekrarlanan aktiviteler',
-    plannerHint: 'Tekrarlanan bloklar da aynı hatırlatmayı alır. Aktivite bildirimlerinde “Zamanlayıcıyı başlat” butonu vardır.',
-    timer: 'Zamanlayıcı ve odak', timerReminder: 'Uzun süre açık kalan zamanlayıcı', timerAfter: 'Uyarı süresi',
+    plannerHint: 'Tekrarlanan bloklar da aynı hatırlatmayı alır. Aktivite bildirimlerinde “Kronometreyi başlat” butonu vardır.',
+    timer: 'Kronometre ve odak', timerReminder: 'Uzun süre açık kalan kronometre', timerAfter: 'Uyarı süresi',
     hours_one: '{{count}} sa', hours_other: '{{count}} sa', pomodoro: 'Pomodoro aşama alarmları',
     summaries: 'Özetler', dailyPlan: 'Sabah planı', dailySummary: 'Günlük özet', weeklySummary: 'Haftalık rapor', at: 'Saat', day: 'Gün',
-    summariesHint: 'Özetler, kuruldukları anda bu cihazdaki kayıtları sayar; çalışan zamanlayıcı teslim saatine kadar eklenir.',
+    summariesHint: 'Özetler, kuruldukları anda bu cihazdaki kayıtları sayar; çalışan kronometre teslim saatine kadar eklenir.',
     quiet: 'Sessiz saatler', quietSwitch: 'Sessiz saatler', from: 'Başlangıç', until: 'Bitiş',
     quietHint: 'Bu aralıktaki bildirimler sessiz gelir: ses çalmaz, ekran yanmaz. Bildirim Merkezi’nde yine görünürler.',
     timeZone: 'Saat dilimi', zoneDevice: 'Bu cihaz', zoneAccount: 'Hesap', zoneHint: 'Saatler {{zone}} dilimine göre.',
@@ -135,11 +141,11 @@ export const tr: Translations = {
     laterHint: 'Bunlar için hedefler ve zaman bütçeleri gerekiyor; henüz mevcut değiller.',
     status: 'Durum', scheduled_one: '{{count}} bildirim kurulu', scheduled_other: '{{count}} bildirim kurulu',
     test: 'Deneme bildirimi gönder', testTitle: 'LifeTracker', testBody: 'Bildirimler çalışıyor.', testSent: 'Deneme bildirimi 5 saniye içinde gelecek.',
-    actions: { startTimer: 'Zamanlayıcıyı başlat', stopTimer: 'Durdur ve kaydet', openTimer: 'Zamanlayıcıyı aç' },
-    channels: { reminders: 'Hatırlatmalar', timer: 'Zamanlayıcı ve odak', summaries: 'Özetler', quiet: 'Sessiz saatler' },
+    actions: { startTimer: 'Kronometreyi başlat', stopTimer: 'Durdur ve kaydet', openTimer: 'Kronometreyi aç' },
+    channels: { reminders: 'Hatırlatmalar', timer: 'Kronometre ve odak', summaries: 'Özetler', quiet: 'Sessiz saatler' },
     content: {
-      reminderTitle: '{{minutes}} dk sonra: {{title}}', startTitle: 'Şimdi başlıyor: {{title}}', startBody: 'Açmak ya da zamanlayıcıyı başlatmak için dokun.',
-      recurring: 'Tekrarlanan', timerTitle_one: 'Zamanlayıcı {{count}} saattir çalışıyor', timerTitle_other: 'Zamanlayıcı {{count}} saattir çalışıyor',
+      reminderTitle: '{{minutes}} dk sonra: {{title}}', startTitle: 'Şimdi başlıyor: {{title}}', startBody: 'Açmak ya da kronometreyi başlatmak için dokun.',
+      recurring: 'Tekrarlanan', timerTitle_one: 'Kronometre {{count}} saattir çalışıyor', timerTitle_other: 'Kronometre {{count}} saattir çalışıyor',
       timerBody: '“{{title}}” hâlâ kaydediliyor. Devam ediyor musun?', more_one: '+{{count}} daha', more_other: '+{{count}} daha',
       planTitle_one: 'Bugün: {{count}} planlı aktivite', planTitle_other: 'Bugün: {{count}} planlı aktivite',
       dailyTitle: 'Günün özeti', dailyBody: 'Bugün {{duration}} takip ettin.', dailyEmpty: 'Bugün henüz süre kaydetmedin.',
@@ -201,7 +207,7 @@ export const tr: Translations = {
     stopDiscard: 'Turu sil', stopSave: 'Kaydet ve bitir',
     completedCount_one: '{{count}} pomodoro tamamlandı', completedCount_other: '{{count}} pomodoro tamamlandı',
     dndHint: 'Ekran açık kalır. Bildirim almamak için Denetim Merkezi’nden Odak’ı (Rahatsız Etme) aç.',
-    emptyTitle: 'Henüz odaklanılacak bir şey yok', emptyBody: 'Odak modunu kullanmak için bir pomodoro ya da zamanlayıcı başlat.',
+    emptyTitle: 'Henüz odaklanılacak bir şey yok', emptyBody: 'Odak modunu kullanmak için bir pomodoro ya da kronometre başlat.',
     roundProgress: 'Bu sette {{total}} odak turundan {{done}} tanesi',
     phases: { focus: 'Odak', shortBreak: 'Kısa mola', longBreak: 'Uzun mola' },
     alarm: {
@@ -209,9 +215,9 @@ export const tr: Translations = {
       started: { focus: 'Odak başladı.', shortBreak: 'Kısa mola başladı.', longBreak: 'Uzun mola başladı, tebrikler.' },
       ready: { focus: 'Sıradaki odak turuna hazırsın.', shortBreak: 'Kısa molanı başlat.', longBreak: 'Uzun mola zamanı.' },
     },
-    activeTitle: 'Devam eden bir pomodoro var', activeTimerMessage: 'Zamanlayıcıyı başlatmak pomodoro’yu bitirir. Şimdiye kadarki odak süresi kaydedilir.',
-    stopAndStartTimer: 'Pomodoro’yu bitir ve başlat', activeTimerBeforePomodoro: 'Çalışan zamanlayıcı durdurulup kaydedilsin ve pomodoro başlasın mı?',
-    stopTimerAndStart: 'Zamanlayıcıyı durdur ve başlat',
+    activeTitle: 'Devam eden bir pomodoro var', activeTimerMessage: 'Kronometreyi başlatmak pomodoro’yu bitirir. Şimdiye kadarki odak süresi kaydedilir.',
+    stopAndStartTimer: 'Pomodoro’yu bitir ve başlat', activeTimerBeforePomodoro: 'Çalışan kronometre durdurulup kaydedilsin ve pomodoro başlasın mı?',
+    stopTimerAndStart: 'Kronometreyi durdur ve başlat',
   },
   timer: {
     title: 'Kronometre', start: 'Kronometreyi başlat', startNew: 'Kronometre başlat', startHint: 'Bir proje seç ya da doğrudan takibe başla.',
@@ -240,6 +246,7 @@ export const tr: Translations = {
     createCategory: 'Kategori ekle',
   },
   entries: {
+    deleted: 'Kayıt silindi', zeroLength: 'Başlangıç ve bitiş aynı olamaz.',
     title: 'Zaman kayıtları', add: 'Süre ekle', edit: 'Kaydı düzenle', delete: 'Kaydı sil', untitled: 'Zaman kaydı',
     deleteTitle: 'Bu kayıt silinsin mi?', deleteMessage: 'Takip edilen süre kaldırılacak.', restart: 'Yeniden başlat', editHint: 'Kaydı açar',
     search: 'Not, proje veya etiket ara', allTime: 'Tüm zamanlar',
@@ -278,7 +285,7 @@ export const tr: Translations = {
   },
   categories: {
     title: 'Kategoriler', new: 'Yeni kategori', edit: 'Kategoriyi düzenle', delete: 'Kategoriyi sil', deleteTitle: 'Bu kategori silinsin mi?',
-    archive: 'Arşivde', archiveHint: 'Arşivdeki kategoriler yeni kayıtlarda gösterilmez.', archived: 'Arşiv',
+    archive: 'Kategoriyi arşivle', unarchive: 'Arşivden çıkar', archiveHint: 'Arşivdeki kategoriler yeni kayıtlarda gösterilmez.', archived: 'Arşiv',
     emptyTitle: 'Henüz kategori yok', emptyBody: 'Kategoriler süreni projeler arasında gruplar; ör. İş, Ders veya Sağlık.',
   },
   planner: {
@@ -291,6 +298,9 @@ export const tr: Translations = {
     legendPlanned: 'Planlanan bloklar', legendTracked: 'Takip edilen süre',
     agendaEmptyTitle: 'Plan yok', agendaEmptyBody: 'Planlanan bloklar ve bitiş tarihi olan görevler burada görünür.',
     allDayTask: 'Görev bitişi', conflict: 'Çakışıyor', endsNextDay: 'ertesi gün biter', range: '{{from}} – {{to}}',
+    deleted: 'Blok silindi', moved: 'Blok taşındı', movedOccurrence: 'Yalnızca bu günkü tekrar taşındı',
+    gestureHint: 'Bloğu taşımak için basılı tutup sürükle; süresini değiştirmek için alt kenarını sürükle.', gotIt: 'Anladım',
+    dayActionsHint: 'Uzun basınca o günün işlemleri açılır: kopyala, yapıştır, şablon.',
   },
   dayPlan: {
     actions: 'Gün işlemleri', copy: 'Günü kopyala', paste: 'Buraya yapıştır', saveTemplate: 'Günü şablon olarak kaydet',
@@ -358,7 +368,7 @@ export const tr: Translations = {
   },
   charts: {
     noData: 'Veri yok', dragToInspect: 'Bir değeri incelemek için grafik üzerinde parmağını kaydır.', tapToInspect: 'Değerini görmek için bir hücreye dokun.',
-    other: 'Diğer', less: 'Az', more: 'Çok', heatmapCell: '{{day}} {{hour}}:00 · {{value}}',
+    other: 'Diğer', less: 'Az', more: 'Çok', heatmapCell: '{{day}} {{hour}} · {{value}}',
     distributionSummary: 'Dağılım: {{items}}.',
   },
   sync: {
@@ -373,7 +383,7 @@ export const tr: Translations = {
     review: 'İncele',
   },
   profile: {
-    verified: 'Doğrulandı', unverified: 'Doğrulanmadı', totalTracked: 'Toplam süre', projects: 'Proje', entries: 'Kayıt',
+    verified: 'Doğrulandı', unverified: 'Doğrulanmadı', verifyHint: 'E-posta doğrulamayı açar', totalTracked: 'Toplam süre', projects: 'Proje', entries: 'Kayıt',
     memberSince: '{{date}} tarihinden beri üye', settings: 'Ayarlar', account: 'Hesap', signOut: 'Çıkış yap',
     signOutTitle: 'Çıkış yapılsın mı?', signOutBody: 'Planlayıcı blokları dahil verilerin bu cihazdan kaldırılır, yeniden giriş yapınca tekrar indirilir.',
     signOutPending_one: '{{count}} değişiklik henüz eşitlenmedi; şimdi çıkış yaparsan kaybolur.',
@@ -402,7 +412,7 @@ export const tr: Translations = {
     },
     sessions: {
       title: 'Cihazlar', hint: 'Oturumunu kapatmak için bir cihaza dokun.', thisDevice: 'Bu cihaz', signedIn: '{{date}} giriş yapıldı',
-      revokeTitle: 'Bu cihazın oturumu kapatılsın mı?', revoke: 'Oturumu kapat', logoutAll: 'Tüm cihazlardan çıkış yap',
+      revokeTitle: 'Bu cihazın oturumu kapatılsın mı?', revokeBody: '{{device}} çıkış yapacak. O cihazda henüz eşitlenmemiş değişiklikler kaybolur.', revoke: 'Oturumu kapat', logoutAll: 'Tüm cihazlardan çıkış yap',
       logoutAllBody: 'Bu cihaz dahil tüm cihazlarda oturum kapanacak.',
     },
     sync: {
@@ -421,6 +431,10 @@ export const tr: Translations = {
       export: 'Dışa aktar', exportHint: 'Bu cihazda saklanan verileri dışa aktarır. Her şeyi dahil etmek için önce eşitle. Dosyaları sonra “İçeri aktar” ile geri yükleyebilirsin; en eksiksiz yedek JSON’dur.',
       scopes: { all: 'Tüm veriler', projects: 'Projeler', tasks: 'Görevler', timeEntries: 'Zaman kayıtları', categories: 'Kategoriler', planner: 'Planlayıcı' },
       exportAction: 'Dışa aktar ve paylaş', exporting: 'Dışa aktarılıyor',
+      nothingToExport: 'Dışa aktarılacak veri yok.', csvAllHint: 'CSV her tür için ayrı dosya oluşturur; dosyalar sırayla paylaşılır.',
+      rebuilt: 'Yerel kopya sunucudan yeniden oluşturuldu.',
+      keepMineTitle: 'Bu cihazdaki sürüm kalsın mı?', keepMineBody: 'Sunucudaki (diğer cihazlardaki) değişiklikler bu sürümle değiştirilir ve geri alınamaz.',
+      useServerTitle: 'Sunucudaki sürüm kullanılsın mı?', useServerBody: 'Bu cihazdaki değişiklikler silinir ve geri alınamaz.',
       import: 'İçeri aktar', importHint: 'Dışa aktardığın bir JSON dosyasındaki ya da bir veya daha fazla CSV dosyasındaki verileri bu hesaba ekler. Mevcut verilerin değişmez ya da silinmez.',
       importAction: 'Dosya seç (JSON veya CSV)', importFiles: 'Seçilen dosyalar', importIgnored: 'Tanınmadı, atlanacak', importTitle: 'Yedeği içeri aktar', importing: 'İçeri aktarılıyor', importStart: 'İçeri aktar',
       importFrom: '{{date}} tarihli dışa aktarma', importContents: 'Dosyada bulunanlar',

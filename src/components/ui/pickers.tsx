@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, View } from 'react-native';
 import { currentLocale } from '@/locales/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { entityColors } from '@/theme/tokens';
+import { entityColors, readableOn } from '@/theme/tokens';
 import { formatDate, formatDuration, formatTime, uses24h } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import { AppBottomSheet } from './AppSheet';
@@ -13,8 +13,9 @@ import { AppButton } from './AppButton';
 import { AppText } from './AppText';
 import { entityIcons } from './icons';
 
-function FieldShell({ label, value, icon: Icon, onPress, placeholder, onClear, error }: {
+function FieldShell({ label, value, icon: Icon, onPress, placeholder, onClear, error, disabled }: {
   label: string; value: string | null; icon: typeof Calendar; onPress: () => void; placeholder?: string; onClear?: () => void; error?: string;
+  disabled?: boolean;
 }) {
   const { colors, radius } = useTheme();
   const { t } = useTranslation();
@@ -22,13 +23,14 @@ function FieldShell({ label, value, icon: Icon, onPress, placeholder, onClear, e
     <View style={{ gap: 6, flex: 1 }}>
       <AppText variant="footnote" weight="semibold" tone="secondary">{label}</AppText>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ?? placeholder ?? ''}`} onPress={onPress}
-        style={({ pressed }) => ({
+        disabled={disabled} accessibilityState={{ disabled: !!disabled }}
+        style={({ pressed }) => ({ opacity: disabled ? 0.55 : 1,
           minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1,
           borderColor: error ? colors.error : colors.border, backgroundColor: pressed ? colors.surfacePressed : colors.surface,
         })}>
         <Icon size={17} color={colors.textSecondary} />
         <AppText style={{ flex: 1 }} tone={value ? 'primary' : 'tertiary'} numberOfLines={1} tabular>{value ?? placeholder ?? ''}</AppText>
-        {onClear && value ? (
+        {onClear && value && !disabled ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('common.clear')} hitSlop={10} onPress={onClear}>
             <AppText variant="footnote" tone="accent" weight="semibold">{t('common.clear')}</AppText>
           </Pressable>
@@ -43,9 +45,11 @@ function FieldShell({ label, value, icon: Icon, onPress, placeholder, onClear, e
  * Date or time field. Android opens the native dialog; iOS shows the inline/spinner picker in a sheet,
  * committing on Done so scrolling the wheel never writes intermediate values.
  */
-export function AppDateTimeField({ label, value, onChange, mode, placeholder, onClear, maximumDate, minimumDate, error }: {
+export function AppDateTimeField({ label, value, onChange, mode, placeholder, onClear, maximumDate, minimumDate, error, disabled }: {
   label: string; value: Date | null; onChange: (value: Date) => void; mode: 'date' | 'time'; placeholder?: string;
   onClear?: () => void; maximumDate?: Date; minimumDate?: Date; error?: string;
+  /** Shown but not editable (e.g. times recorded by the timer). */
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const { scheme } = useTheme();
@@ -66,7 +70,7 @@ export function AppDateTimeField({ label, value, onChange, mode, placeholder, on
 
   return (
     <>
-      <FieldShell label={label} value={display} icon={mode === 'date' ? Calendar : Clock} onPress={open} placeholder={placeholder} onClear={onClear} error={error} />
+      <FieldShell label={label} value={display} icon={mode === 'date' ? Calendar : Clock} onPress={open} placeholder={placeholder} onClear={onClear} error={error} disabled={disabled} />
       {Platform.OS === 'ios' ? (
         <AppBottomSheet visible={draft !== null} onClose={() => setDraft(null)} title={label}
           footer={<AppButton label={t('common.done')} icon={Check} onPress={() => { if (draft) onChange(draft); setDraft(null); }} fullWidth />}>
@@ -141,9 +145,10 @@ export function AppColorPicker({ label, value, onChange }: { label: string; valu
           return (
             <Pressable key={name} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={t(`colors.${name}`)}
               onPress={() => { haptics.selection(); onChange(name); }}
+              hitSlop={4}
               style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: selected ? theme.colors.text : 'transparent' }}>
               <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.entityColor(name, index), alignItems: 'center', justifyContent: 'center' }}>
-                {selected ? <Check size={15} color="#FFFFFF" strokeWidth={3} /> : null}
+                {selected ? <Check size={15} color={readableOn(theme.entityColor(name, index))} strokeWidth={3} /> : null}
               </View>
             </Pressable>
           );

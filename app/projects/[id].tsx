@@ -19,6 +19,7 @@ import { projectsApi } from '@/services/api';
 import type { Task } from '@/services/api/contracts';
 import { useNetwork } from '@/services/network';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useLeaveWhenDeleted } from '@/features/forms/useLeaveWhenDeleted';
 import { errorMessage } from '@/utils/errors';
 import { formatDate, formatDuration, formatPercent } from '@/utils/format';
 import { fromDayKey } from '@/utils/dates';
@@ -55,6 +56,7 @@ export default function ProjectDetail() {
     [projectTasks, showDone]);
 
   const data = project.data;
+  useLeaveWhenDeleted(data, project.isPending);
   if (!data) {
     return <AppScreen back="back" title={t('projects.title')}>{project.isPending ? <SkeletonList /> : <AppEmptyState icon={ListChecks} title={t('errors.not_found')} />}</AppScreen>;
   }

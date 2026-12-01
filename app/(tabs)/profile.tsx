@@ -2,9 +2,9 @@ import { useRouter } from 'expo-router';
 import { Bell, Compass, Info, LifeBuoy, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, View } from 'react-native';
+import { Alert, View, Pressable } from 'react-native';
 import {
-  AppAvatar, AppBadge, AppButton, AppErrorState, AppListGroup, AppListItem, AppScreen, AppText, showToast, StatCard, StatRow,
+  AppAvatar, AppBadge, AppButton, AppErrorState, AppListGroup, AppListItem, AppScreen, AppText, showToast, StatCard, StatRow, AppSkeleton,
 } from '@/components/ui';
 import { logout, pendingChangeCount } from '@/features/auth/account';
 import { useEntryTotals, useProfile, useProjects } from '@/features/data/hooks';
@@ -50,11 +50,22 @@ export default function Profile() {
             <AppText variant="title" numberOfLines={1}>{user.displayName}</AppText>
             <AppText variant="subhead" tone="secondary" numberOfLines={1}>@{user.username} · {user.email}</AppText>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              <AppBadge label={user.emailVerified ? t('profile.verified') : t('profile.unverified')} tone={user.emailVerified ? 'success' : 'warning'} />
+              {user.emailVerified ? <AppBadge label={t('profile.verified')} tone="success" /> : (
+                // Unverified: tapping opens email verification directly.
+                <Pressable accessibilityRole="button" accessibilityLabel={t('profile.unverified')} accessibilityHint={t('profile.verifyHint')}
+                  onPress={() => router.push('/verify-email')} hitSlop={12}>
+                  <AppBadge label={`${t('profile.unverified')} ›`} tone="warning" />
+                </Pressable>
+              )}
             </View>
           </View>
         </View>
-      ) : profile.isError ? <AppErrorState compact error={profile.error} onRetry={() => void profile.refetch()} /> : null}
+      ) : profile.isError ? <AppErrorState compact error={profile.error} onRetry={() => void profile.refetch()} /> : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <AppSkeleton width={60} height={60} radius={30} />
+          <View style={{ flex: 1, gap: 8 }}><AppSkeleton width="60%" height={20} /><AppSkeleton width="80%" height={14} /></View>
+        </View>
+      )}
 
       <StatRow>
         <StatCard label={t('profile.totalTracked')} value={formatDuration(totalTracked, { compact: true })} />

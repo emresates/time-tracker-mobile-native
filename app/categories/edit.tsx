@@ -1,13 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import {
-  AppButton, AppColorPicker, AppIconPicker, AppInput, AppScreen, AppSelect, AppSwitch, AppText, AppTextArea, confirmAction, InlineError, showToast, SkeletonList,
+  AppButton, AppColorPicker, AppIconPicker, AppInput, AppScreen, AppSelect, AppText, AppTextArea, confirmAction, InlineError, showToast, SkeletonList,
 } from '@/components/ui';
 import { useCategories, useEntity } from '@/features/data/hooks';
 import { deleteCategory, saveCategory } from '@/features/data/service';
+import { NotFoundState } from '@/features/forms/NotFound';
+import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
 import type { Category, CategoryInput } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { errorMessage } from '@/utils/errors';
@@ -18,7 +20,7 @@ export default function EditCategory() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useEntity('Category', id);
   if (id && !existing.data) {
-    return <AppScreen back="close" title={t('categories.edit')}>{existing.isPending ? <SkeletonList /> : <AppText tone="secondary">{t('errors.not_found')}</AppText>}</AppScreen>;
+    return <AppScreen back="close" title={t('categories.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }
   return <CategoryForm key={existing.data?.id ?? 'new'} category={existing.data ?? undefined} />;
 }
@@ -33,6 +35,8 @@ function CategoryForm({ category }: { category?: Category }) {
   const [nameError, setNameError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<CategoryInput>) => setForm(current => ({ ...current, ...patch }));
+  const [initial] = useState(() => JSON.stringify(form));
+  const { allowLeave } = useDiscardGuard(JSON.stringify(form) !== initial);
 
   // Prevent cycles: a category cannot be nested under itself or its descendants (backend rule).
   const parentOptions = useMemo(() => {
@@ -52,6 +56,7 @@ function CategoryForm({ category }: { category?: Category }) {
     try {
       await saveCategory(category ? form : { ...form, sortOrder: categories.data?.length ?? 0 }, category);
       haptics.success();
+      allowLeave();
       router.back();
     } catch (err) { setError(err); } finally { setSaving(false); }
   };
@@ -65,21 +70,24 @@ function CategoryForm({ category }: { category?: Category }) {
         onChange={parentCategoryId => set({ parentCategoryId })} />
       <AppColorPicker label={t('fields.color')} value={form.color ?? null} onChange={color => set({ color })} />
       <AppIconPicker label={t('fields.icon')} value={form.icon ?? null} onChange={icon => set({ icon })} color={theme.entityColor(form.color)} />
-      {category ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <AppText>{t('categories.archive')}</AppText>
-            <AppText variant="footnote" tone="secondary">{t('categories.archiveHint')}</AppText>
-          </View>
-          <AppSwitch label={t('categories.archive')} value={!!form.isArchived} onValueChange={isArchived => set({ isArchived })} />
-        </View>
-      ) : null}
       <InlineError error={error} />
       {category ? (
+        <View style={{ gap: 10 }}>
+          {/* Archiving acts at once, like projects. */}
+          <AppText variant="footnote" tone="secondary">{t('categories.archiveHint')}</AppText>
+          <AppButton label={category.data.isArchived ? t('categories.unarchive') : t('categories.archive')}
+            icon={category.data.isArchived ? ArchiveRestore : Archive} variant="secondary" onPress={async () => {
+              try {
+                await saveCategory({ ...category.data, isArchived: !category.data.isArchived }, category);
+                allowLeave();
+                router.back();
+              } catch (err) { setError(err); }
+            }} />
         <AppButton label={t('categories.delete')} icon={Trash2} variant="destructive" onPress={() => confirmAction({
           title: t('categories.deleteTitle'), message: category.data.name, confirmLabel: t('common.delete'), cancelLabel: t('common.cancel'),
-          onConfirm: () => { deleteCategory(category).then(() => router.back(), err => showToast(errorMessage(err, t), { tone: 'error' })); },
+          onConfirm: () => { deleteCategory(category).then(() => { allowLeave(); router.back(); }, err => showToast(errorMessage(err, t), { tone: 'error' })); },
         })} />
+        </View>
       ) : null}
     </AppScreen>
   );

@@ -6,18 +6,22 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import {
   AppButton, AppColorPicker, AppDateTimeField, AppDurationPicker, AppInput, AppScreen, AppSelect, AppSwitch, AppText,
-  AppTextArea, InlineError, SkeletonList,
+  AppTextArea, InlineError, showToast, SkeletonList,
 } from '@/components/ui';
+import { deleteWithUndo } from '@/features/data/undo';
+import { NotFoundState } from '@/features/forms/NotFound';
+import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
 import { useCategories, useProjects } from '@/features/data/hooks';
 import { useWeekStart } from '@/features/data/lookups';
 import { normalizeRule, type RecurrenceRule } from '@/features/planner/recurrence';
 import { RecurrenceSection } from '@/features/planner/RecurrenceSection';
 import {
-  deletePlannerItem, savePlannerItem, usePlannerItem, type EditScope, type PlannerInput, type PlannerItem,
+  deletePlannerItem, restoreOccurrence, savePlannerItem, usePlannerItem, type EditScope, type PlannerInput, type PlannerItem,
 } from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, fromDayKey } from '@/utils/dates';
+import { errorMessage } from '@/utils/errors';
 import { formatDate, formatMinuteOfDay } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 
@@ -26,7 +30,7 @@ export default function EditPlannerItem() {
   const params = useLocalSearchParams<{ id?: string; date?: string; minute?: string }>();
   const existing = usePlannerItem(params.id);
   if (params.id && !existing.data) {
-    return <AppScreen back="close" title={t('planner.edit')}>{existing.isPending ? <SkeletonList /> : <AppText tone="secondary">{t('errors.not_found')}</AppText>}</AppScreen>;
+    return <AppScreen back="close" title={t('planner.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }
   return <PlannerForm key={existing.data?.id ?? 'new'} item={existing.data ?? undefined} date={params.date} minute={params.minute} />;
 }
@@ -67,6 +71,8 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<PlannerInput>) => setForm(current => ({ ...current, ...patch }));
+  const [initial] = useState(() => JSON.stringify({ form, rule }));
+  const { allowLeave } = useDiscardGuard(JSON.stringify({ form, rule }) !== initial);
   const recurring = !!item?.seriesId;
   const scopeLabels: ScopeLabels = {
     message: t('recurrence.scopeMessage'), this: t('recurrence.scopes.this'), following: t('recurrence.scopes.following'),
@@ -78,6 +84,7 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
   const endMinute = form.startMinute + form.durationMinutes;
 
   const done = async () => {
+    allowLeave();
     await client.invalidateQueries({ queryKey: ['planner'] });
     router.back();
   };
@@ -99,16 +106,28 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
     } catch (err) { setError(err); } finally { setSaving(false); }
   };
 
+  // A one-off block or a single occurrence is deleted at once with Undo in a toast; whole or partial series still ask.
   const remove = async () => {
     if (!item) return;
-    const scope = recurring ? await askScope(scopeLabels, t('recurrence.deleteTitle'), true) : await new Promise<EditScope | null>(resolve => {
-      Alert.alert(t('planner.deleteTitle'), item.title, [
-        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
-        { text: t('common.delete'), style: 'destructive', onPress: () => resolve('all') },
-      ]);
-    });
-    if (!scope) return;
-    try { await deletePlannerItem(item, scope); await done(); } catch (err) { setError(err); }
+    try {
+      if (!recurring) {
+        await deleteWithUndo('PlannerItem', item.id, {
+          t, message: t('planner.deleted'),
+          recreate: view => savePlannerItem({ ...view.data, completed: view.data.completed }, null),
+        });
+        await done();
+        return;
+      }
+      const scope = await askScope(scopeLabels, t('recurrence.deleteTitle'), true);
+      if (!scope) return;
+      await deletePlannerItem(item, scope);
+      await done();
+      if (scope === 'this') {
+        showToast(t('planner.deleted'), {
+          action: { label: t('common.undo'), onPress: () => { restoreOccurrence(item).catch(err => showToast(errorMessage(err, t), { tone: 'error' })); } },
+        });
+      }
+    } catch (err) { setError(err); }
   };
 
   return (

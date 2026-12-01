@@ -7,14 +7,15 @@ import { Pressable, View } from 'react-native';
 import { DistributionBar, foldSlices } from '@/components/charts/Distribution';
 import { markKey, WeekStrip } from '@/components/calendar/WeekStrip';
 import {
-  AppAvatar, AppBottomSheet, AppCheckbox, AppEmptyState, AppIconButton, AppListGroup, AppListItem, AppProgressBar, AppScreen, AppText,
-  ScreenSection, SkeletonList,
+  AppAvatar, AppBottomSheet, AppCheckbox, AppEmptyState, AppErrorState, AppIconButton, AppLink, AppListGroup, AppListItem, AppProgressBar,
+  AppScreen, AppText, ScreenSection, SkeletonList,
 } from '@/components/ui';
 import { breakdown, totalIn } from '@/features/analytics/metrics';
 import { CustomizeSheet } from '@/features/dashboard/CustomizeSheet';
 import { useTodayLayout, type TodayWidget } from '@/features/dashboard/layout';
 import { useProfile, useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
+import { useToday } from '@/features/data/useToday';
 import { setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { TourCard } from '@/features/help/components';
 import { isSpotlightActive, SpotlightTarget } from '@/features/help/spotlight';
@@ -48,7 +49,11 @@ export default function Today() {
   const theme = useTheme();
   const { colors, radius } = theme;
   const weekStartsOn = useWeekStart();
-  const [date, setDate] = useState(() => startOfDay(new Date()));
+  // Follows the current day (also across midnight) unless the user picked another day.
+  const today = useToday();
+  const [picked, setPicked] = useState<Date | null>(null);
+  const date = picked ?? today;
+  const setDate = (next: Date) => setPicked(isSameDay(next, today) ? null : startOfDay(next));
   const [customizing, setCustomizing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [allTimeline, setAllTimeline] = useState(false);
@@ -155,8 +160,9 @@ export default function Today() {
     timer: isToday ? <TimerCard /> : null,
     timeline: (
       <SpotlightTarget id="today.timeline">
-      <ScreenSection title={t('today.timeline')} action={<AppText variant="footnote" tone="accent" weight="semibold" onPress={() => router.push({ pathname: '/planner', params: { date: key } })} accessibilityRole="link">{t('today.openPlanner')}</AppText>}>
-        {entries.isPending || plans.isPending ? <SkeletonList rows={3} /> : timeline.length === 0 ? (
+      <ScreenSection title={t('today.timeline')} action={<AppLink label={t('today.openPlanner')} onPress={() => router.push({ pathname: '/planner', params: { date: key } })} />}>
+        {entries.isError || plans.isError ? <AppErrorState compact error={entries.error ?? plans.error} onRetry={() => { void entries.refetch(); void plans.refetch(); }} />
+          : entries.isPending || plans.isPending ? <SkeletonList rows={3} /> : timeline.length === 0 ? (
           <AppEmptyState compact icon={CalendarPlus} title={t('today.emptyTimelineTitle')} message={t('today.emptyTimelineBody')} />
         ) : (
           <AppListGroup>
@@ -182,8 +188,9 @@ export default function Today() {
       </SpotlightTarget>
     ),
     tasks: (
-      <ScreenSection title={t('today.dueTasks')} action={<AppText variant="footnote" tone="accent" weight="semibold" onPress={() => router.push('/projects')} accessibilityRole="link">{t('today.allProjects')}</AppText>}>
-        {tasks.isPending ? <SkeletonList rows={2} /> : dueTasks.length === 0 ? (
+      <ScreenSection title={t('today.dueTasks')} action={<AppLink label={t('today.allProjects')} onPress={() => router.push('/projects')} />}>
+        {tasks.isError ? <AppErrorState compact error={tasks.error} onRetry={() => void tasks.refetch()} />
+          : tasks.isPending ? <SkeletonList rows={2} /> : dueTasks.length === 0 ? (
           <AppEmptyState compact icon={CircleCheck} title={t('today.noDueTasks')} message={t('today.noDueTasksBody')} />
         ) : (
           <AppListGroup>
@@ -224,9 +231,7 @@ export default function Today() {
         <WeekStrip date={date} onChange={next => setDate(startOfDay(next))} weekStartsOn={weekStartsOn} marked={marked} />
       </SpotlightTarget>
       {!isToday ? (
-        <AppText variant="footnote" tone="accent" weight="semibold" accessibilityRole="button" onPress={() => setDate(startOfDay(new Date()))}>
-          {t('calendar.backToToday')}
-        </AppText>
+        <AppLink label={t('calendar.backToToday')} role="button" onPress={() => setDate(today)} />
       ) : null}
       {isToday ? <TourCard /> : null}
       {layout.widgets.filter(widget => widget.visible).map(widget => <View key={widget.id}>{sections[widget.id]}</View>)}
@@ -234,9 +239,7 @@ export default function Today() {
         <AppEmptyState icon={ClipboardList} title={t('today.allHidden')} message={t('today.allHiddenBody')} />
       ) : null}
       {layout.widgets.some(widget => widget.visible) ? (
-        <AppText variant="footnote" tone="tertiary" align="center" accessibilityRole="button" onPress={() => setCustomizing(true)} style={{ paddingVertical: 8 }}>
-          {t('today.customize')}
-        </AppText>
+        <AppLink label={t('today.customize')} role="button" align="center" onPress={() => setCustomizing(true)} />
       ) : null}
       <AppBottomSheet visible={adding} onClose={() => setAdding(false)} title={t('today.add')}>
         <AppListGroup>
@@ -260,8 +263,6 @@ function MoreToggle({ total, limit, expanded, onToggle }: { total: number; limit
   const { t } = useTranslation();
   if (total <= limit) return null;
   return (
-    <AppText variant="footnote" tone="accent" weight="semibold" accessibilityRole="button" onPress={onToggle} style={{ paddingVertical: 6 }}>
-      {expanded ? t('today.showLess') : t('today.showAll', { count: total })}
-    </AppText>
+    <AppLink label={expanded ? t('today.showLess') : t('today.showAll', { count: total })} role="button" onPress={onToggle} />
   );
 }

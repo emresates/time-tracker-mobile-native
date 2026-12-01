@@ -26,7 +26,7 @@ export default function SessionsSettings() {
             <AppListItem key={session.id} icon={MonitorSmartphone} title={session.deviceName}
               subtitle={t('settings.sessions.signedIn', { date: formatDate(session.createdAt, 'medium') })}
               trailing={session.id === current ? <AppBadge label={t('settings.sessions.thisDevice')} tone="accent" /> : undefined}
-              onPress={session.id === current ? undefined : () => Alert.alert(t('settings.sessions.revokeTitle'), session.deviceName, [
+              onPress={session.id === current ? undefined : () => Alert.alert(t('settings.sessions.revokeTitle'), t('settings.sessions.revokeBody', { device: session.deviceName }), [
                 { text: t('common.cancel'), style: 'cancel' },
                 { text: t('settings.sessions.revoke'), style: 'destructive', onPress: () => revoke.mutate(session.id) },
               ])} />
