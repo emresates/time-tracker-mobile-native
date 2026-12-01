@@ -50,7 +50,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-sharing',
     '@react-native-community/datetimepicker',
     // Live Activity for the running timer (Lock Screen + Dynamic Island). Needs a development build; Expo Go skips it.
-    ['expo-widgets', { groupIdentifier: `group.${bundleId}`, widgets: [] }],
+    ['expo-widgets', {
+      groupIdentifier: `group.${bundleId}`,
+      widgets: [{
+        name: 'TodayWidget',
+        displayName: 'LifeTracker',
+        description: 'Today: tracked time, the running timer and your next planned activities.',
+        supportedFamilies: ['systemSmall', 'systemMedium', 'systemLarge'],
+      }],
+    }],
     ['expo-splash-screen', {
       backgroundColor: '#F7F8FA',
       dark: { backgroundColor: '#101218' },

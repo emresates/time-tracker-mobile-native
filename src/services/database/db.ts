@@ -309,7 +309,7 @@ export const kvSetJson = (key: string, value: unknown) => kvSet(key, JSON.string
 /** Tables mirrored from the server: safe to delete because the server keeps the data. */
 const syncedTables = ['entities', 'mutations', 'sync_state', 'timer_state'];
 /** Per-account settings that only exist on this device and must survive a sign-out. */
-const localOnlyKeys = ['onboarded', 'purposes', 'todayLayout', 'pomodoroConfig'];
+const localOnlyKeys = ['onboarded', 'purposes', 'todayLayout', 'pomodoroConfig', 'notificationSettings'];
 
 /** Pre-sync planner tables, adopted into `entities` when their account signs in (kept until then). */
 export const legacyPlannerTables = ['planner_items', 'planner_series', 'planner_exceptions'];

@@ -10,3 +10,8 @@ export async function getAllScheduledNotificationsAsync() { return [...scheduled
 export async function cancelScheduledNotificationAsync(identifier: string) { scheduled.delete(identifier); }
 export async function scheduleNotificationAsync(request: Request) { scheduled.set(request.identifier, request); return request.identifier; }
 export function addNotificationResponseReceivedListener() { return { remove() { /* noop */ } }; }
+export const AndroidImportance = { LOW: 2, DEFAULT: 3, HIGH: 4 };
+export async function setNotificationCategoryAsync() { /* noop */ }
+export async function setNotificationChannelAsync() { /* noop */ }
+export async function getLastNotificationResponseAsync() { return null; }
+export async function clearLastNotificationResponseAsync() { /* noop */ }

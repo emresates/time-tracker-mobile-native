@@ -1,5 +1,3 @@
-import * as Notifications from 'expo-notifications';
-import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { haptics } from '@/utils/haptics';
@@ -9,10 +7,9 @@ import { advancePomodoro, onPomodoroChange, phaseEndsAt, usePomodoro } from './p
 /**
  * Keeps the pomodoro moving while the app is open: completes the phase at its end time, reacts to returning to the
  * foreground (phases that ended meanwhile are recorded at their real end), keeps OS alarms in sync with the session
- * and opens Focus mode from an alarm. Renders nothing.
+ * Renders nothing.
  */
 export function PomodoroDriver() {
-  const router = useRouter();
   const session = usePomodoro(state => state.session);
   const endsAt = session ? phaseEndsAt(session) : null;
 
@@ -29,16 +26,9 @@ export function PomodoroDriver() {
       void schedulePomodoroAlarms(next);
     });
     void schedulePomodoroAlarms(usePomodoro.getState().session);
-    let response: { remove: () => void } | undefined;
-    try {
-      response = Notifications.addNotificationResponseReceivedListener(event => {
-        if (event.notification.request.identifier.startsWith('pomodoro-')) router.push('/focus');
-      });
-    } catch {
-      // Notifications module unavailable.
-    }
-    return () => { appState.remove(); stopChanges(); response?.remove(); };
-  }, [router]);
+    // Taps on alarms are handled by NotificationDriver (they carry a lifetracker://focus link).
+    return () => { appState.remove(); stopChanges(); };
+  }, []);
 
   return null;
 }

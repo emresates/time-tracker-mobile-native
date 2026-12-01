@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Info, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
+import { Bell, Info, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
@@ -64,6 +64,7 @@ export default function Profile() {
       <AppListGroup header={t('profile.settings')}>
         <AppListItem icon={Palette} iconColor={colors.primary} title={t('settings.appearance.title')} onPress={() => router.push('/settings/appearance')} />
         <AppListItem icon={Settings2} iconColor={colors.primary} title={t('settings.preferences.title')} onPress={() => router.push('/settings/preferences')} />
+        <AppListItem icon={Bell} iconColor={colors.primary} title={t('notifications.title')} onPress={() => router.push('/settings/notifications')} />
         <AppListItem icon={RefreshCw} iconColor={colors.primary} title={t('settings.sync.title')}
           value={indicator === 'pending' ? t('sync.status.pendingCount', { count: pending }) : t(`sync.status.${indicator}`)}
           onPress={() => router.push('/settings/sync')} />

@@ -95,6 +95,10 @@ Backend: `Models/Planner.cs`, `DTOs/Planner.cs`, `Services/WorkService.Planner.c
 
 No new backend contract is needed. Focus time is stored as ordinary manual `TimeEntry` records (tag `pomodoro`) through `POST /sync/push`, so it syncs, appears in insights and works offline. Breaks are not recorded. The running session and the pomodoro settings stay on the device (per account) because they are device-timed: the timer API stamps commands with server receipt time, which cannot represent phases that end while the phone is offline or asleep. If cross-device pomodoro sessions are wanted later, a `FocusSession { activity, config, phase, segments[] }` sync entity would be the contract.
 
+## Notifications and widgets
+
+All notifications are local and planned on the device from synced data (planner, entries, timer), so they work offline and need no push infrastructure. Settings are per account on the device. What a server would add later: `POST /devices/push-token` + server-sent summaries (exact even when the app was not opened; today summaries count what this device knew when they were scheduled), settings sync (`UserSettings.notifications`), and goal/budget events once those features exist. The iOS widget reads only local data pushed by the app; no backend contract is involved.
+
 ## Missing backend contracts
 
 These are needed for the remaining product scope. The app does not fake them; where a local-only fallback exists, the UI says so.
@@ -110,7 +114,7 @@ These are needed for the remaining product scope. The app does not fake them; wh
 | Analytics | `GET /analytics/time?from&to&groupBy&tz` (totals, by project/category/hour, previous-period comparison) | Computed on device from synced time entries and labelled as such |
 | Charts, formulas, dashboards | `ChartDefinition`, `Formula` (safe AST), `Dashboard { widgets[] }` as sync entities; `POST /charts/preview` | Today layout is stored per account on the device; no chart builder or formula engine |
 | Preferences | `theme`, `timeFormat`, `quietHours` on `UserSettings` | Theme/time format stored on the device; language, time zone and week start already sync via `PUT /users/me` |
-| Push notifications | `POST /devices/push-token`, reminder entities, delivery de-duplication key | Not implemented |
+| Push notifications | `POST /devices/push-token`, reminder entities, delivery de-duplication key | Local notifications only (see above) |
 | Subscriptions | `GET /subscription` (entitlements validated server-side, RevenueCat webhook) | Not implemented; no premium UI is shown |
 | Export | Optional `POST /exports` job for server-side full exports | Device-side JSON/CSV export of the synced copy |
 | OpenAPI | Swagger is served only in Development; publishing `swagger.json` per release would allow generated types | Types maintained by hand from the DTO sources |

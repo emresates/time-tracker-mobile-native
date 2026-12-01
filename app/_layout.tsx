@@ -12,6 +12,8 @@ import { useOnboarding } from '@/features/onboarding/state';
 import { handleTimerSessions, refreshTimer } from '@/features/timer/engine';
 import { TimerLiveActivity } from '@/features/timer/TimerLiveActivity';
 import { PomodoroDriver } from '@/features/focus/PomodoroDriver';
+import { NotificationDriver } from '@/features/notifications/NotificationDriver';
+import { WidgetBridge } from '@/features/widgets/WidgetBridge';
 import { applyLanguage } from '@/locales/i18n';
 import { bootLocal, prepareAccount } from '@/providers/boot';
 import { useSession } from '@/services/api/session';
@@ -113,6 +115,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="settings/account" />
           <Stack.Screen name="settings/sessions" />
           <Stack.Screen name="settings/sync" />
+          <Stack.Screen name="settings/notifications" />
           <Stack.Screen name="settings/about" />
         </Stack.Protected>
         {/* Email links must open whether or not the user is signed in. */}
@@ -122,6 +125,8 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
       <ToastHost />
       {signedIn ? <TimerLiveActivity /> : null}
       {signedIn && onboarded ? <PomodoroDriver /> : null}
+      {signedIn && onboarded ? <NotificationDriver /> : null}
+      {signedIn && onboarded ? <WidgetBridge /> : null}
     </QueryClientProvider>
   );
 }
