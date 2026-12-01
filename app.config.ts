@@ -1,0 +1,63 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+type AppEnv = 'development' | 'preview' | 'production';
+
+const env = (process.env.EXPO_PUBLIC_APP_ENV ?? 'development') as AppEnv;
+const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL;
+
+// Production builds must point to a real HTTPS API and must use identifiers supplied by the owner.
+if (env === 'production') {
+  const missing = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_IOS_BUNDLE_ID', 'EXPO_PUBLIC_ANDROID_PACKAGE']
+    .filter(name => !process.env[name]);
+  if (missing.length) throw new Error(`Production build requires: ${missing.join(', ')}`);
+  const url = new URL(apiUrl!);
+  if (url.protocol !== 'https:' || ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname)) {
+    throw new Error('Production API URL must be a public HTTPS address.');
+  }
+}
+
+const bundleId = process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.lifetracker.mobile.dev';
+const androidPackage = process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.lifetracker.mobile.dev';
+const easProjectId = process.env.EAS_PROJECT_ID;
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: env === 'production' ? 'LifeTracker' : `LifeTracker (${env})`,
+  slug: 'lifetracker-mobile',
+  scheme: 'lifetracker',
+  version: '0.2.0',
+  orientation: 'portrait',
+  userInterfaceStyle: 'automatic',
+  runtimeVersion: { policy: 'appVersion' },
+  ...(process.env.EXPO_OWNER ? { owner: process.env.EXPO_OWNER } : {}),
+  ...(easProjectId ? { updates: { url: `https://u.expo.dev/${easProjectId}` } } : {}),
+  ios: {
+    bundleIdentifier: bundleId,
+    buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
+    supportsTablet: true,
+    config: { usesNonExemptEncryption: false },
+  },
+  android: {
+    package: androidPackage,
+    versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
+    edgeToEdgeEnabled: true,
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-sqlite',
+    'expo-localization',
+    'expo-sharing',
+    '@react-native-community/datetimepicker',
+    ['expo-splash-screen', {
+      backgroundColor: '#F7F8FA',
+      dark: { backgroundColor: '#101218' },
+      imageWidth: 120,
+    }],
+  ],
+  experiments: { typedRoutes: false },
+  extra: {
+    appEnv: env,
+    ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+  },
+});

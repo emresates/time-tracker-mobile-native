@@ -1,0 +1,155 @@
+// Mirrors LifeTracker.Api DTOs (src/LifeTracker.Api/DTOs). Enums are serialized as strings by the backend.
+
+export type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt: string;
+  refreshTokenExpiresAt: string;
+  sessionId: string;
+};
+
+export type WeekDay = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
+export const weekDays: WeekDay[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export type Profile = {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  emailVerified: boolean;
+  timeZone: string;
+  language: string;
+  weekStartDay: WeekDay;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProfileUpdate = Pick<Profile, 'displayName' | 'avatarUrl' | 'timeZone' | 'language' | 'weekStartDay'>;
+export type DeviceSession = { id: string; deviceId: string; deviceName: string; createdAt: string; expiresAt: string };
+export type Registration = { email: string; password: string; username: string; displayName: string };
+
+export type Priority = 'Low' | 'Normal' | 'High' | 'Urgent';
+export const priorities: Priority[] = ['Low', 'Normal', 'High', 'Urgent'];
+export type ProjectStatus = 'Active' | 'OnHold' | 'Completed' | 'Archived';
+export const projectStatuses: ProjectStatus[] = ['Active', 'OnHold', 'Completed', 'Archived'];
+export type TaskStatus = 'Pending' | 'InProgress' | 'Completed' | 'Cancelled';
+export const taskStatuses: TaskStatus[] = ['Pending', 'InProgress', 'Completed', 'Cancelled'];
+export type TimeEntrySource = 'Timer' | 'Manual' | 'Imported';
+export type TimerStatus = 'Running' | 'Paused' | 'Stopped' | 'Cancelled';
+
+export type CategoryInput = {
+  name: string;
+  description?: string | null;
+  parentCategoryId?: string | null;
+  color?: string | null;
+  icon?: string | null;
+  sortOrder?: number;
+  isArchived?: boolean;
+};
+
+export type ProjectInput = {
+  name: string;
+  description?: string | null;
+  categoryId?: string | null;
+  color?: string | null;
+  icon?: string | null;
+  status?: ProjectStatus;
+  priority?: Priority;
+  estimatedDurationSeconds?: number | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  sortOrder?: number;
+};
+
+export type TaskInput = {
+  title: string;
+  projectId: string;
+  description?: string | null;
+  parentTaskId?: string | null;
+  status?: TaskStatus;
+  priority?: Priority;
+  estimatedDurationSeconds?: number | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  sortOrder?: number;
+};
+
+export type Activity = {
+  projectId?: string | null;
+  projectTaskId?: string | null;
+  categoryId?: string | null;
+  description?: string | null;
+  tags?: string[] | null;
+};
+
+export type TimeEntryInput = { startedAt: string; endedAt: string; activity: Activity };
+
+type RecordInfo = { id: string; version: number; createdAt: string; updatedAt: string };
+export type Category = RecordInfo & { data: CategoryInput };
+export type Project = RecordInfo & { data: ProjectInput; isArchived: boolean };
+export type Task = RecordInfo & { data: TaskInput; completedAt: string | null };
+export type TimeEntry = RecordInfo & {
+  activity: Activity;
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+  source: TimeEntrySource;
+};
+
+export type Page<T> = { items: T[]; pageNumber: number; pageSize: number; totalCount: number; totalPages: number; hasNextPage: boolean };
+
+export type ProjectSummary = {
+  id: string;
+  taskCount: number;
+  completedTasks: number;
+  progressPercent: number;
+  durationSeconds: number;
+  estimatedDurationSeconds: number | null;
+  estimateVarianceSeconds: number | null;
+};
+
+export type Timer = {
+  id: string;
+  version: number;
+  activity: Activity;
+  status: TimerStatus;
+  startedAt: string;
+  endedAt: string | null;
+  timeEntryId: string | null;
+  elapsedSeconds: number;
+  runningSince: string | null;
+  serverTime: string;
+};
+export type TimerStart = { id: string; mutationId: string; activity: Activity };
+export type TimerCommand = { id: string; mutationId: string; version: number };
+export type TimerAction = 'pause' | 'resume' | 'stop' | 'cancel';
+
+/** Entity types written through POST /sync/push. TimerSession only arrives through pull. */
+export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry';
+export type PulledEntityType = SyncEntityType | 'TimerSession';
+export type EntityByType = { Category: Category; Project: Project; ProjectTask: Task; TimeEntry: TimeEntry };
+export type InputByType = { Category: CategoryInput; Project: ProjectInput; ProjectTask: TaskInput; TimeEntry: TimeEntryInput };
+
+export type SyncItem = {
+  cursor: number;
+  entityId: string;
+  entityType: PulledEntityType;
+  version: number;
+  deleted: boolean;
+  payload: unknown;
+};
+export type SyncPage = { items: SyncItem[]; nextCursor: number; hasMore: boolean };
+export type SyncStatus = { latestCursor: number; deviceId: string; serverTime: string };
+export type MutationOperation = 'Create' | 'Update' | 'Delete';
+export type Mutation = {
+  mutationId: string;
+  entityId: string;
+  entityType: SyncEntityType;
+  operation: MutationOperation;
+  baseVersion: number;
+  payload: InputByType[SyncEntityType] | null;
+  clientTimestamp: string;
+  deviceId: string;
+};
+export type MutationResult = { mutationId: string; applied: boolean; data: unknown; errorCode: string | null; detail: string | null };

@@ -1,0 +1,18 @@
+import type { EntityByType, InputByType, SyncEntityType } from '../api/contracts';
+
+/** Extracts the writable input from a server view, e.g. to resend a local version after a conflict. */
+export function inputFromView<K extends SyncEntityType>(type: K, view: EntityByType[K]): InputByType[K] {
+  if (type === 'TimeEntry') {
+    const entry = view as EntityByType['TimeEntry'];
+    return { startedAt: entry.startedAt, endedAt: entry.endedAt, activity: entry.activity } as InputByType[K];
+  }
+  return (view as EntityByType['Category' | 'Project' | 'ProjectTask']).data as InputByType[K];
+}
+
+/** Human-readable label for an entity, used in sync issue lists. */
+export function entityLabel(type: SyncEntityType, view: unknown): string {
+  if (!view || typeof view !== 'object') return '';
+  if (type === 'TimeEntry') return (view as EntityByType['TimeEntry']).activity?.description ?? '';
+  if (type === 'ProjectTask') return (view as EntityByType['ProjectTask']).data?.title ?? '';
+  return (view as EntityByType['Category' | 'Project']).data?.name ?? '';
+}
