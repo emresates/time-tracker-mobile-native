@@ -13,9 +13,9 @@ export async function pendingChangeCount() {
   return row?.total ?? 0;
 }
 
-/** Removes this account's local data and forgets the session. */
-async function forgetLocally(owner: string | null) {
-  if (owner) await wipeOwner(owner).catch(() => undefined);
+/** Removes this account's server-backed local data (or everything, after account deletion) and forgets the session. */
+async function forgetLocally(owner: string | null, scope: 'synced' | 'everything' = 'synced') {
+  if (owner) await wipeOwner(owner, scope).catch(() => undefined);
   resetTimerStore();
   resetSyncState();
   await clearSession();
@@ -40,7 +40,7 @@ export async function logout(options: { everywhere?: boolean } = {}) {
 export async function deleteAccount(password: string) {
   const owner = useSession.getState().ownerId;
   await users.delete(password);
-  await forgetLocally(owner);
+  await forgetLocally(owner, 'everything');
 }
 
 export async function changePassword(password: string, newPassword: string) {

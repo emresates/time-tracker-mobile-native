@@ -10,6 +10,7 @@ import {
 import { ExportCancelled, exportData, type ExportFormat, type ExportScope } from '@/features/export/exporter';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSession } from '@/services/api/session';
+import { isDatabaseEncrypted } from '@/services/database/db';
 import { countEntities } from '@/services/database/entities';
 import { useNetwork } from '@/services/network';
 import { entityLabel } from '@/services/sync/mapping';
@@ -109,6 +110,7 @@ export default function SyncSettings() {
         <AppListItem title={t('settings.sync.types.TimeEntry')} value={formatNumber(counts.data?.TimeEntry ?? 0)} />
         <AppListItem title={t('settings.sync.types.Category')} value={formatNumber(counts.data?.Category ?? 0)} />
         <AppListItem title={t('settings.sync.plannerItems')} value={formatNumber(storage.data?.plannerItems ?? 0)} />
+        <AppListItem title={t('settings.sync.encryption')} value={isDatabaseEncrypted() ? t('settings.sync.encrypted') : t('settings.sync.notEncrypted')} />
         <AppListItem title={t('settings.sync.databaseSize')} value={storage.data ? `${formatNumber(storage.data.bytes / 1024 / 1024, { maximumFractionDigits: 1 })} MB` : '—'} />
       </AppListGroup>
       <AppButton label={t('settings.sync.clear')} variant="ghost" onPress={clearCache} disabled={online === false} />

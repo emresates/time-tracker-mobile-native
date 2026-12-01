@@ -4,7 +4,7 @@ import type { Profile, SyncEntityType } from '@/services/api/contracts';
 import { ApiError } from '@/services/api/http';
 import { useSession } from '@/services/api/session';
 import { kvGetJson, kvSetJson, userKey } from '@/services/database/db';
-import { getEntity, listEntities, listTimeEntries, onEntitiesChanged } from '@/services/database/entities';
+import { entryTotals, getEntity, listEntities, listTimeEntries, onEntitiesChanged, trackedTotals, type EntryQuery } from '@/services/database/entities';
 
 /** UI reads synced data from SQLite. Query keys are invalidated whenever local rows change. */
 export const localKey = (type: SyncEntityType, ...rest: unknown[]) => ['local', type, ...rest] as const;
@@ -53,13 +53,28 @@ export function useEntity<K extends SyncEntityType>(type: K, id: string | undefi
   });
 }
 
-export function useTimeEntries(range: { from?: Date; until?: Date } = {}) {
+/**
+ * Time entries for a bounded query (date range, project, task and/or limit). Unbounded "load everything" reads are
+ * avoided on purpose: totals come from `useTrackedTotals` / `useEntryTotals`, which aggregate in SQL.
+ */
+export function useTimeEntries(query: EntryQuery = {}) {
   const owner = useOwner();
   return useQuery({
-    queryKey: localKey('TimeEntry', range.from?.getTime() ?? null, range.until?.getTime() ?? null),
+    queryKey: localKey('TimeEntry', query.from?.getTime() ?? null, query.until?.getTime() ?? null,
+      query.projectId ?? null, query.taskId ?? null, query.limit ?? null, query.offset ?? null),
     enabled: !!owner,
-    queryFn: () => listTimeEntries(owner!, range),
+    queryFn: () => listTimeEntries(owner!, query),
   });
+}
+
+export function useTrackedTotals(by: 'project' | 'task') {
+  const owner = useOwner();
+  return useQuery({ queryKey: localKey('TimeEntry', 'totals', by), enabled: !!owner, queryFn: () => trackedTotals(owner!, by) });
+}
+
+export function useEntryTotals() {
+  const owner = useOwner();
+  return useQuery({ queryKey: localKey('TimeEntry', 'summary'), enabled: !!owner, queryFn: () => entryTotals(owner!) });
 }
 
 /** Profile from the API with a per-account cached copy for offline starts. */

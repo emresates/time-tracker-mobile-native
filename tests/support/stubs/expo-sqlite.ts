@@ -6,7 +6,8 @@ const clean = (params: unknown[]) => params.map(value => (value === undefined ? 
 
 export class SQLiteDatabase {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) { this.db = db; }
+  readonly databasePath: string;
+  constructor(db: DatabaseSync, databasePath = ':memory:') { this.db = db; this.databasePath = databasePath; }
   async execAsync(sql: string) { this.db.exec(sql); }
   async runAsync(sql: string, ...params: unknown[]) {
     const result = this.db.prepare(sql).run(...clean(params));
@@ -28,3 +29,5 @@ export async function openDatabaseAsync(name: string) {
   if (!db) { db = new SQLiteDatabase(new DatabaseSync(':memory:')); databases.set(name, db); }
   return db;
 }
+
+export async function deleteDatabaseAsync(name: string) { databases.delete(name); }

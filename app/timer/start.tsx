@@ -21,7 +21,8 @@ export default function StartTimer() {
   const [tagsText, setTagsText] = useState('');
   const busy = useTimerStore(state => state.busy);
   const start = useStartTimer();
-  const entries = useTimeEntries();
+  // Recent distinct activities come from the latest entries only.
+  const entries = useTimeEntries({ limit: 200 });
   const lookups = useLookups();
 
   // Distinct recent activities, newest first: one tap restarts a previous activity.

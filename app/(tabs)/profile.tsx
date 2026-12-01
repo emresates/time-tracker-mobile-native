@@ -7,7 +7,7 @@ import {
   AppAvatar, AppBadge, AppButton, AppErrorState, AppListGroup, AppListItem, AppScreen, AppText, showToast, StatCard, StatRow,
 } from '@/components/ui';
 import { logout, pendingChangeCount } from '@/features/auth/account';
-import { useProfile, useProjects, useTimeEntries } from '@/features/data/hooks';
+import { useEntryTotals, useProfile, useProjects } from '@/features/data/hooks';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSync } from '@/services/sync/engine';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,13 +19,13 @@ export default function Profile() {
   const router = useRouter();
   const { colors } = useTheme();
   const profile = useProfile();
-  const entries = useTimeEntries();
+  const totals = useEntryTotals();
   const projects = useProjects();
   const indicator = useSyncIndicator();
   const pending = useSync(state => state.pending);
   const [signingOut, setSigningOut] = useState(false);
   const user = profile.data;
-  const totalTracked = (entries.data ?? []).reduce((sum, entry) => sum + entry.durationSeconds, 0);
+  const totalTracked = totals.data?.seconds ?? 0;
 
   const signOut = async () => {
     const run = async () => {
@@ -57,7 +57,7 @@ export default function Profile() {
       <StatRow>
         <StatCard label={t('profile.totalTracked')} value={formatDuration(totalTracked, { compact: true })} />
         <StatCard label={t('profile.projects')} value={String(projects.data?.length ?? 0)} />
-        <StatCard label={t('profile.entries')} value={String(entries.data?.length ?? 0)} />
+        <StatCard label={t('profile.entries')} value={String(totals.data?.count ?? 0)} />
       </StatRow>
       {user ? <AppText variant="caption" tone="tertiary">{t('profile.memberSince', { date: formatDate(user.createdAt, 'medium') })}</AppText> : null}
 

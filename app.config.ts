@@ -44,7 +44,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
-    'expo-sqlite',
+    // SQLCipher: the local database is encrypted with a key kept in SecureStore (not available in Expo Go).
+    ['expo-sqlite', { useSQLCipher: true }],
     'expo-localization',
     'expo-sharing',
     '@react-native-community/datetimepicker',

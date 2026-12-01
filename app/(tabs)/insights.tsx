@@ -11,8 +11,8 @@ import {
   AppButton, AppEmptyState, AppIconButton, AppListGroup, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
   SkeletonList, StatCard, StatRow, TrendIndicator,
 } from '@/components/ui';
-import { breakdown, change, hourlyMatrix, secondsByTask, totalIn } from '@/features/analytics/metrics';
-import { useTasks, useTimeEntries } from '@/features/data/hooks';
+import { breakdown, change, hourlyMatrix, totalIn } from '@/features/analytics/metrics';
+import { useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { usePlannerItems } from '@/features/planner/repository';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -36,11 +36,11 @@ export default function Insights() {
   const entries = useTimeEntries({ from: previous.start, until: range.end });
   const plans = usePlannerItems(dayKey(range.start), dayKey(addDays(range.end, -1)));
   const tasks = useTasks();
-  const allEntries = useTimeEntries();
+  const taskTotals = useTrackedTotals('task');
 
   const data = useMemo(() => entries.data ?? [], [entries.data]);
   const taskList = tasks.data;
-  const allEntryList = allEntries.data;
+  const taskSecondsMap = taskTotals.data;
   const now = new Date();
   const total = totalIn(data, range.start, range.end);
   const previousTotal = totalIn(data, previous.start, previous.end);
@@ -85,6 +85,9 @@ export default function Insights() {
   const topProject = useMemo(() => breakdown(data, range.start, range.end, entry => entry.activity.projectId ?? null).find(part => part.key), [data, range]);
 
   const matrix = useMemo(() => hourlyMatrix(data, range.start, range.end), [data, range]);
+  // Entries with pauses only carry start, end and tracked total; their hour placement is approximate.
+  const hasPausedEntries = useMemo(() => data.some(entry =>
+    (Date.parse(entry.endedAt) - Date.parse(entry.startedAt)) / 1000 - entry.durationSeconds > 60), [data]);
   const weekdayOrder = Array.from({ length: 7 }, (_, index) => (weekStartsOn + index) % 7);
   const weekdayLabels = weekdayOrder.map(day => formatDate(new Date(2024, 0, 7 + day), 'weekdayShort').slice(0, 2));
 
@@ -96,11 +99,11 @@ export default function Insights() {
   const hasPlans = !!planned?.some(value => value > 0);
 
   const estimates = useMemo(() => {
-    const actual = secondsByTask(allEntryList ?? []);
+    const actual = taskSecondsMap ?? new Map<string, number>();
     return (taskList ?? []).filter(task => task.data.estimatedDurationSeconds && actual.get(task.id))
       .map(task => ({ task, estimate: task.data.estimatedDurationSeconds!, actual: actual.get(task.id)! }))
       .sort((a, b) => Math.abs(b.actual - b.estimate) - Math.abs(a.actual - a.estimate)).slice(0, 5);
-  }, [taskList, allEntryList]);
+  }, [taskList, taskSecondsMap]);
 
   const label = period === 'year' ? String(range.start.getFullYear()) : period === 'month' ? formatDate(range.start, 'monthYear')
     : `${formatDate(range.start, 'dayMonth')} – ${formatDate(addDays(range.end, -1), 'dayMonth')}`;
@@ -159,6 +162,7 @@ export default function Insights() {
             <ScreenSection title={t('insights.hourly')}>
               <HourHeatmap rows={weekdayOrder.map(day => matrix[day])} rowLabels={weekdayLabels} color={theme.chart[0]}
                 formatValue={value => formatDuration(value, { compact: true })} summary={t('insights.hourlySummary')} />
+              {hasPausedEntries ? <AppText variant="caption" tone="tertiary">{t('insights.hourlyApproximate')}</AppText> : null}
             </ScreenSection>
           ) : null}
 

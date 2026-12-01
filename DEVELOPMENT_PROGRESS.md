@@ -18,8 +18,16 @@ Last updated: 2026-12-01. Backend contract: `emresates/time-tracker-backend` @ `
 | Insights (local) | Week/month/year with paging, totals, period-to-date comparison, most active day/project, per-day bar chart with scrubbing and average line, project/category donut, weekday × hour heatmap, planned vs tracked, estimate accuracy |
 | Settings | Appearance (theme, reduce motion, haptics), preferences (language → also profile, 12/24h, week start, time zone), account & security, devices, data & sync (status, conflicts, export, storage, rebuild local copy), about |
 | Export | JSON/CSV of the local copy with progress and cancel, share sheet, CSV formula-injection guard |
+| Live Activity (iOS) | Running timer on the Lock Screen and Dynamic Island via expo-widgets; native SwiftUI clock keeps counting while the app is suspended; start/pause/resume/stop mirrored; leftover activities adopted or ended on launch. Development/store builds only |
+| Hardening (2026-12-01) | Planner and Today layout survive sign-out (only synced data is wiped; account deletion removes all). Undeliverable server-timer commands detach the timer to the device (real timestamps, no chained version conflicts); stop saves entries + state + server cancel atomically with deterministic ids; a lost-response stop is de-duplicated through TimerSession sync. Indexed generated columns + SQL aggregates for time entries (18k entries: week range 10 ms, totals 16 ms). SQLCipher encryption with SecureStore key and one-time plaintext migration. Heatmap marks paused entries as approximate |
 
-## Verification (2026-12-01)
+## Verification (2026-12-01, latest)
+
+- typecheck 0 errors, lint clean, `npm test` 38/38 including both live suites against the local backend and the 18k-entry performance test.
+- iOS simulator development build (iPhone 17, iOS 26.5): Live Activity on the Lock Screen and in the Dynamic Island with a live clock; SQLCipher active (cipher 4.17.0), encrypted file header verified, plaintext database migrated and removed, sync working on the encrypted store (fixed: expo-sqlite's exclusive-transaction connection did not inherit the key).
+- Not yet on a physical device: Live Activity and encryption need a development build installed on the phone (Apple signing).
+
+## Verification (2026-12-01, first pass)
 
 - `npm run typecheck`: 0 errors. `npm run lint`: 0 problems.
 - `npm test`: 30 passed, 1 skipped (live). With `LIFETRACKER_SMOKE_URL=http://localhost:8080`: the 2 live suites passed against the local Docker backend (account, refresh, resources, timer, push/pull, conflict + keep-mine, new-device bootstrap, account deletion).

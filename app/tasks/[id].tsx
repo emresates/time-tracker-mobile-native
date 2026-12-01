@@ -26,10 +26,10 @@ export default function TaskDetail() {
   const theme = useTheme();
   const task = useEntity('ProjectTask', id);
   const tasks = useTasks();
-  const entries = useTimeEntries();
+  const entries = useTimeEntries({ taskId: id });
   const lookups = useLookups();
   const start = useStartTimer();
-  const taskEntries = useMemo(() => (entries.data ?? []).filter(entry => entry.activity.projectTaskId === id), [entries.data, id]);
+  const taskEntries = useMemo(() => entries.data ?? [], [entries.data]);
   const subtasks = useMemo(() => (tasks.data ?? []).filter(item => item.data.parentTaskId === id), [tasks.data, id]);
 
   const data = task.data;

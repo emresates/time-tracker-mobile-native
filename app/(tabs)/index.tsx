@@ -10,10 +10,10 @@ import {
   AppAvatar, AppCheckbox, AppEmptyState, AppIconButton, AppListGroup, AppProgressBar, AppScreen, AppText, ScreenSection,
   SkeletonList, StatCard, StatRow,
 } from '@/components/ui';
-import { breakdown, secondsByTask, totalIn } from '@/features/analytics/metrics';
+import { breakdown, totalIn } from '@/features/analytics/metrics';
 import { CustomizeSheet } from '@/features/dashboard/CustomizeSheet';
 import { useTodayLayout, type TodayWidget } from '@/features/dashboard/layout';
-import { useProfile, useTasks, useTimeEntries } from '@/features/data/hooks';
+import { useProfile, useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { OfflineBanner, SyncIndicator } from '@/features/synchronization/SyncIndicator';
@@ -26,6 +26,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey } from '@/utils/dates';
 import { formatDate, formatDuration, formatMinuteOfDay, formatPercent } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
+
+const emptyTotals = new Map<string, number>();
 
 function greetingKey(hour: number) {
   if (hour < 5) return 'today.greetingNight' as const;
@@ -51,7 +53,7 @@ export default function Today() {
   const profile = useProfile();
   const entries = useTimeEntries({ from: dayStart, until: dayEnd });
   const weekEntries = useTimeEntries({ from: addDays(date, -7), until: addDays(date, 8) });
-  const allEntries = useTimeEntries();
+  const taskTotals = useTrackedTotals('task');
   const plans = usePlannerItems(key, key);
   const weekPlans = usePlannerItems(dayKey(addDays(date, -7)), dayKey(addDays(date, 7)));
   const tasks = useTasks();
@@ -61,7 +63,6 @@ export default function Today() {
   const togglePlan = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item.id, !item.completed));
 
   const entryList = entries.data;
-  const allEntryList = allEntries.data;
   const taskList = tasks.data;
   const tracked = entryList ? totalIn(entryList, dayStart, dayEnd) : 0;
   const planItems = useMemo(() => plans.data ?? [], [plans.data]);
@@ -83,7 +84,7 @@ export default function Today() {
     return task.data.status === 'InProgress';
   }).sort((a, b) => (a.data.dueDate ?? '9999').localeCompare(b.data.dueDate ?? '9999')).slice(0, 6), [taskList, key]);
 
-  const tracking = useMemo(() => secondsByTask(allEntryList ?? []), [allEntryList]);
+  const tracking = taskTotals.data ?? emptyTotals;
 
   const slices = useMemo(() => {
     if (!entryList) return [];

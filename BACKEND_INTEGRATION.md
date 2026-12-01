@@ -64,7 +64,13 @@ Resolution: **Keep this device's version** re-reads the server copy and enqueues
 
 `GET /timer/active` is the source of truth. Elapsed time = `elapsedSeconds` at receipt + wall time since, so no JS interval needs to run in the background; the state is persisted in `timer_state` and restored on launch. Start/pause/resume/stop/cancel send a fresh `mutationId`; if the response is lost, the command stays in a persistent outbox and is retried with the same id. `409 timer_conflict` and `version_conflict` refresh the real state.
 
-Starting while the API is unreachable creates a **local timer** with the same id the server would get. If the start did reach the server, the next refresh adopts the server timer. Otherwise, stopping converts each running stretch into a manual time entry through the sync queue, which preserves exact times and excludes pauses. A server timer started on another device is reported ("A timer is running on another device") and never replaced silently.
+Starting while the API is unreachable creates a **local timer** with the same id the server would get. If the start did reach the server (and nothing happened offline), the next refresh adopts the server timer.
+
+If a pause, resume or stop for a **server** timer cannot be delivered, the timer is *detached*: it continues as a local timer rebuilt from the last confirmed state (current stretch exact; earlier stretches merged from the start, total exact), and every further action is recorded at its real time on the device. Nothing is queued that the server would stamp late, and no chained commands can hit `version_conflict`.
+
+Stopping a local timer writes, in **one SQLite transaction**: one manual time entry per running stretch (ids derived deterministically from the timer id, so a retry after a crash is a no-op), the cleared timer state, and — for a detached server timer — a queued `cancel` of the server session. The cancel retries once with the current version if the server timer changed meanwhile. If the server had in fact stopped that session (a lost response), its server-created entry is detected through the `TimerSession` sync item and deleted, so the time is never counted twice.
+
+A server timer started on another device is reported ("A timer is running on another device") and never replaced silently.
 
 ## Missing backend contracts
 
@@ -72,8 +78,9 @@ These are needed for the remaining product scope. The app does not fake them; wh
 
 | Need | Proposed contract | Current mobile behaviour |
 | --- | --- | --- |
-| Client timestamps for timer commands | `clientTimestamp` on `TimerStart` / `TimerCommand`, accepted within a bounded skew | Offline timers become manual entries; queued commands record the time the server receives them (explained in the timer screen) |
-| Planner / calendar items | `PlannerItem { id, title, notes, start (DateTimeOffset), durationMinutes, projectId?, categoryId?, color?, completed, recurrenceRuleId? }` + sync entity type `PlannerItem` | Stored on device per account (`planner_items`), labelled "stored on this device" |
+| Client timestamps for timer commands | `clientTimestamp` on `TimerStart` / `TimerCommand`, accepted within a bounded skew | Offline sessions are recorded on the device and saved as manual entries (source `Manual`); the server session is cancelled |
+| Timer segments on entries | `segments: [{ startedAt, endedAt }]` on `TimeEntryView` for timer entries | Hour-of-day charts spread a paused entry evenly over its interval and say so; totals are exact |
+| Planner / calendar items | `PlannerItem { id, title, notes, start (DateTimeOffset), durationMinutes, projectId?, categoryId?, color?, completed, recurrenceRuleId? }` + sync entity type `PlannerItem` | Stored on device per account (`planner_items`), labelled "stored on this device". Kept on sign-out (only synced data is wiped) and removed on account deletion; still lost if the app is uninstalled or the phone changes |
 | Recurrence | RFC 5545-style rule entity with server-side occurrence expansion and exception records ("this", "this and following", "all") | Not implemented (no client-side algorithm to avoid diverging occurrences) |
 | Time budgets | `TimeBudget { categoryId/projectId, period, targetSeconds, customRange? }` + `GET /analytics/budgets?from&to` | Not implemented |
 | Custom trackers | `Tracker`, `TrackerField` (type, unit, min/max, precision, options, schemaVersion), `TrackerEntry { values }`, templates; all as sync entity types | Not implemented |

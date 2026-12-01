@@ -59,7 +59,8 @@ export function TimerLiveActivity() {
   const running = active ? timerStatus(active) === 'Running' : false;
   const title = info?.title ?? '';
   const subtitle = info?.subtitle ?? '';
-  const color = info?.color ?? '#5267DF';
+  // Project/category color when there is one; otherwise the brand accent, which reads on the black Dynamic Island.
+  const color = info?.project || info?.category ? info.color : '#8998FF';
 
   useEffect(() => {
     const live = getFactory();

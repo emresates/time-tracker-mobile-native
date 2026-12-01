@@ -1,4 +1,5 @@
-import { startOfDay } from 'date-fns';
+import { addDays, startOfDay } from 'date-fns';
+import { totalIn } from '@/features/analytics/metrics';
 import { useRouter } from 'expo-router';
 import { Clock, FolderPlus, History, Plus, Tags } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -22,11 +23,12 @@ export default function Track() {
   const lookups = useLookups();
   const { projects, stats } = useProjectStats();
   const [today] = useState(() => startOfDay(new Date()));
-  const recent = useTimeEntries();
+  const recent = useTimeEntries({ limit: 8 });
+  const todayEntries = useTimeEntries({ from: today, until: addDays(today, 1) });
   const [refreshing, setRefreshing] = useState(false);
   const active = useMemo(() => (projects.data ?? []).filter(project => project.data.status === 'Active' || project.data.status === 'OnHold')
     .sort((a, b) => (stats.get(b.id)?.tracked ?? 0) - (stats.get(a.id)?.tracked ?? 0)).slice(0, 5), [projects.data, stats]);
-  const todaySeconds = (recent.data ?? []).filter(entry => Date.parse(entry.startedAt) >= today.getTime()).reduce((sum, entry) => sum + entry.durationSeconds, 0);
+  const todaySeconds = totalIn(todayEntries.data ?? [], today, addDays(today, 1));
 
   return (
     <AppScreen large title={t('tabs.track')} headerLeft={<SyncIndicator />}

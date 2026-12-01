@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/components/ui';
 import { bindLocalInvalidation } from '@/features/data/hooks';
 import { useOnboarding } from '@/features/onboarding/state';
-import { refreshTimer } from '@/features/timer/engine';
+import { handleTimerSessions, refreshTimer } from '@/features/timer/engine';
 import { TimerLiveActivity } from '@/features/timer/TimerLiveActivity';
 import { applyLanguage } from '@/locales/i18n';
 import { bootLocal, prepareAccount } from '@/providers/boot';
@@ -69,7 +69,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
   useEffect(() => {
     if (!ownerId) return;
     const stopTriggers = startSyncTriggers();
-    const stopTimerSync = onTimerChangedFromSync(() => { void refreshTimer(); });
+    const stopTimerSync = onTimerChangedFromSync(sessions => { void handleTimerSessions(sessions).finally(() => refreshTimer()); });
     const stopReconnect = onReconnect(() => { void refreshTimer(); });
     const appState = AppState.addEventListener('change', state => {
       if (state === 'active') { void refreshTimer(); void client.invalidateQueries({ queryKey: ['profile'] }); }

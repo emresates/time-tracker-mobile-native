@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { randomUUID } from 'node:crypto';
 import {
-  elapsedSeconds, hydrateTimer, refreshTimer, resetTimerStore, startTimer, TimerActiveError, timerCommand, useTimerStore,
+  elapsedSeconds, handleTimerSessions, hydrateTimer, refreshTimer, resetTimerStore, segmentEntryId, startTimer, TimerActiveError,
+  timerCommand, timerStatus, useTimerStore, type TimerSnapshot,
 } from '../src/features/timer/engine.ts';
 import type { Timer } from '../src/services/api/contracts.ts';
 import { clearSession, ownerFromToken, useSession } from '../src/services/api/session.ts';
 import { getDatabase } from '../src/services/database/db.ts';
-import { listEntities } from '../src/services/database/entities.ts';
+import { getEntity, listEntities } from '../src/services/database/entities.ts';
 import { FakeApi } from './support/fake-api.ts';
 
 let api: FakeApi;
@@ -99,15 +101,75 @@ test('a timer running on another device is reported instead of silently replacin
   assert.equal(useTimerStore.getState().foreign?.id, 'other-device');
 });
 
-test('commands that cannot be delivered are kept and retried with the same mutation id', async () => {
-  await startTimer({ description: 'Outbox' });
+test('an unreachable server mid-session: pause/resume/stop are recorded at their real times on the device', async () => {
+  await startTimer({ description: 'Detached' });
+  const serverId = (useTimerStore.getState().snapshot as Extract<TimerSnapshot, { kind: 'server' }>).timer.id;
   api.offline = true;
   await timerCommand('pause');
-  const { outbox } = useTimerStore.getState();
-  assert.equal(outbox.length, 1);
+  let snapshot = useTimerStore.getState().snapshot!;
+  assert.equal(snapshot.kind, 'local', 'continues on the device instead of queueing a mistimed command');
+  assert.equal(timerStatus(snapshot), 'Paused');
+  assert.deepEqual(snapshot.kind === 'local' ? snapshot.serverRef?.id : null, serverId);
+  assert.equal(useTimerStore.getState().outbox.length, 0, 'nothing queued that could hit a version conflict');
+
+  await timerCommand('resume');
+  snapshot = useTimerStore.getState().snapshot!;
+  assert.equal(timerStatus(snapshot), 'Running');
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  await timerCommand('stop');
+
+  // One transaction: entries + mutations + cleared timer + a cancel for the replaced server session.
+  const entries = await listEntities(owner, 'TimeEntry');
+  assert.ok(entries.length >= 1);
+  assert.ok(entries.every(entry => entry.source === 'Manual'));
+  assert.equal(useTimerStore.getState().snapshot, null);
+  assert.equal(useTimerStore.getState().outbox[0]?.action, 'cancel');
+
   api.offline = false;
   await refreshTimer();
   assert.equal(useTimerStore.getState().outbox.length, 0);
-  assert.equal(api.timer?.status, 'Paused');
-  assert.ok(api.timerReceipts.has(outbox[0].body.mutationId));
+  assert.equal(api.timer?.status, 'Cancelled', 'server session closed so time is not counted twice');
+});
+
+test('a command whose response was lost: the cancel adapts to the server version instead of failing', async () => {
+  await startTimer({ description: 'Lost' });
+  api.loseNextResponse = true; // pause reaches the server (version 2) but the app never hears back
+  await timerCommand('pause');
+  assert.equal(useTimerStore.getState().snapshot?.kind, 'local');
+  await refreshTimer(); // learns the server version
+  await timerCommand('stop');
+  await refreshTimer();
+  assert.equal(api.timer?.status, 'Cancelled');
+  assert.equal(useTimerStore.getState().outbox.length, 0);
+});
+
+test('saving a stopped offline timer twice (crash + retry) never duplicates entries', async () => {
+  const id = randomUUID();
+  const now = Date.now();
+  const local: TimerSnapshot = { kind: 'local', id, activity: { description: 'Retry' }, status: 'Paused', startedAt: now - 7_200_000,
+    segments: [{ start: now - 7_200_000, end: now - 3_600_000 }, { start: now - 1_800_000, end: now - 600_000 }] };
+  assert.equal(segmentEntryId(id, 0), segmentEntryId(id, 0), 'deterministic');
+  assert.notEqual(segmentEntryId(id, 0), segmentEntryId(id, 1));
+  assert.match(segmentEntryId(id, 1), /^[0-9a-f-]{36}$/);
+  useTimerStore.setState({ snapshot: local });
+  await timerCommand('stop');
+  // Simulate the app dying before the state change became visible, then the user stopping again.
+  useTimerStore.setState({ snapshot: local });
+  await timerCommand('stop');
+  assert.equal((await listEntities(owner, 'TimeEntry')).length, 2);
+});
+
+test('a superseded server session that was stopped after all has its duplicate entry removed', async () => {
+  const sessionId = randomUUID();
+  const entryId = randomUUID();
+  const db = await getDatabase();
+  const view = { id: entryId, version: 1, activity: {}, startedAt: new Date(Date.now() - 3_600_000).toISOString(), endedAt: new Date().toISOString(),
+    durationSeconds: 3600, source: 'Timer', createdAt: '', updatedAt: '' };
+  await db.runAsync("INSERT INTO entities (owner_id, entity_type, id, server_version, payload, pending, deleted, updated_at) VALUES (?, 'TimeEntry', ?, 1, ?, 0, 0, '')",
+    owner, entryId, JSON.stringify(view));
+  useTimerStore.setState({ superseded: [sessionId] });
+  await handleTimerSessions([{ cursor: 1, entityId: sessionId, entityType: 'TimerSession', version: 3, deleted: false,
+    payload: { id: sessionId, status: 'Stopped', timeEntryId: entryId } }]);
+  assert.equal(await getEntity(owner, 'TimeEntry', entryId), null);
+  assert.deepEqual(useTimerStore.getState().superseded, []);
 });

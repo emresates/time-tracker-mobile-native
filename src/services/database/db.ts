@@ -1,4 +1,7 @@
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import { getRandomBytes } from 'expo-crypto';
+import { File, Paths } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
+import { deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 /**
  * Single local database. Every user-owned row carries `owner_id` (the account id from the access token),
@@ -78,18 +81,42 @@ const migrations: ((db: SQLiteDatabase) => Promise<void>)[] = [
     `);
     await importLegacyPlanner(db);
   },
+  // 2: indexed virtual columns for time entries, so range queries and per-project/task totals never parse JSON
+  // for every row. julianday() on a literal argument is deterministic, which SQLite allows in generated columns.
+  async db => {
+    const ms = (path: string) => `CAST(ROUND((julianday(json_extract(payload, '${path}')) - 2440587.5) * 86400000) AS INTEGER)`;
+    await db.execAsync(`
+      ALTER TABLE entities ADD COLUMN started_ms INTEGER GENERATED ALWAYS AS (CASE WHEN entity_type = 'TimeEntry' THEN ${ms('$.startedAt')} END) VIRTUAL;
+      ALTER TABLE entities ADD COLUMN ended_ms INTEGER GENERATED ALWAYS AS (CASE WHEN entity_type = 'TimeEntry' THEN ${ms('$.endedAt')} END) VIRTUAL;
+      ALTER TABLE entities ADD COLUMN project_ref TEXT GENERATED ALWAYS AS (CASE WHEN entity_type = 'TimeEntry' THEN json_extract(payload, '$.activity.projectId') END) VIRTUAL;
+      ALTER TABLE entities ADD COLUMN task_ref TEXT GENERATED ALWAYS AS (CASE WHEN entity_type = 'TimeEntry' THEN json_extract(payload, '$.activity.projectTaskId') END) VIRTUAL;
+      ALTER TABLE entities ADD COLUMN duration_s INTEGER GENERATED ALWAYS AS (CASE WHEN entity_type = 'TimeEntry' THEN json_extract(payload, '$.durationSeconds') END) VIRTUAL;
+      DROP INDEX IF EXISTS entities_by_start;
+      CREATE INDEX IF NOT EXISTS entries_by_start ON entities(owner_id, entity_type, deleted, started_ms);
+      CREATE INDEX IF NOT EXISTS entries_by_end ON entities(owner_id, entity_type, deleted, ended_ms);
+      CREATE INDEX IF NOT EXISTS entries_by_project ON entities(owner_id, entity_type, deleted, project_ref);
+      CREATE INDEX IF NOT EXISTS entries_by_task ON entities(owner_id, entity_type, deleted, task_ref);
+    `);
+  },
 ];
 
 /** The first release kept day plans in a separate file keyed by the account id. Carry them over once. */
 async function importLegacyPlanner(db: SQLiteDatabase) {
   try {
+    // Opening a missing database would create an empty file, so check first.
+    if (!new File(Paths.document, 'SQLite', 'lifetracker-planner.db').exists) return;
     const legacy = await openDatabaseAsync('lifetracker-planner.db');
     const table = await legacy.getFirstAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'planner_items'");
-    if (!table) { await legacy.closeAsync(); return; }
+    if (!table) {
+      await legacy.closeAsync();
+      await deleteDatabaseAsync('lifetracker-planner.db').catch(() => undefined);
+      return;
+    }
     const rows = await legacy.getAllAsync<{ owner: string; id: string; title: string; date: string; time: string; minutes: number; completed: number }>(
       'SELECT owner, id, title, date, time, minutes, completed FROM planner_items');
     await legacy.closeAsync();
+    await deleteDatabaseAsync('lifetracker-planner.db').catch(() => undefined);
     const now = new Date().toISOString();
     for (const row of rows) {
       const [hour, minute] = row.time.split(':').map(Number);
@@ -107,14 +134,87 @@ async function importLegacyPlanner(db: SQLiteDatabase) {
 
 let opening: Promise<SQLiteDatabase> | undefined;
 
+const plainName = 'lifetracker.db';
+const secureName = 'lifetracker-secure.db';
+const keyStorageKey = 'lifetracker-db-key-v1';
+
+/** 256-bit database key, generated once and kept only in SecureStore (Keychain / Keystore). */
+async function databaseKey() {
+  const stored = await SecureStore.getItemAsync(keyStorageKey);
+  if (stored && /^[0-9a-f]{64}$/.test(stored)) return stored;
+  const key = Array.from(getRandomBytes(32), byte => byte.toString(16).padStart(2, '0')).join('');
+  await SecureStore.setItemAsync(keyStorageKey, key);
+  return key;
+}
+
+async function supportsCipher() {
+  const probe = await openDatabaseAsync(':memory:');
+  try {
+    const row = await probe.getFirstAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
+    return !!row?.cipher_version;
+  } catch {
+    return false;
+  } finally {
+    await probe.closeAsync().catch(() => undefined);
+  }
+}
+
+/**
+ * Builds with SQLCipher (development and store builds, `useSQLCipher` in app.config.ts) store everything in an
+ * encrypted file keyed from SecureStore; an existing plaintext database is exported into it once and deleted.
+ * Expo Go has no SQLCipher, so it keeps using the plaintext file — data protection there relies on the OS sandbox.
+ */
+async function openStore() {
+  if (!(await supportsCipher())) return { db: await openDatabaseAsync(plainName), encrypted: false, pragmaKey: null };
+  const key = await databaseKey();
+  const pragmaKey = `"x'${key}'"`;
+  // Only look at the plaintext file if it exists: opening it would otherwise create an empty one.
+  const plain = new File(Paths.document, 'SQLite', plainName).exists ? await openDatabaseAsync(plainName) : null;
+  const legacy = plain ? await plain.getFirstAsync<{ total: number }>("SELECT COUNT(*) AS total FROM sqlite_master WHERE type = 'table'") : null;
+  if (plain && legacy?.total) {
+    const version = (await plain.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
+    const target = plain.databasePath.replace(/[^/]+$/, secureName);
+    await plain.execAsync('PRAGMA wal_checkpoint(TRUNCATE);');
+    await plain.runAsync(`ATTACH DATABASE ? AS encrypted KEY ${pragmaKey}`, target);
+    await plain.execAsync(`SELECT sqlcipher_export('encrypted'); PRAGMA encrypted.user_version = ${version}; DETACH DATABASE encrypted;`);
+  }
+  if (plain) {
+    await plain.closeAsync();
+    await deleteDatabaseAsync(plainName).catch(() => undefined);
+  }
+  const db = await openDatabaseAsync(secureName);
+  await db.execAsync(`PRAGMA key = ${pragmaKey};`);
+  return { db, encrypted: true, pragmaKey };
+}
+
+/** `PRAGMA key = …` for the encrypted store, null for plaintext. */
+let keyPragma: string | null = null;
+
+/**
+ * Exclusive transaction on a dedicated connection (expo-sqlite opens a new native connection for it).
+ * That connection does not inherit the SQLCipher key, so the key is applied first: `BEGIN` has not read the file yet.
+ */
+async function exclusive(db: SQLiteDatabase, work: (tx: SQLiteDatabase) => Promise<void>) {
+  await db.withExclusiveTransactionAsync(async tx => {
+    if (keyPragma) await tx.execAsync(`PRAGMA key = ${keyPragma};`);
+    await work(tx);
+  });
+}
+
+let encryptedStore = false;
+/** Whether local data is encrypted at rest (shown in Settings → Data and sync). */
+export const isDatabaseEncrypted = () => encryptedStore;
+
 export function getDatabase() {
   return opening ??= (async () => {
-    const db = await openDatabaseAsync('lifetracker.db');
+    const { db, encrypted, pragmaKey } = await openStore();
+    encryptedStore = encrypted;
+    keyPragma = pragmaKey;
     await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     let version = row?.user_version ?? 0;
     while (version < migrations.length) {
-      await db.withExclusiveTransactionAsync(async tx => {
+      await exclusive(db, async tx => {
         await migrations[version](tx);
         await tx.execAsync(`PRAGMA user_version = ${version + 1}`);
       });
@@ -133,7 +233,7 @@ export function writeTransaction<T>(work: (db: SQLiteDatabase) => Promise<T>): P
   const next = writeChain.then(async () => {
     const db = await getDatabase();
     let result!: T;
-    await db.withExclusiveTransactionAsync(async tx => { result = await work(tx); });
+    await exclusive(db, async tx => { result = await work(tx); });
     return result;
   });
   writeChain = next.catch(() => undefined);
@@ -159,23 +259,41 @@ export async function kvGetJson<T>(key: string): Promise<T | null> {
 
 export const kvSetJson = (key: string, value: unknown) => kvSet(key, JSON.stringify(value));
 
-/** Removes every row that belongs to an account. Used on logout, account deletion and account switching. */
-export function wipeOwner(ownerId: string) {
+/** Tables mirrored from the server: safe to delete because the server keeps the data. */
+const syncedTables = ['entities', 'mutations', 'sync_state', 'timer_state'];
+/** Per-account settings that only exist on this device and must survive a sign-out. */
+const localOnlyKeys = ['onboarded', 'purposes', 'todayLayout'];
+
+/**
+ * Removes an account's data from this device.
+ * - `synced` (sign-out, session expiry): server-backed rows and caches go; device-only data (planner blocks,
+ *   Today layout, onboarding state) stays, scoped to the account and shown again only to that account.
+ * - `everything` (account deletion): nothing of the account remains.
+ */
+export function wipeOwner(ownerId: string, scope: 'synced' | 'everything' = 'synced') {
   return writeTransaction(async tx => {
-    for (const table of ['entities', 'mutations', 'sync_state', 'timer_state', 'planner_items']) {
-      await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
+    for (const table of syncedTables) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
+    if (scope === 'everything') {
+      await tx.runAsync('DELETE FROM planner_items WHERE owner_id = ?', ownerId);
+      await tx.runAsync('DELETE FROM kv WHERE key LIKE ?', `user:${ownerId}:%`);
+    } else {
+      const keep = localOnlyKeys.map(name => `user:${ownerId}:${name}`);
+      await tx.runAsync(`DELETE FROM kv WHERE key LIKE ? AND key NOT IN (${keep.map(() => '?').join(', ')})`, `user:${ownerId}:%`, ...keep);
     }
-    await tx.runAsync("DELETE FROM kv WHERE key LIKE ?", `user:${ownerId}:%`);
   });
 }
 
-/** Wipes local data for any account other than the current one (protects against leftovers after a crash mid-logout). */
+/**
+ * When another account signs in, server-backed data of previous accounts is removed (it can be downloaded again).
+ * Device-only data stays scoped to its owner and is never shown to a different account.
+ */
 export function wipeOtherOwners(ownerId: string | null) {
   return writeTransaction(async tx => {
-    for (const table of ['entities', 'mutations', 'sync_state', 'timer_state', 'planner_items']) {
-      await tx.runAsync(`DELETE FROM ${table} WHERE owner_id != ?`, ownerId ?? '');
-    }
-    await tx.runAsync("DELETE FROM kv WHERE key LIKE 'user:%' AND key NOT LIKE ?", `user:${ownerId ?? ''}:%`);
+    for (const table of syncedTables) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id != ?`, ownerId ?? '');
+    const keep = localOnlyKeys.map(name => `user:%:${name}`);
+    await tx.runAsync(
+      `DELETE FROM kv WHERE key LIKE 'user:%' AND key NOT LIKE ? ${keep.map(() => 'AND key NOT LIKE ?').join(' ')}`,
+      `user:${ownerId ?? ''}:%`, ...keep);
   });
 }
 

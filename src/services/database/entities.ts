@@ -38,18 +38,43 @@ export async function getEntity<K extends SyncEntityType>(ownerId: string, type:
   return row ? parse<EntityByType[K]>(row) : null;
 }
 
-/** Time entries overlapping [from, until). Uses julianday so both `Z` and `+00:00` offsets compare correctly. */
-export async function listTimeEntries(ownerId: string, range: { from?: Date; until?: Date; limit?: number; offset?: number } = {}) {
+export type EntryQuery = { from?: Date; until?: Date; projectId?: string; taskId?: string; limit?: number; offset?: number };
+
+/**
+ * Time entries overlapping [from, until), newest first. Filters run on indexed generated columns
+ * (started_ms, ended_ms, project_ref, task_ref), so large histories are not parsed row by row.
+ */
+export async function listTimeEntries(ownerId: string, query: EntryQuery = {}) {
   const db = await getDatabase();
   const where = ['owner_id = ?', "entity_type = 'TimeEntry'", 'deleted = 0'];
   const params: (string | number)[] = [ownerId];
-  if (range.from) { where.push("julianday(json_extract(payload, '$.endedAt')) > julianday(?)"); params.push(range.from.toISOString()); }
-  if (range.until) { where.push("julianday(json_extract(payload, '$.startedAt')) < julianday(?)"); params.push(range.until.toISOString()); }
+  if (query.from) { where.push('ended_ms > ?'); params.push(query.from.getTime()); }
+  if (query.until) { where.push('started_ms < ?'); params.push(query.until.getTime()); }
+  if (query.projectId) { where.push('project_ref = ?'); params.push(query.projectId); }
+  if (query.taskId) { where.push('task_ref = ?'); params.push(query.taskId); }
   let sql = `SELECT id, payload, pending, server_version, server_payload, deleted FROM entities WHERE ${where.join(' AND ')}
-    ORDER BY julianday(json_extract(payload, '$.startedAt')) DESC`;
-  if (range.limit) { sql += ' LIMIT ? OFFSET ?'; params.push(range.limit, range.offset ?? 0); }
+    ORDER BY started_ms DESC`;
+  if (query.limit) { sql += ' LIMIT ? OFFSET ?'; params.push(query.limit, query.offset ?? 0); }
   const rows = await db.getAllAsync<EntityRow>(sql, ...params);
   return rows.map(row => parse<EntityByType['TimeEntry']>(row));
+}
+
+/** Tracked seconds per project or task across all time, aggregated in SQL. */
+export async function trackedTotals(ownerId: string, by: 'project' | 'task') {
+  const db = await getDatabase();
+  const column = by === 'project' ? 'project_ref' : 'task_ref';
+  const rows = await db.getAllAsync<{ ref: string; seconds: number }>(
+    `SELECT ${column} AS ref, SUM(duration_s) AS seconds FROM entities
+     WHERE owner_id = ? AND entity_type = 'TimeEntry' AND deleted = 0 AND ${column} IS NOT NULL GROUP BY ${column}`, ownerId);
+  return new Map(rows.map(row => [row.ref, Number(row.seconds) || 0]));
+}
+
+/** Count and total seconds of all time entries. */
+export async function entryTotals(ownerId: string) {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ total: number; seconds: number | null }>(
+    "SELECT COUNT(*) AS total, SUM(duration_s) AS seconds FROM entities WHERE owner_id = ? AND entity_type = 'TimeEntry' AND deleted = 0", ownerId);
+  return { count: row?.total ?? 0, seconds: Number(row?.seconds ?? 0) };
 }
 
 export async function countEntities(ownerId: string) {
@@ -94,21 +119,42 @@ async function enqueue(tx: SQLiteDatabase, ownerId: string, type: SyncEntityType
  * Writes the optimistic local copy and its outbound mutation in one SQLite transaction,
  * so a crash can never leave one without the other.
  */
+async function writeEntity<K extends SyncEntityType>(tx: SQLiteDatabase, ownerId: string, type: K, id: string,
+  operation: 'Create' | 'Update', input: InputByType[K], view: EntityByType[K]) {
+  const existing = await tx.getFirstAsync<{ server_version: number }>(
+    'SELECT server_version FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
+  await tx.runAsync(
+    `INSERT INTO entities (owner_id, entity_type, id, server_version, payload, pending, deleted, updated_at)
+     VALUES (?, ?, ?, 0, ?, 1, 0, ?)
+     ON CONFLICT(owner_id, entity_type, id) DO UPDATE SET payload = excluded.payload, pending = 1, deleted = 0, updated_at = excluded.updated_at`,
+    ownerId, type, id, JSON.stringify(view), new Date().toISOString());
+  // An update for a row that never existed locally is a create. Rows created offline keep base version 0
+  // until their create is acknowledged; the sync engine rebases queued follow-ups at that point.
+  await enqueue(tx, ownerId, type, id, !existing && operation === 'Update' ? 'Create' : operation, input, existing?.server_version ?? 0);
+}
+
 export async function saveEntity<K extends SyncEntityType>(ownerId: string, type: K, id: string,
   operation: 'Create' | 'Update', input: InputByType[K], view: EntityByType[K]) {
-  await writeTransaction(async tx => {
-    const existing = await tx.getFirstAsync<{ server_version: number }>(
-      'SELECT server_version FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
-    await tx.runAsync(
-      `INSERT INTO entities (owner_id, entity_type, id, server_version, payload, pending, deleted, updated_at)
-       VALUES (?, ?, ?, 0, ?, 1, 0, ?)
-       ON CONFLICT(owner_id, entity_type, id) DO UPDATE SET payload = excluded.payload, pending = 1, deleted = 0, updated_at = excluded.updated_at`,
-      ownerId, type, id, JSON.stringify(view), new Date().toISOString());
-    // An update for a row that never existed locally is a create. Rows created offline keep base version 0
-    // until their create is acknowledged; the sync engine rebases queued follow-ups at that point.
-    await enqueue(tx, ownerId, type, id, !existing && operation === 'Update' ? 'Create' : operation, input, existing?.server_version ?? 0);
-  });
+  await writeTransaction(tx => writeEntity(tx, ownerId, type, id, operation, input, view));
   notifyEntitiesChanged([type], 'local');
+}
+
+export type NewEntity<K extends SyncEntityType> = { type: K; id: string; input: InputByType[K]; view: EntityByType[K] };
+
+/**
+ * Creates several entities and runs `alsoInTransaction` atomically: either all rows, their queued mutations and the
+ * extra write land, or none do. Rows whose id already exists are skipped, so a deterministic id makes retries safe.
+ */
+export async function createEntitiesAtomically(ownerId: string, items: NewEntity<SyncEntityType>[],
+  alsoInTransaction?: (tx: SQLiteDatabase) => Promise<void>) {
+  await writeTransaction(async tx => {
+    for (const item of items) {
+      const exists = await tx.getFirstAsync('SELECT 1 AS found FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, item.type, item.id);
+      if (!exists) await writeEntity(tx, ownerId, item.type, item.id, 'Create', item.input, item.view);
+    }
+    await alsoInTransaction?.(tx);
+  });
+  notifyEntitiesChanged([...new Set(items.map(item => item.type))], 'local');
 }
 
 export async function deleteEntity(ownerId: string, type: SyncEntityType, id: string) {

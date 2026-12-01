@@ -8,8 +8,7 @@ import {
   AppBadge, AppButton, AppChip, AppEmptyState, AppIconButton, AppInput, AppListGroup, AppListItem, AppProgressBar, AppScreen,
   AppSegmentedControl, AppText, EntityIcon, ScreenSection, showToast, SkeletonList, StatCard, StatRow,
 } from '@/components/ui';
-import { secondsByTask } from '@/features/analytics/metrics';
-import { useEntity, useTasks, useTimeEntries } from '@/features/data/hooks';
+import { useEntity, useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups } from '@/features/data/lookups';
 import { reorderTasks, saveTask } from '@/features/data/service';
 import { TaskRow } from '@/features/tasks/TaskRow';
@@ -33,7 +32,8 @@ export default function ProjectDetail() {
   const theme = useTheme();
   const project = useEntity('Project', id);
   const tasks = useTasks();
-  const entries = useTimeEntries();
+  const entries = useTimeEntries({ projectId: id });
+  const taskTotals = useTrackedTotals('task');
   const lookups = useLookups();
   const start = useStartTimer();
   const online = useNetwork(state => state.online);
@@ -49,8 +49,8 @@ export default function ProjectDetail() {
   });
 
   const projectTasks = useMemo(() => (tasks.data ?? []).filter(task => task.data.projectId === id), [tasks.data, id]);
-  const projectEntries = useMemo(() => (entries.data ?? []).filter(entry => entry.activity.projectId === id), [entries.data, id]);
-  const taskSeconds = useMemo(() => secondsByTask(projectEntries), [projectEntries]);
+  const projectEntries = useMemo(() => entries.data ?? [], [entries.data]);
+  const taskSeconds = taskTotals.data ?? new Map<string, number>();
   const nodes = useMemo(() => flattenTasks(projectTasks, task => !showDone && (task.data.status === 'Completed' || task.data.status === 'Cancelled')),
     [projectTasks, showDone]);
 

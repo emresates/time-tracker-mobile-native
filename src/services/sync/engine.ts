@@ -40,9 +40,9 @@ export function syncIndicator(state: SyncStore, online: boolean | null): SyncInd
   return 'synced';
 }
 
-const timerListeners = new Set<() => void>();
-/** Fired when a pull delivers TimerSession changes (e.g. a timer started on another device). */
-export function onTimerChangedFromSync(listener: () => void) {
+const timerListeners = new Set<(sessions: SyncItem[]) => void>();
+/** Fired when a pull delivers TimerSession changes (e.g. a timer started or stopped on another device). */
+export function onTimerChangedFromSync(listener: (sessions: SyncItem[]) => void) {
   timerListeners.add(listener);
   return () => { timerListeners.delete(listener); };
 }
@@ -204,13 +204,13 @@ async function pull(ownerId: string) {
 
   const seen = reset ? new Set<string>() : null;
   const changed = new Set<SyncEntityType>();
-  let timerChanged = false;
+  const timerSessions: SyncItem[] = [];
   for (;;) {
     if (currentOwner() !== ownerId) return;
     const current = page;
     await writeTransaction(async tx => {
       for (const item of current.items) {
-        if (item.entityType === 'TimerSession') { timerChanged = true; continue; }
+        if (item.entityType === 'TimerSession') { timerSessions.push(item); continue; }
         seen?.add(item.entityType + ':' + item.entityId);
         if (await applyItem(tx, ownerId, item) && isSyncType(item.entityType)) changed.add(item.entityType);
       }
@@ -238,7 +238,7 @@ async function pull(ownerId: string) {
     });
   }
   notifyEntitiesChanged([...changed], 'sync');
-  if (timerChanged) timerListeners.forEach(listener => listener());
+  if (timerSessions.length) timerListeners.forEach(listener => listener(timerSessions));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
