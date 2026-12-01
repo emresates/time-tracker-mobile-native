@@ -33,7 +33,9 @@ let refreshing: { generation: number; promise: Promise<Tokens> } | undefined;
 let storageWrites: Promise<unknown> = Promise.resolve();
 let device: Promise<string> | undefined;
 
-const appEnv = process.env.EXPO_PUBLIC_APP_ENV ?? 'development';
+// A release build without the variable is treated as production, so it never accepts plain HTTP by accident.
+// Development builds are recognised by __DEV__ regardless.
+const appEnv = process.env.EXPO_PUBLIC_APP_ENV ?? 'production';
 const rawBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL;
 
 const isDevelopment = __DEV__ || appEnv === 'development';
@@ -77,10 +79,13 @@ export function ownerFromToken(token: string): string | null {
   }
 }
 
+/** Tokens are not carried to another phone by an iCloud/iTunes backup: a restored device signs in again. */
+const tokenStoreOptions: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+
 function persist(tokens: Tokens | null, expected: number) {
   const work = storageWrites.then(async () => {
     if (expected !== generation) return;
-    if (tokens) await SecureStore.setItemAsync(tokenKey, JSON.stringify(tokens));
+    if (tokens) await SecureStore.setItemAsync(tokenKey, JSON.stringify(tokens), tokenStoreOptions);
     else await SecureStore.deleteItemAsync(tokenKey);
     if (expected !== generation) return;
     if (tokens) useSession.setState({ status: 'signedIn', tokens, ownerId: ownerFromToken(tokens.accessToken), expired: false });
@@ -97,7 +102,7 @@ export function hydrateSession() {
       if (!value) {
         value = await SecureStore.getItemAsync(legacyTokenKey);
         if (value) {
-          await SecureStore.setItemAsync(tokenKey, value);
+          await SecureStore.setItemAsync(tokenKey, value, tokenStoreOptions);
           await SecureStore.deleteItemAsync(legacyTokenKey);
         }
       }

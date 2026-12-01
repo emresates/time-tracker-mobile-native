@@ -13,8 +13,10 @@ import {
   ImportFileError, importBackup, importKinds, parseBackup, summarizeBackup, type Backup, type ImportFileErrorCode, type ImportResult,
 } from './importer';
 import { csvToBackup, type CsvBackup, type CsvFile } from './csvImport';
+import { deletePickedCopy } from './files';
 
-const maxBytes = 50 * 1024 * 1024;
+/** Files are read whole into memory and parsed on the JS thread; exports of years of data stay well below this. */
+const maxBytes = 20 * 1024 * 1024;
 
 /** Where the backup came from: one JSON export, or CSV files (with the collection each was recognised as). */
 type Source = { kind: 'json' } | { kind: 'csv'; files: CsvBackup['files']; ignored: string[] };
@@ -53,11 +55,17 @@ export function ImportSection() {
         copyToCacheDirectory: true, multiple: true,
       });
       if (picked.canceled || !picked.assets.length) return;
-      if (picked.assets.reduce((sum, asset) => sum + (asset.size ?? 0), 0) > maxBytes) { setError(fileError('too_large')); return; }
       const files: CsvFile[] = [];
       try {
+        // The picker does not always report a size, so it is read from the copied file; an unknown size is refused.
+        const sizes = picked.assets.map(asset => asset.size ?? new File(asset.uri).size);
+        if (sizes.some(size => typeof size !== 'number' || !Number.isFinite(size))) { setError(fileError('unreadable')); return; }
+        if (sizes.reduce((sum, size) => sum + size, 0) > maxBytes) { setError(fileError('too_large')); return; }
         for (const asset of picked.assets) files.push({ name: asset.name, text: await new File(asset.uri).text() });
-      } catch { setError(fileError('unreadable')); return; }
+      } catch { setError(fileError('unreadable')); return; } finally {
+        // The cache copies are plain text outside the encrypted database: drop them once read.
+        for (const asset of picked.assets) deletePickedCopy(asset.uri);
+      }
       const json = files.filter(file => isJson(file.name, file.text));
       if (json.length && files.length > 1) { setError(fileError('mixed')); return; }
       if (json.length) setState({ step: 'preview', backup: parseBackup(json[0].text), source: { kind: 'json' } });

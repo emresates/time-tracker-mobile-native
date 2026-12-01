@@ -6,8 +6,9 @@ import { resetSyncState, synchronize } from '@/services/sync/engine';
 import { resetTimerStore } from '@/features/timer/engine';
 import { schedulePomodoroAlarms } from '@/features/focus/alarms';
 import { resetPomodoroStore, stopPomodoro } from '@/features/focus/pomodoro';
-import { cancelPlannedNotifications } from '@/features/notifications/scheduler';
+import { cancelPlannedNotifications, dismissDeliveredNotifications } from '@/features/notifications/scheduler';
 import { resetNotificationSettings } from '@/features/notifications/settings';
+import { sweepExportFiles } from '@/features/export/files';
 import { clearWidget, widgetLabels } from '@/features/widgets/WidgetBridge';
 import i18n from '@/locales/i18n';
 
@@ -19,17 +20,30 @@ export async function pendingChangeCount() {
   return row?.total ?? 0;
 }
 
+/**
+ * Removes everything that shows account data outside the app (home-screen widget, scheduled reminders and pomodoro
+ * alarms, notifications already in the notification centre, export files in the cache) and resets in-memory stores.
+ * Local rows stay: after a session expiry the same person can sign back in without losing unsent changes.
+ * Runs on sign-out, and whenever the app finds itself signed out (session expiry, boot without a session).
+ */
+export async function clearDeviceSurfaces() {
+  resetTimerStore();
+  resetPomodoroStore();
+  clearWidget({ ...widgetLabels(), nothingPlanned: i18n.t('widget.signedOut'), allDone: '' });
+  await Promise.allSettled([
+    schedulePomodoroAlarms(null),
+    // Reminders for this account must not fire for the next person on the device.
+    cancelPlannedNotifications(),
+    dismissDeliveredNotifications(),
+    Promise.resolve().then(sweepExportFiles),
+  ]);
+}
+
 /** Removes this account's server-backed local data (or everything, after account deletion) and forgets the session. */
 async function forgetLocally(owner: string | null, scope: 'synced' | 'everything' = 'synced') {
   if (owner) await wipeOwner(owner, scope).catch(() => undefined);
-  resetTimerStore();
-  resetPomodoroStore();
-  void schedulePomodoroAlarms(null);
-  // Reminders for this account must not fire for the next person on the device.
-  void cancelPlannedNotifications().catch(() => undefined);
+  await clearDeviceSurfaces();
   resetNotificationSettings();
-  clearWidget({ ...widgetLabels(), nothingPlanned: i18n.t('widget.signedOut'), allDone: '' });
-
   resetSyncState();
   await clearSession();
 }
@@ -58,10 +72,15 @@ export async function deleteAccount(password: string) {
   await forgetLocally(owner, 'everything');
 }
 
+/**
+ * The backend revokes every session after a password change, so pending changes are delivered first and the local
+ * copy is kept: anything that still could not be sent goes out after the user signs in again with the new password.
+ */
 export async function changePassword(password: string, newPassword: string) {
-  const owner = useSession.getState().ownerId;
-  await users.changePassword(password, newPassword);
-  // The backend revokes every session after a password change.
+  await stopPomodoro(true).catch(() => undefined);
   await synchronize({ force: true }).catch(() => undefined);
-  await forgetLocally(owner);
+  await users.changePassword(password, newPassword);
+  await clearDeviceSurfaces();
+  resetSyncState();
+  await clearSession();
 }

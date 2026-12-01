@@ -218,3 +218,21 @@ test('a hand-made CSV with local dates, semicolons and start plus duration impor
   assert.equal(entry.activity.description, 'Rapor yazımı');
   assert.deepEqual(entry.activity.tags, ['iş']);
 });
+
+test('oversized and hostile files are refused or neutralised before anything is written', async () => {
+  const many = { format: 'lifetracker-backup', version: 1, exportedAt: '2026-12-01T00:00:00Z', categories: Array.from({ length: 100_001 }, () => ({ name: 'x' })) };
+  assert.throws(() => parseBackup(JSON.stringify(many)), (error: unknown) => error instanceof ImportFileError && error.code === 'too_many');
+
+  // Ids that are Object.prototype keys are ordinary ids, not inherited functions.
+  const hostile = parseBackup(JSON.stringify({
+    format: 'lifetracker-backup', version: 1, exportedAt: '2026-12-01T00:00:00Z',
+    categories: [{ id: 'constructor', name: 'Ana' }, { id: '__proto__', name: 'Alt', parentCategoryId: 'constructor' }, { id: 'x'.repeat(500), name: 'Uzun' }],
+  }));
+  const owner = useSession.getState().ownerId!;
+  const result = await importBackup(hostile, {});
+  assert.equal(result.added.categories, 3);
+  const categories = await listEntities(owner, 'Category');
+  const parent = categories.find(item => item.data.name === 'Ana')!;
+  assert.equal(categories.find(item => item.data.name === 'Alt')?.data.parentCategoryId, parent.id);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+});

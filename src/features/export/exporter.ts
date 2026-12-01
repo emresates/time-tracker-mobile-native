@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useSession } from '@/services/api/session';
 import { backupDocument, collectExport, csvFor, strip, type ExportScope } from './backup';
+import { EXPORT_PREFIX, sweepExportFiles } from './files';
 
 export type { ExportScope } from './backup';
 
@@ -25,6 +26,8 @@ export async function exportData(options: {
     await new Promise(resolve => setTimeout(resolve, 0)); // Yield so progress renders and cancel can land.
   };
 
+  // Earlier exports are plain-text copies of the data: never leave more than the current one in the cache.
+  sweepExportFiles();
   const data = await collectExport(owner, options, step);
   await step(0.8);
 
@@ -39,13 +42,13 @@ export async function exportData(options: {
   };
 
   if (options.format === 'json') {
-    write(`lifetracker-${options.scope}-${stamp}.json`, JSON.stringify(backupDocument(data), null, 2));
+    write(`${EXPORT_PREFIX}${options.scope}-${stamp}.json`, JSON.stringify(backupDocument(data), null, 2));
   } else {
     // One CSV per collection; "all" exports the richest table (time entries) plus projects and tasks as separate files.
     for (const [key, rows] of Object.entries(strip(data))) {
       if (key === 'dayTemplates') continue; // Nested blocks do not fit a table; templates are in JSON exports.
       if (!rows.length && options.scope === 'all') continue;
-      write(`lifetracker-${key}-${stamp}.csv`, csvFor(key, rows as Record<string, unknown>[]));
+      write(`${EXPORT_PREFIX}${key}-${stamp}.csv`, csvFor(key, rows as Record<string, unknown>[]));
     }
   }
   await step(0.95);

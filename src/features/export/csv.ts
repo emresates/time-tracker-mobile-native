@@ -5,8 +5,9 @@ export function csvCell(value: unknown): string {
   // Lists of plain values read well as "a; b"; anything nested is kept as JSON so it can be read back.
   const plain = Array.isArray(value) && value.every(item => item === null || typeof item !== 'object');
   const text = plain ? value.join('; ') : typeof value === 'object' ? JSON.stringify(value) : String(value);
-  // Neutralize spreadsheet formula injection, then quote when needed.
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  // Neutralize spreadsheet formula injection (also after leading spaces, and the full-width signs some spreadsheets
+  // accept), then quote when needed. Real numbers are left alone so negative values stay numeric.
+  const safe = typeof value !== 'number' && /^[\s]*[=+\-@＝＋－＠]|^[\t\r]/.test(text) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

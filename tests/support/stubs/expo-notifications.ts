@@ -15,3 +15,4 @@ export async function setNotificationCategoryAsync() { /* noop */ }
 export async function setNotificationChannelAsync() { /* noop */ }
 export async function getLastNotificationResponseAsync() { return null; }
 export async function clearLastNotificationResponseAsync() { /* noop */ }
+export async function dismissAllNotificationsAsync() { /* noop */ }

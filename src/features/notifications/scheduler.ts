@@ -40,3 +40,8 @@ export async function cancelPlannedNotifications() {
   await Promise.all(pending.filter(item => item.identifier.startsWith(PLAN_PREFIX))
     .map(item => Notifications.cancelScheduledNotificationAsync(item.identifier)));
 }
+
+/** Removes this app's notifications already shown in the notification centre (they may carry another account's titles). */
+export async function dismissDeliveredNotifications() {
+  await Notifications.dismissAllNotificationsAsync();
+}

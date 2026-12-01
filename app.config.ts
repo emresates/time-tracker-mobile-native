@@ -4,16 +4,23 @@ type AppEnv = 'development' | 'preview' | 'production';
 
 const env = (process.env.EXPO_PUBLIC_APP_ENV ?? 'development') as AppEnv;
 const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL;
+// Host of the backend's Email:PublicBaseUrl. Verification and password-reset emails link to
+// https://<host>/verify-email#token=… and https://<host>/reset-password#token=…; with this set, those links open the
+// app through iOS Universal Links / Android App Links, which only this app can claim (a custom scheme can be
+// registered by any app). The host must serve /.well-known/apple-app-site-association and assetlinks.json.
+const linkHost = process.env.EXPO_PUBLIC_LINK_HOST?.trim() || null;
+const linkPaths = ['/verify-email', '/reset-password'];
 
 // Production builds must point to a real HTTPS API and must use identifiers supplied by the owner.
 if (env === 'production') {
-  const missing = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_IOS_BUNDLE_ID', 'EXPO_PUBLIC_ANDROID_PACKAGE']
+  const missing = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_IOS_BUNDLE_ID', 'EXPO_PUBLIC_ANDROID_PACKAGE', 'EXPO_PUBLIC_LINK_HOST']
     .filter(name => !process.env[name]);
   if (missing.length) throw new Error(`Production build requires: ${missing.join(', ')}`);
   const url = new URL(apiUrl!);
   if (url.protocol !== 'https:' || ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname)) {
     throw new Error('Production API URL must be a public HTTPS address.');
   }
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(linkHost!)) throw new Error('EXPO_PUBLIC_LINK_HOST must be a bare host name, e.g. app.example.com.');
 }
 
 const bundleId = process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.lifetracker.mobile.dev';
@@ -36,10 +43,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
     supportsTablet: true,
     config: { usesNonExemptEncryption: false },
+    ...(linkHost ? { associatedDomains: [`applinks:${linkHost}`] } : {}),
   },
   android: {
     package: androidPackage,
     versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
+    ...(linkHost ? {
+      intentFilters: [{
+        action: 'VIEW',
+        autoVerify: true,
+        data: linkPaths.map(pathPrefix => ({ scheme: 'https', host: linkHost, pathPrefix })),
+        category: ['BROWSABLE', 'DEFAULT'],
+      }],
+    } : {}),
   },
   plugins: [
     'expo-router',

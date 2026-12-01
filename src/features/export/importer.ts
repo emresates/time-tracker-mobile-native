@@ -35,7 +35,17 @@ export type ImportCounts = Record<ImportKind, number>;
 export type Backup = { exportedAt: string | null } & Record<ImportKind, Record<string, unknown>[]>;
 export type ImportResult = { added: ImportCounts; existing: ImportCounts; invalid: ImportCounts; cancelled: boolean };
 
-export type ImportFileErrorCode = 'invalid_file' | 'newer_version' | 'empty';
+export type ImportFileErrorCode = 'invalid_file' | 'newer_version' | 'empty' | 'too_many';
+
+/** Upper bound on records in one import (all collections together); larger files are refused before anything is written. */
+export const maxImportRecords = 100_000;
+/** Upper bound on per-day changes kept for one repeating block. */
+const maxOccurrences = 1_000;
+
+/** Throws when a backup holds more records than one import accepts. */
+export function assertImportSize(backup: Backup) {
+  if (importKinds.reduce((sum, kind) => sum + backup[kind].length, 0) > maxImportRecords) throw new ImportFileError('too_many');
+}
 export class ImportFileError extends Error {
   readonly code: ImportFileErrorCode;
   constructor(code: ImportFileErrorCode) { super(code); this.code = code; }
@@ -61,6 +71,7 @@ export function parseBackup(text: string): Backup {
   const backup = { exportedAt: typeof json.exportedAt === 'string' ? json.exportedAt : null } as Backup;
   for (const kind of importKinds) backup[kind] = Array.isArray(json[kind]) ? (json[kind] as unknown[]).filter(isRecord) : [];
   if (!importKinds.some(kind => backup[kind].length)) throw new ImportFileError('empty');
+  assertImportSize(backup);
   return backup;
 }
 
@@ -71,7 +82,8 @@ export function summarizeBackup(backup: Backup): ImportCounts {
 // --- Field readers (exported files can be edited by hand: nothing is trusted) -----------------------------------
 
 const text = (value: unknown, max: number) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
-const id = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+// Record ids are GUIDs; anything much longer is not one of ours and is treated as missing.
+const id = (value: unknown) => (typeof value === 'string' && value.trim() && value.trim().length <= 100 ? value.trim() : null);
 const int = (value: unknown, min: number, max: number) =>
   (typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : null);
 const day = (value: unknown) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null);
@@ -137,7 +149,7 @@ async function existing(ctx: Context, type: SyncEntityType, original: string | n
   if (!original) return null;
   const db = await getDatabase();
   if (await live(db, ctx.ownerId, type, original)) return original;
-  const mapped = ctx.map[original];
+  const mapped = Object.hasOwn(ctx.map, original) ? ctx.map[original] : undefined;
   return mapped && (ctx.pending.has(mapped) || await live(db, ctx.ownerId, type, mapped)) ? mapped : null;
 }
 
@@ -198,7 +210,8 @@ export async function importBackup(backup: Backup, options: {
   const result: ImportResult = { added: zero(), existing: zero(), invalid: zero(), cancelled: false };
   const ctx: Context = {
     ownerId, result,
-    map: (await kvGetJson<Record<string, string>>(userKey(ownerId, mapName))) ?? {}, pending: new Set(),
+    // No prototype: backup ids such as "constructor" or "__proto__" must be plain keys.
+    map: Object.assign(Object.create(null) as Record<string, string>, await kvGetJson<Record<string, string>>(userKey(ownerId, mapName))), pending: new Set(),
     step: async () => {
       done++;
       options.onProgress?.(Math.min(0.99, done / total));
@@ -378,7 +391,7 @@ async function importPlanner(ctx: Context, backup: Backup) {
     const rule = ruleOf(d.rule);
     const fields = await plannerFields(ctx, d);
     if (!startDate || !rule || !fields || (rule.until && rule.until < startDate)) return null;
-    const changes = Array.isArray(row.occurrences) ? row.occurrences.filter(isRecord) : [];
+    const changes = Array.isArray(row.occurrences) ? row.occurrences.filter(isRecord).slice(0, maxOccurrences) : [];
     const occurrences = changes.flatMap(change => {
       const date = day(change.date);
       if (!date) return [];

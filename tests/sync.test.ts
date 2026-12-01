@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { saveCategory, saveProject, deleteProject } from '../src/features/data/service.ts';
 import type { Category, Project } from '../src/services/api/contracts.ts';
 import { clearSession, ownerFromToken, useSession } from '../src/services/api/session.ts';
-import { getDatabase, kvSet, userKey, wipeOtherOwners } from '../src/services/database/db.ts';
+import { getDatabase, kvGet, kvSet, userKey, wipeOtherOwners } from '../src/services/database/db.ts';
 import { getEntity, listEntities } from '../src/services/database/entities.ts';
 import { listSyncIssues, resolveWithLocal, resolveWithServer, synchronize, useSync } from '../src/services/sync/engine.ts';
 import { FakeApi } from './support/fake-api.ts';
@@ -150,12 +150,23 @@ test('pull applies remote changes and deletions; an invalid cursor rebuilds whil
 
 test('switching accounts removes the previous account’s local data', async () => {
   await saveCategory({ name: 'Private' });
+  await synchronize({ force: true });
   await kvSet(userKey(owner, 'profile'), '{}');
   await wipeOtherOwners(randomUUID());
   const db = await getDatabase();
   assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM entities'))?.total, 0);
   assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM mutations'))?.total, 0);
   assert.equal((await db.getFirstAsync<{ total: number }>("SELECT COUNT(*) AS total FROM kv WHERE key LIKE 'user:%'"))?.total, 0);
+});
+
+test('switching accounts keeps an expired account’s unsent changes for when it signs in again', async () => {
+  const id = await saveCategory({ name: 'Unsent' });
+  await kvSet(userKey(owner, 'profile'), '{}');
+  await wipeOtherOwners(randomUUID());
+  assert.equal((await getEntity(owner, 'Category', id))?.data.name, 'Unsent');
+  const db = await getDatabase();
+  assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM mutations WHERE owner_id = ?', owner))?.total, 1);
+  assert.equal(await kvGet(userKey(owner, 'profile')), '{}');
 });
 
 test('signing out keeps device-only settings but removes synced data (planner included, it is on the server); deleting the account removes all', async () => {

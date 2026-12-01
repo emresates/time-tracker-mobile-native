@@ -12,7 +12,10 @@ import { resetPasswordSchema, verifyEmailSchema } from '@/schemas/auth';
 import { auth } from '@/services/api';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/** Reads `token` from the URL fragment (`lifetracker://verify-email#token=…`) so it is never sent to a server log. */
+/**
+ * Reads `token` from the URL fragment (`https://<link host>/verify-email#token=…`, or the `lifetracker://` scheme in
+ * development) so it is never sent to a server log.
+ */
 function useLinkedToken() {
   const url = Linking.useLinkingURL();
   const fragment = url?.split('#')[1];

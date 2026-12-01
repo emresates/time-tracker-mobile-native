@@ -1,7 +1,7 @@
 // Reads CSV exports (one file per collection) into the same Backup shape as a JSON export, so both go through the
 // one importer. Pure, so Node tests cover it. Files edited in a spreadsheet are expected: delimiter, BOM, the
 // formula-injection guard added on export, and common local date formats are all handled.
-import { ImportFileError, importKinds, type Backup, type ImportKind } from './importer';
+import { ImportFileError, importKinds, type Backup, type ImportKind, assertImportSize } from './importer';
 
 // --- RFC 4180 parsing --------------------------------------------------------------------------------------------
 
@@ -215,5 +215,6 @@ export function csvToBackup(files: CsvFile[]): CsvBackup {
   }
   if (!recognized.length) throw new ImportFileError('invalid_file');
   if (!importKinds.some(kind => backup[kind].length)) throw new ImportFileError('empty');
+  assertImportSize(backup);
   return { backup, files: recognized, ignored };
 }

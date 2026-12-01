@@ -336,12 +336,17 @@ export function wipeOwner(ownerId: string, scope: 'synced' | 'everything' = 'syn
 
 /**
  * When another account signs in, server-backed data of previous accounts is removed (it can be downloaded again).
- * Device-only data stays scoped to its owner and is never shown to a different account.
+ * An account that still has unsent changes (its session expired before they were delivered) keeps its rows and keys,
+ * so the changes go out when that account signs in again instead of being lost. Everything stays scoped to its owner
+ * and is never shown to a different account.
  */
 export function wipeOtherOwners(ownerId: string | null) {
   return writeTransaction(async tx => {
-    for (const table of syncedTables) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id != ?`, ownerId ?? '');
-    const keep = localOnlyKeys.map(name => `user:%:${name}`);
+    const others = 'owner_id != ? AND owner_id NOT IN (SELECT DISTINCT owner_id FROM mutations WHERE owner_id != ?)';
+    for (const table of syncedTables) await tx.runAsync(`DELETE FROM ${table} WHERE ${others}`, ownerId ?? '', ownerId ?? '');
+    const pending = (await tx.getAllAsync<{ owner_id: string }>('SELECT DISTINCT owner_id FROM mutations WHERE owner_id != ?', ownerId ?? ''))
+      .map(row => `user:${row.owner_id}:%`);
+    const keep = [...localOnlyKeys.map(name => `user:%:${name}`), ...pending];
     await tx.runAsync(
       `DELETE FROM kv WHERE key LIKE 'user:%' AND key NOT LIKE ? ${keep.map(() => 'AND key NOT LIKE ?').join(' ')}`,
       `user:${ownerId ?? ''}:%`, ...keep);

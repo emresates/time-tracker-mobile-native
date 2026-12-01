@@ -7,6 +7,7 @@ import { usePreferences } from '@/stores/preferences';
 import { hydrateTimer } from '@/features/timer/engine';
 import { hydratePomodoro } from '@/features/focus/pomodoro';
 import { loadOnboarding, useOnboarding } from '@/features/onboarding/state';
+import { clearDeviceSurfaces } from '@/features/auth/account';
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
   Promise.race([promise, new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms))]);
@@ -29,7 +30,13 @@ export async function bootLocal() {
 /** Restores per-account state. Runs at boot and after every sign-in. */
 export async function prepareAccount() {
   const owner = useSession.getState().ownerId;
-  if (!owner) { useOnboarding.setState({ ownerId: null, done: null }); return; }
+  if (!owner) {
+    useOnboarding.setState({ ownerId: null, done: null });
+    // Signed out without going through sign-out (session expired, or at boot): nothing of the previous account may
+    // stay visible on the lock screen or home screen.
+    void clearDeviceSurfaces().catch(() => undefined);
+    return;
+  }
   await withTimeout(Promise.allSettled([
     wipeOtherOwners(owner),
     hydrateTimer(),
