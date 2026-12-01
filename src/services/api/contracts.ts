@@ -148,19 +148,29 @@ export type PlannerItemView = PlannerResource<PlannerItemInput>;
 export type PlannerSeriesView = PlannerResource<PlannerSeriesInput>;
 export type PlannerOccurrenceView = PlannerResource<PlannerOccurrenceInput>;
 
+/** Day template (api/v1/planner/templates): a named day plan; applying it creates one-off planner items. */
+export type DayTemplateBlockDto = {
+  title: string; startMinute: number; durationMinutes: number; notes: string | null; color: string | null;
+  projectId: string | null; categoryId: string | null;
+};
+export type DayTemplateInput = { name: string; blocks: DayTemplateBlockDto[] };
+export type DayTemplateView = PlannerResource<DayTemplateInput>;
+
 /** Entity types written through POST /sync/push. TimerSession only arrives through pull. */
-export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType;
+export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType | 'DayTemplate';
 export type PlannerEntityType = 'PlannerItem' | 'PlannerSeries' | 'PlannerOccurrence';
 export const plannerEntityTypes: PlannerEntityType[] = ['PlannerItem', 'PlannerSeries', 'PlannerOccurrence'];
-export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes];
+export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes, 'DayTemplate'];
 export type PulledEntityType = SyncEntityType | 'TimerSession';
 export type EntityByType = {
   Category: Category; Project: Project; ProjectTask: Task; TimeEntry: TimeEntry;
   PlannerItem: PlannerItemView; PlannerSeries: PlannerSeriesView; PlannerOccurrence: PlannerOccurrenceView;
+  DayTemplate: DayTemplateView;
 };
 export type InputByType = {
   Category: CategoryInput; Project: ProjectInput; ProjectTask: TaskInput; TimeEntry: TimeEntryInput;
   PlannerItem: PlannerItemInput; PlannerSeries: PlannerSeriesInput; PlannerOccurrence: PlannerOccurrenceInput;
+  DayTemplate: DayTemplateInput;
 };
 
 export type SyncItem = {

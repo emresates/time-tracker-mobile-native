@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { addDays, addMonths, isSameDay, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
+import { CalendarCog, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
@@ -12,6 +12,7 @@ import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { AgendaView, MonthView, WeekView } from '@/features/planner/CalendarViews';
 import { TourHint } from '@/features/help/components';
 import { SpotlightTarget } from '@/features/help/spotlight';
+import { DayActionsSheet } from '@/features/planner/DayActionsSheet';
 import { DayTimeline } from '@/features/planner/DayTimeline';
 import { movePlannerItem, setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
@@ -39,6 +40,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
   const start = useStartTimer();
   const [view, setView] = useState<PlannerView>(initialView);
   const [anchor, setAnchor] = useState(initial);
+  const [dayActions, setDayActions] = useState(false);
 
   // One query window covering what the current view shows (plus the previous day for items crossing midnight).
   const window = useMemo(() => {
@@ -84,6 +86,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
               {t('calendar.today')}
             </AppText>
           ) : null}
+          {view === 'day' ? <AppIconButton icon={CalendarCog} label={t('dayPlan.actions')} onPress={() => setDayActions(true)} /> : null}
           <SpotlightTarget id="planner.add"><AppIconButton icon={Plus} label={t('planner.add')} variant="tinted" onPress={() => create(anchor, Math.min(1380, Math.ceil((new Date().getHours() * 60 + new Date().getMinutes()) / 15) * 15))} /></SpotlightTarget>
         </>
       )}
@@ -124,6 +127,9 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
           </ScrollView>
         )}
       </View>
+      {view === 'day' ? (
+        <DayActionsSheet visible={dayActions} onClose={() => setDayActions(false)} day={anchor} items={items.data ?? []} />
+      ) : null}
     </AppScreen>
   );
 }

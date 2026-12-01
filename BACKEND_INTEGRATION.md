@@ -23,7 +23,7 @@ Base URL: `EXPO_PUBLIC_API_URL` (the client appends `/api/v1`; `EXPO_PUBLIC_API_
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/request-verification`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/logout-all` | auth screens, session, settings |
 | Sessions | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` | Settings → Devices |
 | Profile | `GET /users/me`, `PUT /users/me`, `POST /users/me/change-password`, `DELETE /users/me` | profile, preferences (language, time zone, week start), account |
-| Resources | `GET /{categories,projects,tasks,time-entries}/{id}`, `GET /planner/{items,series,occurrences}/{id}` | conflict resolution (current server copy) |
+| Resources | `GET /{categories,projects,tasks,time-entries}/{id}`, `GET /planner/{items,series,occurrences,templates}/{id}` | conflict resolution (current server copy) |
 | Project summary | `GET /projects/{id}/summary` | project overview when online |
 | Timer | `GET /timer/active`, `POST /timer/start`, `/pause`, `/resume`, `/stop`, `/cancel` | timer engine |
 | Sync | `GET /sync/bootstrap`, `GET /sync/pull?after=`, `POST /sync/push` | sync engine |
@@ -90,6 +90,20 @@ Backend: `Models/Planner.cs`, `DTOs/Planner.cs`, `Services/WorkService.Planner.c
 - Linked project/category must exist (archived allowed only if unchanged). The app drops links to records that no longer exist on the device before writing.
 - REST: `GET/POST /planner/{items,series,occurrences}`, `GET/PUT/DELETE …/{id}`; list filters `from`, `to` (days, inclusive) and `seriesId` for occurrences. The app reads lists from SQLite and only uses `GET …/{id}` for conflict resolution.
 - Edit scopes on the device: *only this* → `PlannerOccurrence`; *this and following* → the series gets `until` = previous day (or a shortened `count`), a new series starts on that date and later occurrence records move to it; *all* → the series itself.
+
+## Day templates (copy day, paste, save as template)
+
+Backend: `DayTemplate` in `Models/Planner.cs` / `DTOs/Planner.cs`, `Services/WorkService.DayTemplates.cs`, `DayTemplatesController` in `Controllers/PlannerController.cs`, migration `DayTemplates`. One more user-owned, versioned sync entity type:
+
+| Entity | Payload (`data`) | Notes |
+| --- | --- | --- |
+| `DayTemplate` | `name, blocks: [{ title, startMinute, durationMinutes, notes?, color?, projectId?, categoryId? }]` | name 1–60 characters; 1–50 blocks, stored in one jsonb column and returned in start-time order; at most 50 templates per account |
+
+- Applying a template or pasting a copied day happens on the device: it creates ordinary `PlannerItem` records through the same push queue (`addPlannerBlocks` in `src/features/planner/repository.ts`). Blocks identical to one already on that day (title, start, length) are skipped. "Undo" deletes the created items.
+- Copying a day is device-only (in memory); only saved templates sync.
+- Linked projects/categories must belong to the user (archived allowed). The app drops links to records missing on the device before writing.
+- Templates saved by the first, device-only version (`kv` key `user:<id>:dayTemplates`) are queued for upload once and removed from `kv`.
+- REST: `GET/POST /planner/templates`, `GET/PUT/DELETE /planner/templates/{id}`. The app uses `GET …/{id}` only for conflict resolution.
 
 ## Pomodoro and Focus mode
 

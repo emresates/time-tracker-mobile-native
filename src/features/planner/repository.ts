@@ -334,6 +334,31 @@ export function movePlannerItem(item: PlannerItem, startMinute: number, duration
   });
 }
 
+/**
+ * Adds one-off blocks on `date` in one transaction (pasting a copied day or applying a day template).
+ * Returns the new ids, so the paste can be undone with `deletePlannerBlocks`.
+ */
+export function addPlannerBlocks(date: string, blocks: Omit<PlannerInput, 'date' | 'completed'>[]) {
+  return planner(async w => {
+    const ids: string[] = [];
+    for (const block of blocks) {
+      const id = randomUUID();
+      await putItem(w, id, { ...block, date, completed: false });
+      ids.push(id);
+    }
+    return ids;
+  });
+}
+
+/** Removes one-off blocks by id in one transaction; ids that no longer exist are ignored. */
+export function deletePlannerBlocks(ids: string[]) {
+  return planner(async w => {
+    for (const id of ids) {
+      if (await one(w.tx, w.ownerId, 'PlannerItem', id)) await remove(w, 'PlannerItem', id);
+    }
+  });
+}
+
 /** All series with their per-date changes, for export. */
 export async function listPlannerSeries() {
   const ownerId = owner();

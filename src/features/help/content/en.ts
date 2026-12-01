@@ -193,7 +193,7 @@ export const helpEn: HelpContent = {
         },
       ],
       action: { label: 'Open the planner', href: '/planner' },
-      related: ['recurring', 'notifications'],
+      related: ['recurring', 'dayTemplates', 'notifications'],
     },
     {
       id: 'recurring', group: 'plan', title: 'Recurring activities',
@@ -217,7 +217,50 @@ export const helpEn: HelpContent = {
         },
       ],
       action: { label: 'Plan a block', href: '/planner/edit' },
-      related: ['planner'],
+      related: ['planner', 'dayTemplates'],
+    },
+    {
+      id: 'dayTemplates', group: 'plan', title: 'Copying days and day templates',
+      summary: 'Paste a day’s plan onto another day, or save it as a template and apply it with one tap.',
+      sections: [
+        {
+          body: 'In the planner’s Day view, tap the calendar icon at the top right to open “Day actions”. Copying, pasting and templates are there.',
+        },
+        {
+          title: 'Copying a day to another day',
+          steps: [
+            'Open the day you want to copy and choose “Copy day” in Day actions.',
+            'Use the week strip at the top to go to the day you want to paste onto.',
+            'Open Day actions again and tap “Paste here”.',
+          ],
+          tips: ['You can paste the same copy onto as many days as you like. It lasts until the app closes or you copy another day.'],
+        },
+        {
+          title: 'Saving a day as a template',
+          steps: [
+            'On a day you have planned, choose Day actions > “Save day as template”.',
+            'Give it a name (for example “Weekday” or “Gym day”) and save.',
+            'On another day, open Day actions and tap the template under “Templates”. Its blocks are added to that day.',
+          ],
+        },
+        {
+          title: 'Good to know',
+          tips: [
+            'Added blocks are ordinary one-off blocks. You can move, edit or delete each of them afterwards.',
+            'Blocks already on that day with the same title, time and length are not added again.',
+            'After pasting or applying a template, “Undo” in the message removes the added blocks.',
+            'Completion is not copied. Recurring blocks are copied as one-off blocks.',
+            'Templates sync with your account and show on your other devices. You can keep up to 50 templates, with up to 50 blocks each.',
+            'Deleting a template does not delete blocks already added from it.',
+          ],
+        },
+        {
+          title: 'Repeat or template?',
+          body: 'Use a recurring activity for things you do at the same time every week; it shows up in your calendar by itself. A template suits plans you follow on irregular days (for example “office day” or “home day”).',
+        },
+      ],
+      action: { label: 'Open the planner', href: '/planner' },
+      related: ['planner', 'recurring'],
     },
     {
       id: 'projects', group: 'organize', title: 'Projects and tasks',

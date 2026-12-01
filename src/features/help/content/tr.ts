@@ -199,7 +199,7 @@ export const helpTr: HelpContent = {
         },
       ],
       action: { label: 'Planlayıcıyı aç', href: '/planner' },
-      related: ['recurring', 'notifications'],
+      related: ['recurring', 'dayTemplates', 'notifications'],
     },
     {
       id: 'recurring', group: 'plan', title: 'Tekrarlanan aktiviteler',
@@ -223,7 +223,50 @@ export const helpTr: HelpContent = {
         },
       ],
       action: { label: 'Blok planla', href: '/planner/edit' },
-      related: ['planner'],
+      related: ['planner', 'dayTemplates'],
+    },
+    {
+      id: 'dayTemplates', group: 'plan', title: 'Günü kopyalamak ve gün şablonları',
+      summary: 'Bir günün planını başka bir güne yapıştırmak ya da şablon olarak kaydedip tek dokunuşla uygulamak.',
+      sections: [
+        {
+          body: 'Planlayıcının Gün görünümünde sağ üstteki takvim simgesine dokununca “Gün işlemleri” açılır. Kopyalama, yapıştırma ve şablonlar buradadır.',
+        },
+        {
+          title: 'Bir günü başka bir güne kopyalamak',
+          steps: [
+            'Kopyalamak istediğin günü aç ve “Gün işlemleri”nden “Günü kopyala”yı seç.',
+            'Üstteki gün şeridinden planı yapıştıracağın güne geç.',
+            '“Gün işlemleri”ni yeniden aç ve “Buraya yapıştır”a dokun.',
+          ],
+          tips: ['Kopyaladığın planı istediğin kadar güne yapıştırabilirsin. Kopya, uygulama kapanana ya da başka bir günü kopyalayana kadar durur.'],
+        },
+        {
+          title: 'Günü şablon olarak kaydetmek',
+          steps: [
+            'Planını hazırladığın günde “Gün işlemleri” > “Günü şablon olarak kaydet”i seç.',
+            'Şablona bir ad ver (örneğin “Hafta içi” ya da “Spor günü”) ve kaydet.',
+            'Başka bir günde “Gün işlemleri”ni aç ve “Şablonlar” altından şablona dokun. Blokları o güne eklenir.',
+          ],
+        },
+        {
+          title: 'Bilmen gerekenler',
+          tips: [
+            'Eklenen bloklar normal, tek seferlik bloklardır. Sonra tek tek taşıyabilir, düzenleyebilir ya da silebilirsin.',
+            'O günde aynı başlık, saat ve süreyle zaten olan bloklar tekrar eklenmez.',
+            'Yapıştırdıktan ya da şablon uyguladıktan sonra çıkan bildirimdeki “Geri al” ile eklenen blokları kaldırabilirsin.',
+            'Tamamlandı işaretleri kopyalanmaz. Tekrarlanan bloklar tek seferlik blok olarak kopyalanır.',
+            'Şablonlar hesabınla eşitlenir ve diğer cihazlarında da görünür. En fazla 50 şablon tutabilirsin, her şablonda en fazla 50 blok olabilir.',
+            'Bir şablonu silmek, ondan daha önce eklenen blokları silmez.',
+          ],
+        },
+        {
+          title: 'Tekrar mı, şablon mu?',
+          body: 'Her hafta aynı saatte yaptığın işler için tekrarlanan aktivite kullan; takvime kendiliğinden düşer. Düzensiz günlerde uyguladığın planlar (örneğin “ofis günü” ya da “ev günü”) için şablon daha uygundur.',
+        },
+      ],
+      action: { label: 'Planlayıcıyı aç', href: '/planner' },
+      related: ['planner', 'recurring'],
     },
     {
       id: 'projects', group: 'organize', title: 'Projeler ve görevler',

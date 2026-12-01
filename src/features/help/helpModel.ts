@@ -26,7 +26,7 @@ export type HelpArticle = {
 export type HelpContent = { groups: Record<HelpGroup, string>; articles: HelpArticle[] };
 
 export const helpArticleIds = [
-  'overview', 'today', 'timer', 'manual', 'pomodoro', 'planner', 'recurring', 'projects', 'categories', 'insights',
+  'overview', 'today', 'timer', 'manual', 'pomodoro', 'planner', 'recurring', 'dayTemplates', 'projects', 'categories', 'insights',
   'notifications', 'widgets', 'sync', 'account', 'faq',
 ] as const;
 export type HelpArticleId = (typeof helpArticleIds)[number];
