@@ -1,0 +1,98 @@
+import { requireOptionalNativeModule } from 'expo';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Platform } from 'react-native';
+import type { LiveActivity, LiveActivityFactory } from 'expo-widgets';
+import type { TimerActivityProps } from '@/widgets/TimerActivity';
+import { formatClock } from '@/utils/format';
+import { useActivityInfo } from './components';
+import { elapsedSeconds, isActive, timerActivity, timerStatus, useTimerStore } from './engine';
+
+/**
+ * Live Activities need the ExpoWidgets native module, which exists only in development/production builds on iOS.
+ * In Expo Go and on Android this stays null and the bridge renders nothing.
+ */
+function loadFactory(): LiveActivityFactory<TimerActivityProps> | null {
+  if (Platform.OS !== 'ios' || !requireOptionalNativeModule('ExpoWidgets')) return null;
+  try {
+    // Loaded lazily so Expo Go never evaluates the widget module.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return (require('../../widgets/TimerActivity') as { default: LiveActivityFactory<TimerActivityProps> }).default;
+  } catch {
+    return null;
+  }
+}
+
+let factory: LiveActivityFactory<TimerActivityProps> | null | undefined;
+const getFactory = () => (factory === undefined ? (factory = loadFactory()) : factory);
+
+/**
+ * Mirrors the active timer to an iOS Live Activity (Lock Screen + Dynamic Island). The clock in the activity is a
+ * native SwiftUI timer, so it keeps counting while the app is suspended; the app only pushes state changes
+ * (start, pause, resume, rename, stop). Ends the activity when the timer stops or the account signs out.
+ */
+export function TimerLiveActivity() {
+  const { t } = useTranslation();
+  const snapshot = useTimerStore(state => state.snapshot);
+  const active = snapshot && isActive(snapshot) ? snapshot : null;
+  const info = useActivityInfo(active ? timerActivity(active) : null);
+  const current = useRef<{ timerId: string; activity: LiveActivity<TimerActivityProps> } | null>(null);
+
+  // Adopt an activity left over from a previous launch instead of stacking a second one.
+  useEffect(() => {
+    const live = getFactory();
+    if (!live) return;
+    try {
+      const [existing, ...extra] = live.getInstances();
+      extra.forEach(instance => { void instance.end('immediate').catch(() => undefined); });
+      if (existing) current.current = { timerId: '', activity: existing };
+    } catch {
+      // Live Activities disabled by the user or unsupported OS version.
+    }
+    return () => {
+      void current.current?.activity.end('immediate').catch(() => undefined);
+      current.current = null;
+    };
+  }, []);
+
+  const timerId = active ? (active.kind === 'local' ? active.id : active.timer.id) : null;
+  const running = active ? timerStatus(active) === 'Running' : false;
+  const title = info?.title ?? '';
+  const subtitle = info?.subtitle ?? '';
+  const color = info?.color ?? '#5267DF';
+
+  useEffect(() => {
+    const live = getFactory();
+    if (!live) return;
+    const existing = current.current;
+    if (!active || !timerId) {
+      if (existing) {
+        current.current = null;
+        void existing.activity.end('default').catch(() => undefined);
+      }
+      return;
+    }
+    const elapsed = elapsedSeconds(active);
+    const props: TimerActivityProps = {
+      title, subtitle, running, color,
+      statusLabel: running ? t('timer.running') : t('timer.paused'),
+      effectiveStart: Date.now() - elapsed * 1000,
+      pausedLabel: formatClock(elapsed),
+    };
+    try {
+      if (existing && (existing.timerId === timerId || existing.timerId === '')) {
+        current.current = { timerId, activity: existing.activity };
+        void existing.activity.update(props).catch(() => undefined);
+      } else {
+        if (existing) void existing.activity.end('immediate').catch(() => undefined);
+        current.current = { timerId, activity: live.start(props, 'lifetracker://timer') };
+      }
+    } catch {
+      // The user can turn Live Activities off in Settings; the in-app timer keeps working.
+    }
+    // `active` changes identity on every timer update; the fields below are what the activity shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerId, running, title, subtitle, color, t, active?.kind === 'server' ? active.timer.version : active?.kind]);
+
+  return null;
+}

@@ -10,6 +10,7 @@ import { ToastHost } from '@/components/ui';
 import { bindLocalInvalidation } from '@/features/data/hooks';
 import { useOnboarding } from '@/features/onboarding/state';
 import { refreshTimer } from '@/features/timer/engine';
+import { TimerLiveActivity } from '@/features/timer/TimerLiveActivity';
 import { applyLanguage } from '@/locales/i18n';
 import { bootLocal, prepareAccount } from '@/providers/boot';
 import { useSession } from '@/services/api/session';
@@ -116,6 +117,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
         <Stack.Screen name="reset-password" />
       </Stack>
       <ToastHost />
+      {signedIn ? <TimerLiveActivity /> : null}
     </QueryClientProvider>
   );
 }
