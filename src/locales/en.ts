@@ -103,8 +103,11 @@ export const en = {
     customize: 'Customize', customizeHint: 'Show, hide and reorder the sections of Today.', resetLayout: 'Reset to default',
     moveUp: 'Move {{name}} up', moveDown: 'Move {{name}} down',
     allHidden: 'Everything is hidden', allHiddenBody: 'Use Customize to show sections again.',
-    widgets: { overview: 'Daily overview', timer: 'Active timer', quickActions: 'Quick actions', timeline: 'Timeline', tasks: 'Tasks', distribution: 'Time distribution' },
-    actions: { timer: 'Timer', task: 'Task', plan: 'Plan', manual: 'Log time' },
+    widgets: { overview: 'Daily overview', timer: 'Active timer', timeline: 'Timeline', tasks: 'Tasks', distribution: 'Time distribution' },
+    actions: { task: 'New task', plan: 'Plan a block', manual: 'Log time manually' },
+    add: 'Add', trackedToday: 'tracked', plansSummary: '{{done}}/{{total}} planned',
+    tasksSummary_one: '{{count}} task done', tasksSummary_other: '{{count}} tasks done',
+    showAll: 'Show all ({{count}})', showLess: 'Show less',
   },
   widget: {
     today: 'Today', next: 'Next', now: 'Now', nothingPlanned: 'Nothing planned', allDone: 'All planned blocks done',

@@ -105,8 +105,11 @@ export const tr: Translations = {
     customize: 'Özelleştir', customizeHint: 'Bugün ekranındaki bölümleri göster, gizle ve sırala.', resetLayout: 'Varsayılana dön',
     moveUp: '{{name}} yukarı taşı', moveDown: '{{name}} aşağı taşı',
     allHidden: 'Her şey gizli', allHiddenBody: 'Bölümleri yeniden göstermek için Özelleştir’i kullan.',
-    widgets: { overview: 'Günlük özet', timer: 'Aktif kronometre', quickActions: 'Hızlı işlemler', timeline: 'Zaman çizelgesi', tasks: 'Görevler', distribution: 'Süre dağılımı' },
-    actions: { timer: 'Kronometre', task: 'Görev', plan: 'Planla', manual: 'Süre ekle' },
+    widgets: { overview: 'Günlük özet', timer: 'Aktif kronometre', timeline: 'Zaman çizelgesi', tasks: 'Görevler', distribution: 'Süre dağılımı' },
+    actions: { task: 'Yeni görev', plan: 'Blok planla', manual: 'Manuel süre ekle' },
+    add: 'Ekle', trackedToday: 'takip edildi', plansSummary: '{{done}}/{{total}} plan',
+    tasksSummary_one: '{{count}} görev bitti', tasksSummary_other: '{{count}} görev bitti',
+    showAll: 'Tümünü göster ({{count}})', showLess: 'Daha az göster',
   },
   widget: {
     today: 'Bugün', next: 'Sıradaki', now: 'Şimdi', nothingPlanned: 'Plan yok', allDone: 'Planlanan bloklar tamam',
