@@ -94,10 +94,10 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
           {view === 'day' ? (
             <WeekStrip date={anchor} onChange={setAnchor} weekStartsOn={weekStartsOn} marked={marked} />
           ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -10 }}>
-              <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} onPress={() => step(-1)} />
-              <AppText variant="headline" align="center" style={{ flex: 1 }}>{title}</AppText>
-              <AppIconButton icon={ChevronRight} label={t('calendar.next')} onPress={() => step(1)} />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} hitSlop={8} onPress={() => step(-1)} />
+              <AppText variant="headline" align="center" numberOfLines={1} style={{ flex: 1 }}>{title}</AppText>
+              <AppIconButton icon={ChevronRight} label={t('calendar.next')} hitSlop={8} onPress={() => step(1)} />
             </View>
           )}
         </View>

@@ -114,10 +114,10 @@ export default function Insights() {
       <AppSegmentedControl value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); }} options={[
         { value: 'week', label: t('periods.week') }, { value: 'month', label: t('periods.month') }, { value: 'year', label: t('periods.year') },
       ]} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -10 }}>
-        <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} />
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} hitSlop={8} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} />
         <AppText variant="headline" align="center" style={{ flex: 1 }}>{label}</AppText>
-        <AppIconButton icon={ChevronRight} label={t('calendar.next')} disabled={range.end > now} onPress={() => setAnchor(shiftPeriod(period, anchor, 1))} />
+        <AppIconButton icon={ChevronRight} label={t('calendar.next')} hitSlop={8} disabled={range.end > now} onPress={() => setAnchor(shiftPeriod(period, anchor, 1))} />
       </View>
 
       {entries.isPending ? <SkeletonList rows={4} /> : total === 0 && previousTotal === 0 ? (

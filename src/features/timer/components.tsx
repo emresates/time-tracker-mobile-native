@@ -9,6 +9,7 @@ import type { Activity } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { errorMessage } from '@/utils/errors';
 import { formatClock } from '@/utils/format';
+import { stopPomodoro, usePomodoro } from '@/features/focus/pomodoro';
 import {
   elapsedSeconds, isActive, startTimer, switchTimer, TimerActiveError, timerActivity, timerCommand, timerStatus,
   useTimerStore, type TimerSnapshot,
@@ -28,6 +29,11 @@ function subscribeTick(listener: () => void) {
 }
 const subscribeNever = () => () => undefined;
 const currentSecond = () => Math.floor(Date.now() / 1000);
+
+/** Current second, re-rendering once per second while `active` (shared ticker). */
+export function useSecondTick(active: boolean) {
+  return useSyncExternalStore(active ? subscribeTick : subscribeNever, currentSecond);
+}
 
 export function useElapsed(snapshot: TimerSnapshot | null) {
   const running = !!snapshot && isActive(snapshot) && timerStatus(snapshot) === 'Running';
@@ -67,6 +73,17 @@ export function useActivityInfo(activity: Activity | null) {
 export function useStartTimer() {
   const { t } = useTranslation();
   return useCallback(async (activity: Activity) => {
+    if (usePomodoro.getState().session) {
+      // One clock at a time: a pomodoro already records this time.
+      const stop = await new Promise<boolean>(resolve => {
+        Alert.alert(t('focus.activeTitle'), t('focus.activeTimerMessage'), [
+          { text: t('focus.stopAndStartTimer'), onPress: () => resolve(true) },
+          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        ]);
+      });
+      if (!stop) return false;
+      await stopPomodoro(true);
+    }
     try {
       await startTimer(activity);
       return true;

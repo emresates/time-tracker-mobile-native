@@ -11,6 +11,7 @@ import { bindLocalInvalidation } from '@/features/data/hooks';
 import { useOnboarding } from '@/features/onboarding/state';
 import { handleTimerSessions, refreshTimer } from '@/features/timer/engine';
 import { TimerLiveActivity } from '@/features/timer/TimerLiveActivity';
+import { PomodoroDriver } from '@/features/focus/PomodoroDriver';
 import { applyLanguage } from '@/locales/i18n';
 import { bootLocal, prepareAccount } from '@/providers/boot';
 import { useSession } from '@/services/api/session';
@@ -104,6 +105,8 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="entries/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="timer/index" options={{ presentation: 'modal' }} />
           <Stack.Screen name="timer/start" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="pomodoro" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', animation: theme.reduceMotion ? 'none' : 'fade' }} />
           <Stack.Screen name="planner/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings/appearance" />
           <Stack.Screen name="settings/preferences" />
@@ -118,6 +121,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
       </Stack>
       <ToastHost />
       {signedIn ? <TimerLiveActivity /> : null}
+      {signedIn && onboarded ? <PomodoroDriver /> : null}
     </QueryClientProvider>
   );
 }

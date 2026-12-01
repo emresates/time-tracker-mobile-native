@@ -17,6 +17,10 @@ export type TimerActivityProps = {
   pausedLabel: string;
   /** Hex color of the project. */
   color: string;
+  /** Epoch ms when a countdown ends (pomodoro phase). When set and running, the clock counts down to it. */
+  endsAt?: number;
+  /** SF Symbol shown while running; defaults to a timer. */
+  symbol?: 'brain.head.profile' | 'cup.and.saucer.fill';
 };
 
 const TimerActivity = (props: TimerActivityProps, environment: LiveActivityEnvironment) => {
@@ -26,10 +30,10 @@ const TimerActivity = (props: TimerActivityProps, environment: LiveActivityEnvir
   // A counting-up SwiftUI timer keeps ticking on the Lock Screen without the app running.
   const far = new Date(props.effectiveStart + 1000 * 60 * 60 * 24 * 7);
   const clock = (size: number) => props.running
-    ? <Text timerInterval={{ lower: new Date(props.effectiveStart), upper: far }} countsDown={false}
+    ? <Text timerInterval={{ lower: new Date(props.effectiveStart), upper: props.endsAt ? new Date(props.endsAt) : far }} countsDown={!!props.endsAt}
         modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit()]} />
     : <Text modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(secondary)]}>{props.pausedLabel}</Text>;
-  const symbol = props.running ? 'timer' : 'pause.circle.fill';
+  const symbol = props.running ? props.symbol || 'timer' : 'pause.circle.fill';
 
   return {
     banner: (

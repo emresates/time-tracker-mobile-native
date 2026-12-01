@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { DomainError } from '@/features/data/service';
-import { TimerActiveError } from '@/features/timer/engine';
+import { ClockBusyError, TimerActiveError } from '@/features/timer/engine';
 import { ApiError } from '@/services/api/http';
 import { apiHostForDiagnostics } from '@/services/api/session';
 import { useNetwork } from '@/services/network';
@@ -8,6 +8,7 @@ import { useNetwork } from '@/services/network';
 /** Maps any failure to a localized, user-facing sentence. Technical details never reach the UI. */
 export function errorMessage(error: unknown, t: TFunction): string {
   if (error instanceof TimerActiveError) return t('errors.timer_active');
+  if (error instanceof ClockBusyError) return t('focus.activeTitle');
   if (error instanceof DomainError) return t(`errors.domain.${error.code}`);
   if (error instanceof ApiError) {
     if (error.kind === 'network') {

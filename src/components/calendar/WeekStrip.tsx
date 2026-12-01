@@ -18,9 +18,11 @@ export function WeekStrip({ date, onChange, weekStartsOn, marked }: {
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
   const today = new Date();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -10 }}>
-      <AppIconButton icon={ChevronLeft} label={t('calendar.previousWeek')} size={20} onPress={() => onChange(addDays(date, -7))} />
-      <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}>
+    // Arrows stay inside the screen padding: on a phone the outermost points are shared with system edge gestures,
+    // which can swallow taps that the simulator (no finger movement) still delivers.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      <AppIconButton icon={ChevronLeft} label={t('calendar.previousWeek')} size={20} hitSlop={8} onPress={() => onChange(addDays(date, -7))} />
+      <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', gap: 2 }}>
         {days.map(day => {
           const selected = isSameDay(day, date);
           const isToday = isSameDay(day, today);
@@ -29,7 +31,7 @@ export function WeekStrip({ date, onChange, weekStartsOn, marked }: {
             <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }}
               accessibilityLabel={formatDate(day, 'long') + (isToday ? `, ${t('calendar.today')}` : '')}
               onPress={() => { haptics.selection(); onChange(day); }}
-              style={{ width: 40, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: radius.md, backgroundColor: selected ? colors.primary : 'transparent' }}>
+              style={{ flex: 1, maxWidth: 44, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: radius.md, backgroundColor: selected ? colors.primary : 'transparent' }}>
               <AppText variant="caption" color={selected ? colors.onPrimary : colors.textSecondary} numberOfLines={1}>
                 {formatDate(day, 'weekdayShort').slice(0, 3)}
               </AppText>
@@ -39,7 +41,7 @@ export function WeekStrip({ date, onChange, weekStartsOn, marked }: {
           );
         })}
       </View>
-      <AppIconButton icon={ChevronRight} label={t('calendar.nextWeek')} size={20} onPress={() => onChange(addDays(date, 7))} />
+      <AppIconButton icon={ChevronRight} label={t('calendar.nextWeek')} size={20} hitSlop={8} onPress={() => onChange(addDays(date, 7))} />
     </View>
   );
 }

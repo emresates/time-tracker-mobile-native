@@ -15,6 +15,8 @@ const stubbed = {
   'expo-haptics': 'expo-haptics.ts',
   'expo-device': 'expo-device.ts',
   'expo-file-system': 'expo-file-system.ts',
+  'expo-notifications': 'expo-notifications.ts',
+  'expo-localization': 'expo-localization.ts',
 };
 
 function withExtension(path) {

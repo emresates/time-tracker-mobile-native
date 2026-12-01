@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pause, Play, Square, Timer as TimerIcon, Trash2 } from 'lucide-react-native';
+import { Focus, Pause, Play, Square, Timer as TimerIcon, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { AppBadge, AppBanner, AppButton, AppEmptyState, AppListGroup, AppListItem, AppScreen, AppText, ColorDot } from '@/components/ui';
@@ -41,7 +41,10 @@ export default function TimerScreen() {
             <AppButton label={t('timer.stopAndSave')} icon={Square} size="lg" disabled={busy}
               onPress={() => { command('stop'); router.back(); }} style={{ flex: 1 }} />
           </View>
-          <AppButton label={t('timer.discard')} icon={Trash2} variant="ghost" onPress={() => command('cancel')} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <AppButton label={t('focus.title')} icon={Focus} variant="ghost" onPress={() => router.replace('/focus')} style={{ flex: 1 }} />
+            <AppButton label={t('timer.discard')} icon={Trash2} variant="ghost" onPress={() => command('cancel')} style={{ flex: 1 }} />
+          </View>
         </View>
       )}>
       <View style={{ alignItems: 'center', gap: 12, paddingVertical: 36 }}>

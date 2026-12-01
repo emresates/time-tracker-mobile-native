@@ -7,6 +7,8 @@ import type { TimerActivityProps } from '@/widgets/TimerActivity';
 import { formatClock } from '@/utils/format';
 import { useActivityInfo } from './components';
 import { elapsedSeconds, isActive, timerActivity, timerStatus, useTimerStore } from './engine';
+import { formatCountdown } from '@/features/focus/components';
+import { phaseElapsedMs, phaseEndsAt, phaseRemainingMs, usePomodoro } from '@/features/focus/pomodoro';
 
 /**
  * Live Activities need the ExpoWidgets native module, which exists only in development/production builds on iOS.
@@ -35,7 +37,10 @@ export function TimerLiveActivity() {
   const { t } = useTranslation();
   const snapshot = useTimerStore(state => state.snapshot);
   const active = snapshot && isActive(snapshot) ? snapshot : null;
-  const info = useActivityInfo(active ? timerActivity(active) : null);
+  // A pomodoro is shown when no timer runs: the clock counts the current phase, the status names the phase.
+  const pomodoro = usePomodoro(state => state.session);
+  const focus = active ? null : pomodoro;
+  const info = useActivityInfo(active ? timerActivity(active) : focus?.activity ?? null);
   const current = useRef<{ timerId: string; activity: LiveActivity<TimerActivityProps> } | null>(null);
 
   // Adopt an activity left over from a previous launch instead of stacking a second one.
@@ -55,10 +60,11 @@ export function TimerLiveActivity() {
     };
   }, []);
 
-  const timerId = active ? (active.kind === 'local' ? active.id : active.timer.id) : null;
-  const running = active ? timerStatus(active) === 'Running' : false;
+  const timerId = active ? (active.kind === 'local' ? active.id : active.timer.id) : focus ? focus.id : null;
+  const running = active ? timerStatus(active) === 'Running' : focus?.status === 'running';
   const title = info?.title ?? '';
-  const subtitle = info?.subtitle ?? '';
+  const subtitle = focus ? `${t(`focus.phases.${focus.phase}`)} · ${t('focus.completedCount', { count: focus.completedFocus })}` : info?.subtitle ?? '';
+  const focusKey = focus ? `${focus.phaseNumber}:${focus.status}` : '';
   // Project/category color when there is one; otherwise the brand accent, which reads on the black Dynamic Island.
   const color = info?.project || info?.category ? info.color : '#8998FF';
 
@@ -66,19 +72,23 @@ export function TimerLiveActivity() {
     const live = getFactory();
     if (!live) return;
     const existing = current.current;
-    if (!active || !timerId) {
+    if ((!active && !focus) || !timerId) {
       if (existing) {
         current.current = null;
         void existing.activity.end('default').catch(() => undefined);
       }
       return;
     }
-    const elapsed = elapsedSeconds(active);
+    const elapsed = active ? elapsedSeconds(active) : phaseElapsedMs(focus!) / 1000;
+    const phase = focus ? t(`focus.phases.${focus.phase}`) : '';
     const props: TimerActivityProps = {
       title, subtitle, running, color,
-      statusLabel: running ? t('timer.running') : t('timer.paused'),
+      statusLabel: focus ? (running ? phase : `${phase} · ${focus.status === 'ready' ? t('focus.ready') : t('timer.paused')}`)
+        : running ? t('timer.running') : t('timer.paused'),
       effectiveStart: Date.now() - elapsed * 1000,
-      pausedLabel: formatClock(elapsed),
+      pausedLabel: focus ? formatCountdown(phaseRemainingMs(focus) / 1000) : formatClock(elapsed),
+      // Pomodoro phases count down to their end on the Lock Screen and in the Dynamic Island.
+      ...(focus ? { endsAt: phaseEndsAt(focus) ?? undefined, symbol: focus.phase === 'focus' ? 'brain.head.profile' : 'cup.and.saucer.fill' } : {}),
     };
     try {
       if (existing && (existing.timerId === timerId || existing.timerId === '')) {
@@ -86,14 +96,14 @@ export function TimerLiveActivity() {
         void existing.activity.update(props).catch(() => undefined);
       } else {
         if (existing) void existing.activity.end('immediate').catch(() => undefined);
-        current.current = { timerId, activity: live.start(props, 'lifetracker://timer') };
+        current.current = { timerId, activity: live.start(props, focus ? 'lifetracker://focus' : 'lifetracker://timer') };
       }
     } catch {
       // The user can turn Live Activities off in Settings; the in-app timer keeps working.
     }
     // `active` changes identity on every timer update; the fields below are what the activity shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timerId, running, title, subtitle, color, t, active?.kind === 'server' ? active.timer.version : active?.kind]);
+  }, [timerId, running, title, subtitle, color, t, focusKey, active?.kind === 'server' ? active.timer.version : active?.kind]);
 
   return null;
 }

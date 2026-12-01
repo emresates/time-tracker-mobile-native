@@ -58,6 +58,29 @@ export class TimerActiveError extends Error {
   constructor() { super('timer_active'); }
 }
 
+/** Another clock (the pomodoro) is running: only one may record time at once. */
+export class ClockBusyError extends Error {
+  constructor() { super('pomodoro_active'); }
+}
+let otherClockActive: () => boolean = () => false;
+/** Lets the pomodoro engine block timer starts while it runs (without an import cycle). */
+export function registerExclusiveClock(check: () => boolean) { otherClockActive = check; }
+
+/**
+ * A finished local stretch as a manual time entry (optimistic view + sync input). Shared by the offline timer and the
+ * pomodoro, so both record time the same way: deterministic id, exact device timestamps, offline-first queue.
+ */
+export function localEntry(id: string, activity: Activity, start: number, end: number): NewEntity<'TimeEntry'> {
+  const startedAt = new Date(start).toISOString();
+  const endedAt = new Date(end).toISOString();
+  const input: TimeEntryInput = { startedAt, endedAt, activity };
+  const view: TimeEntry = {
+    id, version: 0, createdAt: endedAt, updatedAt: endedAt, activity, startedAt, endedAt,
+    durationSeconds: Math.floor((end - start) / 1000), source: 'Manual',
+  };
+  return { type: 'TimeEntry', id, input, view };
+}
+
 const ownerId = () => useSession.getState().ownerId;
 
 export function isActive(snapshot: TimerSnapshot | null): snapshot is TimerSnapshot {
@@ -181,15 +204,7 @@ async function finishLocal(local: LocalSnapshot, save: boolean) {
     local.segments.forEach((segment, index) => {
       const end = Math.min(segment.end ?? now, now);
       if (end - segment.start < 1000) return;
-      const id = segmentEntryId(local.id, index);
-      const startedAt = new Date(segment.start).toISOString();
-      const endedAt = new Date(end).toISOString();
-      const input: TimeEntryInput = { startedAt, endedAt, activity: local.activity };
-      const view: TimeEntry = {
-        id, version: 0, createdAt: endedAt, updatedAt: endedAt, activity: local.activity, startedAt, endedAt,
-        durationSeconds: Math.floor((end - segment.start) / 1000), source: 'Manual',
-      };
-      entries.push({ type: 'TimeEntry', id, input, view });
+      entries.push(localEntry(segmentEntryId(local.id, index), local.activity, segment.start, end));
     });
   }
   const { outbox, superseded } = useTimerStore.getState();
@@ -289,6 +304,7 @@ export async function refreshTimer() {
 
 export async function startTimer(activity: Activity) {
   const state = useTimerStore.getState();
+  if (otherClockActive()) throw new ClockBusyError();
   if (isActive(state.snapshot) || state.foreign) throw new TimerActiveError();
   useTimerStore.setState({ busy: true });
   const id = randomUUID();

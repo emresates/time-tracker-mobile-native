@@ -91,6 +91,10 @@ Backend: `Models/Planner.cs`, `DTOs/Planner.cs`, `Services/WorkService.Planner.c
 - REST: `GET/POST /planner/{items,series,occurrences}`, `GET/PUT/DELETE …/{id}`; list filters `from`, `to` (days, inclusive) and `seriesId` for occurrences. The app reads lists from SQLite and only uses `GET …/{id}` for conflict resolution.
 - Edit scopes on the device: *only this* → `PlannerOccurrence`; *this and following* → the series gets `until` = previous day (or a shortened `count`), a new series starts on that date and later occurrence records move to it; *all* → the series itself.
 
+## Pomodoro and Focus mode
+
+No new backend contract is needed. Focus time is stored as ordinary manual `TimeEntry` records (tag `pomodoro`) through `POST /sync/push`, so it syncs, appears in insights and works offline. Breaks are not recorded. The running session and the pomodoro settings stay on the device (per account) because they are device-timed: the timer API stamps commands with server receipt time, which cannot represent phases that end while the phone is offline or asleep. If cross-device pomodoro sessions are wanted later, a `FocusSession { activity, config, phase, segments[] }` sync entity would be the contract.
+
 ## Missing backend contracts
 
 These are needed for the remaining product scope. The app does not fake them; where a local-only fallback exists, the UI says so.

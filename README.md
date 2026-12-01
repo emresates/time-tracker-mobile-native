@@ -117,7 +117,7 @@ Not automated yet: component tests (React Native Testing Library) and Maestro fl
 
 ## Security and privacy notes
 
-Tokens are only in SecureStore; nothing sensitive is logged; local rows are scoped per account. Sign-out removes server-backed rows (planner blocks included) and caches but keeps device-only settings (Today layout, onboarding state) for that account; account deletion removes everything.
+Tokens are only in SecureStore; nothing sensitive is logged; local rows are scoped per account. Sign-out removes server-backed rows (planner blocks included) and caches but keeps device-only settings (Today layout, onboarding state, pomodoro rhythm) for that account; a running pomodoro is saved before sign-out. Account deletion removes everything.
 
 The local database is **encrypted with SQLCipher** in development and store builds (`useSQLCipher` in `app.config.ts`). The 256-bit key is generated on first launch and kept only in SecureStore; an existing plaintext database is exported into the encrypted file once and deleted. Expo Go does not ship SQLCipher, so there the database stays plaintext (Settings → Data and sync shows which applies). No third-party analytics are included.
 

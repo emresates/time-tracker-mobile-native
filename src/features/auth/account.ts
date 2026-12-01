@@ -4,6 +4,8 @@ import { clearSession, useSession } from '@/services/api/session';
 import { getDatabase, wipeOwner } from '@/services/database/db';
 import { resetSyncState, synchronize } from '@/services/sync/engine';
 import { resetTimerStore } from '@/features/timer/engine';
+import { schedulePomodoroAlarms } from '@/features/focus/alarms';
+import { resetPomodoroStore, stopPomodoro } from '@/features/focus/pomodoro';
 
 export async function pendingChangeCount() {
   const owner = useSession.getState().ownerId;
@@ -17,6 +19,8 @@ export async function pendingChangeCount() {
 async function forgetLocally(owner: string | null, scope: 'synced' | 'everything' = 'synced') {
   if (owner) await wipeOwner(owner, scope).catch(() => undefined);
   resetTimerStore();
+  resetPomodoroStore();
+  void schedulePomodoroAlarms(null);
   resetSyncState();
   await clearSession();
 }
@@ -27,6 +31,8 @@ async function forgetLocally(owner: string | null, scope: 'synced' | 'everything
  */
 export async function logout(options: { everywhere?: boolean } = {}) {
   const owner = useSession.getState().ownerId;
+  // Focus time of a running pomodoro is saved (and pushed below) instead of being lost with the local data.
+  await stopPomodoro(true).catch(() => undefined);
   await synchronize({ force: true }).catch(() => undefined);
   try {
     if (options.everywhere) await auth.logoutAll(); else await auth.logout();

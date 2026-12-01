@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui';
+import { MiniPomodoro } from '@/features/focus/components';
 import { MiniTimer } from '@/features/timer/components';
 import { useTheme } from '@/theme/ThemeProvider';
 import { haptics } from '@/utils/haptics';
@@ -20,6 +21,7 @@ function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   return (
     <View style={{ backgroundColor: 'transparent' }}>
       <MiniTimer />
+      <MiniPomodoro />
       <View accessibilityRole="tablist" style={{
         flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border,
         paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6,

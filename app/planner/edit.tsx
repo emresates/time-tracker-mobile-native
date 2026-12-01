@@ -35,13 +35,15 @@ const sameRule = (a: RecurrenceRule | null, b: RecurrenceRule | null, startDate:
   JSON.stringify(a ? normalizeRule(a, startDate) : null) === JSON.stringify(b ? normalizeRule(b, startDate) : null);
 
 /** Asks which occurrences a change applies to, like calendar apps do. Resolves null when cancelled. */
-function askScope(t: ReturnType<typeof useTranslation>['t'], title: string, allowThis: boolean) {
+type ScopeLabels = { message: string; this: string; following: string; all: string; cancel: string };
+
+function askScope(labels: ScopeLabels, title: string, allowThis: boolean) {
   return new Promise<EditScope | null>(resolve => {
-    Alert.alert(title, t('recurrence.scopeMessage'), [
-      ...(allowThis ? [{ text: t('recurrence.scopes.this'), onPress: () => resolve('this' as const) }] : []),
-      { text: t('recurrence.scopes.following'), onPress: () => resolve('following') },
-      { text: t('recurrence.scopes.all'), onPress: () => resolve('all') },
-      { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
+    Alert.alert(title, labels.message, [
+      ...(allowThis ? [{ text: labels.this, onPress: () => resolve('this' as const) }] : []),
+      { text: labels.following, onPress: () => resolve('following') },
+      { text: labels.all, onPress: () => resolve('all') },
+      { text: labels.cancel, style: 'cancel', onPress: () => resolve(null) },
     ]);
   });
 }
@@ -66,6 +68,10 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<PlannerInput>) => setForm(current => ({ ...current, ...patch }));
   const recurring = !!item?.seriesId;
+  const scopeLabels: ScopeLabels = {
+    message: t('recurrence.scopeMessage'), this: t('recurrence.scopes.this'), following: t('recurrence.scopes.following'),
+    all: t('recurrence.scopes.all'), cancel: t('common.cancel'),
+  };
 
   const startDate = fromDayKey(form.date);
   const startTime = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), Math.floor(form.startMinute / 60), form.startMinute % 60);
@@ -81,7 +87,7 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
     let scope: EditScope = 'all';
     if (recurring) {
       // A different rule cannot apply to a single date, so "only this" is offered only for content/time changes.
-      const choice = await askScope(t, t('recurrence.saveTitle'), sameRule(rule, item?.rule ?? null, form.date));
+      const choice = await askScope(scopeLabels, t('recurrence.saveTitle'), sameRule(rule, item?.rule ?? null, form.date));
       if (!choice) return;
       scope = choice;
     }
@@ -95,7 +101,7 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
 
   const remove = async () => {
     if (!item) return;
-    const scope = recurring ? await askScope(t, t('recurrence.deleteTitle'), true) : await new Promise<EditScope | null>(resolve => {
+    const scope = recurring ? await askScope(scopeLabels, t('recurrence.deleteTitle'), true) : await new Promise<EditScope | null>(resolve => {
       Alert.alert(t('planner.deleteTitle'), item.title, [
         { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(null) },
         { text: t('common.delete'), style: 'destructive', onPress: () => resolve('all') },

@@ -5,6 +5,7 @@ import { startNetworkMonitoring } from '@/services/network';
 import { refreshSyncCounts } from '@/services/sync/engine';
 import { usePreferences } from '@/stores/preferences';
 import { hydrateTimer } from '@/features/timer/engine';
+import { hydratePomodoro } from '@/features/focus/pomodoro';
 import { loadOnboarding, useOnboarding } from '@/features/onboarding/state';
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
@@ -32,6 +33,7 @@ export async function prepareAccount() {
   await withTimeout(Promise.allSettled([
     wipeOtherOwners(owner),
     hydrateTimer(),
+    hydratePomodoro(),
     loadOnboarding(owner),
     refreshSyncCounts(owner),
   ]), 4000);
