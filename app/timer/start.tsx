@@ -28,12 +28,12 @@ export default function StartTimer() {
   // Distinct recent activities, newest first: one tap restarts a previous activity.
   const recent = useMemo(() => {
     const seen = new Set<string>();
-    const result: { activity: Activity; seconds: number }[] = [];
+    const result: { key: string; activity: Activity; seconds: number }[] = [];
     for (const entry of entries.data ?? []) {
       const key = [entry.activity.projectId, entry.activity.projectTaskId, entry.activity.categoryId, entry.activity.description?.trim()].join('|');
       if (seen.has(key)) continue;
       seen.add(key);
-      result.push({ activity: entry.activity, seconds: entry.durationSeconds });
+      result.push({ key, activity: entry.activity, seconds: entry.durationSeconds });
       if (result.length === 6) break;
     }
     return result;
@@ -52,7 +52,7 @@ export default function StartTimer() {
       {recent.length ? (
         <AppListGroup header={t('timer.recent')}>
           {recent.map(item => (
-            <AppListItem key={[item.activity.projectId, item.activity.projectTaskId, item.activity.description].join('|')}
+            <AppListItem key={item.key}
               title={lookups.nameOf(item.activity, t('entries.untitled'))}
               subtitle={lookups.contextOf(item.activity) || undefined}
               leading={<ColorDot color={lookups.colorOf(item.activity)} />}

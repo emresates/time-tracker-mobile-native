@@ -144,3 +144,50 @@ test('only one clock at a time: a second pomodoro or a timer cannot start while 
   await assert.rejects(startPomodoro(activity, config), /timer_active/);
   useTimerStore.setState({ snapshot: null });
 });
+
+test('controls pressed earlier (on the widget) apply at their real time', async () => {
+  const { pausePomodoro, resumePomodoro, skipPomodoroPhase } = await import('../src/features/focus/pomodoro.ts');
+  const realNow = Date.now;
+  const start = realNow() - 60 * MIN;
+  try {
+    Date.now = () => start;
+    await startPomodoro(activity, { ...config, autoStartBreaks: false });
+    Date.now = realNow;
+    // Paused 10 min in, resumed 30 min later, now 60 min after the start: 35 min of focus would have elapsed without
+    // the pause; with it, 10 + (60 − 40) = 30 min → the 25 min focus ended at minute 55 and the break waits.
+    await pausePomodoro(start + 10 * MIN);
+    await resumePomodoro(start + 40 * MIN);
+    const session = usePomodoro.getState().session!;
+    assert.equal(session.phase, 'shortBreak');
+    assert.equal(session.status, 'ready');
+    const entries = (await listEntities(owner, 'TimeEntry')).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    assert.deepEqual(entries.map(entry => Math.round(entry.durationSeconds / 60)), [10, 15]);
+    assert.equal(Date.parse(entries[1].endedAt), start + 55 * MIN);
+    await skipPomodoroPhase(start + 59 * MIN);
+    assert.equal(usePomodoro.getState().session!.phase, 'focus');
+    await stopPomodoro(false);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('a late timer pause/stop from the widget is recorded at the press time', async () => {
+  const { startTimer, timerCommandAt, useTimerStore } = await import('../src/features/timer/engine.ts');
+  api.offline = true;
+  const realNow = Date.now;
+  const start = realNow() - 30 * MIN;
+  try {
+    Date.now = () => start;
+    await startTimer(activity);
+    Date.now = realNow;
+    await timerCommandAt('pause', start + 10 * MIN);
+    assert.equal(useTimerStore.getState().snapshot && 'status' in useTimerStore.getState().snapshot! ? (useTimerStore.getState().snapshot as { status: string }).status : '', 'Paused');
+    await timerCommandAt('resume', start + 20 * MIN);
+    await timerCommandAt('stop', start + 25 * MIN);
+    assert.equal(useTimerStore.getState().snapshot, null);
+    const entries = await listEntities(owner, 'TimeEntry');
+    assert.deepEqual(entries.map(entry => Math.round(entry.durationSeconds / 60)).sort((a, b) => a - b), [5, 10]);
+  } finally {
+    Date.now = realNow;
+  }
+});

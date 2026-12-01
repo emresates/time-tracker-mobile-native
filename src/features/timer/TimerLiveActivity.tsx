@@ -8,7 +8,7 @@ import { formatClock } from '@/utils/format';
 import { useActivityInfo } from './components';
 import { elapsedSeconds, isActive, timerActivity, timerStatus, useTimerStore } from './engine';
 import { formatCountdown } from '@/features/focus/components';
-import { phaseElapsedMs, phaseEndsAt, phaseRemainingMs, usePomodoro } from '@/features/focus/pomodoro';
+import { phaseAfter, phaseElapsedMs, phaseEndsAt, phaseRemainingMs, usePomodoro } from '@/features/focus/pomodoro';
 
 /**
  * Live Activities need the ExpoWidgets native module, which exists only in development/production builds on iOS.
@@ -63,7 +63,11 @@ export function TimerLiveActivity() {
   const timerId = active ? (active.kind === 'local' ? active.id : active.timer.id) : focus ? focus.id : null;
   const running = active ? timerStatus(active) === 'Running' : focus?.status === 'running';
   const title = info?.title ?? '';
-  const subtitle = focus ? `${t(`focus.phases.${focus.phase}`)} · ${t('focus.completedCount', { count: focus.completedFocus })}` : info?.subtitle ?? '';
+  // Live Activities change only when the app updates them, so name what follows the current phase.
+  const following = focus ? phaseAfter(focus.phase, focus.completedFocus + (focus.phase === 'focus' ? 1 : 0), focus.config) : null;
+  const subtitle = focus && following
+    ? `${t(`focus.phases.${focus.phase}`)} · ${t('focus.then', { phase: t(`focus.phases.${following}`) })}`
+    : info?.subtitle ?? '';
   const focusKey = focus ? `${focus.phaseNumber}:${focus.status}` : '';
   // Project/category color when there is one; otherwise the brand accent, which reads on the black Dynamic Island.
   const color = info?.project || info?.category ? info.color : '#8998FF';

@@ -8,7 +8,7 @@ import { schedulePomodoroAlarms } from '@/features/focus/alarms';
 import { resetPomodoroStore, stopPomodoro } from '@/features/focus/pomodoro';
 import { cancelPlannedNotifications } from '@/features/notifications/scheduler';
 import { resetNotificationSettings } from '@/features/notifications/settings';
-import { clearWidget } from '@/features/widgets/WidgetBridge';
+import { clearWidget, widgetLabels } from '@/features/widgets/WidgetBridge';
 import i18n from '@/locales/i18n';
 
 export async function pendingChangeCount() {
@@ -28,10 +28,8 @@ async function forgetLocally(owner: string | null, scope: 'synced' | 'everything
   // Reminders for this account must not fire for the next person on the device.
   void cancelPlannedNotifications().catch(() => undefined);
   resetNotificationSettings();
-  clearWidget({
-    today: i18n.t('widget.today'), next: i18n.t('widget.next'), now: i18n.t('widget.now'), nothingPlanned: i18n.t('widget.signedOut'),
-    allDone: '', week: i18n.t('widget.week'), startTimer: i18n.t('widget.startTimer'), paused: '', planned: i18n.t('widget.planned'), openPlanner: '',
-  });
+  clearWidget({ ...widgetLabels(), nothingPlanned: i18n.t('widget.signedOut'), allDone: '' });
+
   resetSyncState();
   await clearSession();
 }

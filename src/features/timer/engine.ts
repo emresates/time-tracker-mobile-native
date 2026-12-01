@@ -372,6 +372,31 @@ export async function timerCommand(action: TimerAction) {
   }
 }
 
+/**
+ * Applies a command that was given earlier at `at` — e.g. pressed on the home screen widget while the app was closed.
+ * Recent commands go through the normal path. Older ones cannot be sent to the server (it stamps commands with their
+ * arrival time), so the timer continues on the device with the command applied at its real time, exactly like an
+ * undeliverable command; the server session is cancelled once the device saves the entries.
+ */
+export async function timerCommandAt(action: 'pause' | 'resume' | 'stop', at: number) {
+  const { snapshot } = useTimerStore.getState();
+  if (!snapshot || !isActive(snapshot)) return;
+  const now = Date.now();
+  if (now - at < 5000) { await timerCommand(action); return; }
+  const local = snapshot.kind === 'local' ? snapshot : detach(snapshot);
+  const segments = local.segments.map(segment => ({ ...segment }));
+  const open = segments[segments.length - 1];
+  if (action === 'resume') {
+    if (local.status === 'Running') return;
+    segments.push({ start: Math.max(at, open?.end ?? at), end: null });
+    set({ snapshot: { ...local, status: 'Running', segments } });
+    return;
+  }
+  if (open && open.end === null) open.end = Math.max(open.start, at);
+  if (action === 'stop') { haptics.success(); await finishLocal({ ...local, segments }, true); return; }
+  set({ snapshot: { ...local, status: 'Paused', segments } });
+}
+
 /** Stops whatever is running and starts the given activity ("Stop and start new"). */
 export async function switchTimer(activity: Activity) {
   const { snapshot } = useTimerStore.getState();

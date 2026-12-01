@@ -145,7 +145,7 @@ export const en = {
     },
   },
   focus: {
-    title: 'Focus mode', exit: 'Leave focus mode', pomodoro: 'Pomodoro', startPomodoro: 'Start a pomodoro', cardHint: 'Focus in timed rounds with breaks.',
+    title: 'Focus mode', then: 'then {{phase}}', exit: 'Leave focus mode', pomodoro: 'Pomodoro', startPomodoro: 'Start a pomodoro', cardHint: 'Focus in timed rounds with breaks.',
     intro: 'Work in focused rounds with short breaks and a longer break after a few rounds. Focus time is saved as time entries tagged “pomodoro”.',
     rhythm: 'Rhythm', custom: 'Custom', focusLength: 'Focus', shortBreakLength: 'Short break', longBreakLength: 'Long break',
     minutes_one: '{{count}} min', minutes_other: '{{count}} min',

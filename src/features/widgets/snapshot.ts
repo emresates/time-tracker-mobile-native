@@ -9,6 +9,8 @@ export type WidgetColor = [string, string];
 export type WidgetItem = { id: string; title: string; time: string; start: number; end: number; color: WidgetColor; done: boolean };
 
 export type WidgetTimer = {
+  /** Timer or pomodoro session id: a widget command applies only to the session it was pressed for. */
+  id: string;
   kind: 'timer' | 'pomodoro';
   title: string;
   /** Second line, e.g. project or pomodoro phase. */
@@ -21,12 +23,20 @@ export type WidgetTimer = {
   endsAt: number | null;
   /** Frozen clock while paused or waiting. */
   staticLabel: string;
+  /** Seconds elapsed / left (pomodoro) as of the entry, so the widget can apply its own controls without the app. */
+  elapsedSeconds: number;
+  remainingSeconds: number | null;
+  /** Pomodoro: the phase a "skip" leads to, so the widget can show it right away. */
+  next?: { detail: string; seconds: number; autoStart: boolean } | null;
 };
+
+/** A control pressed on the widget, recorded with the moment it was pressed. */
+export type WidgetCommand = { action: 'pause' | 'resume' | 'stop' | 'skip'; at: number; target: string };
 
 export type TodayWidgetProps = {
   labels: {
     today: string; next: string; now: string; nothingPlanned: string; allDone: string; week: string; startTimer: string;
-    paused: string; planned: string; openPlanner: string;
+    paused: string; planned: string; openPlanner: string; pause: string; resume: string; stop: string; skip: string; ready: string;
   };
   dayLabel: string;
   /** Saved time today; with a running timer the widget counts up from `todayEffectiveStart`. */
@@ -38,6 +48,8 @@ export type TodayWidgetProps = {
   weekLabel: string;
   top: { name: string; label: string; fraction: number; color: WidgetColor }[];
   generatedAt: number;
+  /** Controls pressed on the widget since the app last wrote the timeline (applied by the app on its next run). */
+  commands?: WidgetCommand[];
 };
 
 export type WidgetTimelineEntry = { date: Date; props: TodayWidgetProps };
@@ -50,11 +62,19 @@ export type WidgetDay = {
   trackedSeconds: number;
 };
 
+/** Timer state as of `asOf` (default: `now`). */
+export type TimerInput = Omit<WidgetTimer, 'effectiveStart' | 'endsAt' | 'staticLabel'> & { asOf?: number };
+
 export type WidgetInput = {
   now: number;
   today: WidgetDay;
   tomorrow: WidgetDay;
-  timer: (Omit<WidgetTimer, 'effectiveStart' | 'endsAt' | 'staticLabel'> & { elapsedSeconds: number; remainingSeconds: number | null }) | null;
+  timer: TimerInput | null;
+  /**
+   * Pomodoro states at future phase boundaries (computed by the app), so the widget moves on to the next phase by
+   * itself. `addedSeconds`: focus time saved by then, added to today's total.
+   */
+  timerStates?: { at: number; timer: TimerInput | null; addedSeconds: number }[];
   week: { totalSeconds: number; top: { name: string; seconds: number; color: WidgetColor }[] };
   labels: TodayWidgetProps['labels'];
   colorOf: (item: PlannerItem) => WidgetColor;
@@ -83,23 +103,25 @@ function items(day: WidgetDay, input: WidgetInput): WidgetItem[] {
     .slice(0, 12);
 }
 
-function propsFor(day: WidgetDay, input: WidgetInput, isToday: boolean): TodayWidgetProps {
+function propsFor(day: WidgetDay, input: WidgetInput, isToday: boolean, timer: TimerInput | null, addedSeconds: number): TodayWidgetProps {
   const list = items(day, input);
-  const timer = input.timer;
   const running = !!timer?.running;
+  const asOf = timer?.asOf ?? input.now;
   const widgetTimer: WidgetTimer | null = timer ? {
-    kind: timer.kind, title: timer.title, detail: timer.detail, color: timer.color, running,
-    effectiveStart: input.now - timer.elapsedSeconds * 1000,
-    endsAt: running && timer.remainingSeconds !== null ? input.now + timer.remainingSeconds * 1000 : null,
+    id: timer.id, kind: timer.kind, title: timer.title, detail: timer.detail, color: timer.color, running, next: timer.next ?? null,
+    elapsedSeconds: timer.elapsedSeconds, remainingSeconds: timer.remainingSeconds,
+    effectiveStart: asOf - timer.elapsedSeconds * 1000,
+    endsAt: running && timer.remainingSeconds !== null ? asOf + timer.remainingSeconds * 1000 : null,
     staticLabel: timer.remainingSeconds !== null ? input.formatClock(timer.remainingSeconds) : input.formatClock(timer.elapsedSeconds),
   } : null;
-  // Running regular timers add to today's total live; pomodoro focus time is saved as it completes.
+  const tracked = day.trackedSeconds + (isToday ? addedSeconds : 0);
+  // Running regular timers add to today's total live; pomodoro focus time is saved as each phase completes.
   const live = isToday && running && timer?.kind === 'timer';
   return {
     labels: input.labels,
     dayLabel: day.dayLabel,
-    trackedLabel: input.formatDuration(day.trackedSeconds),
-    todayEffectiveStart: live ? input.now - (day.trackedSeconds + timer.elapsedSeconds) * 1000 : null,
+    trackedLabel: input.formatDuration(tracked),
+    todayEffectiveStart: live ? asOf - (tracked + timer.elapsedSeconds) * 1000 : null,
     timer: widgetTimer,
     items: list,
     plannedLabel: input.plannedLabel(list.filter(item => item.done).length, list.length),
@@ -117,18 +139,47 @@ function propsFor(day: WidgetDay, input: WidgetInput, isToday: boolean): TodayWi
  * (the day switches to tomorrow's plan and a zero total) and a pomodoro phase end.
  */
 export function buildWidgetTimeline(input: WidgetInput): WidgetTimelineEntry[] {
-  const today = propsFor(input.today, input, true);
-  const tomorrow = propsFor(input.tomorrow, input, false);
   const midnight = input.tomorrow.dayStart;
-  const boundaries = new Set<number>([input.now, midnight]);
-  for (const item of [...today.items, ...tomorrow.items]) {
+  const states = [{ at: input.now, timer: input.timer, addedSeconds: 0 }, ...(input.timerStates ?? []).filter(state => state.at > input.now)]
+    .sort((a, b) => a.at - b.at);
+  const stateAt = (at: number) => states.filter(state => state.at <= at).pop() ?? states[0];
+  const cache = new Map<string, TodayWidgetProps>();
+  const propsAt = (at: number) => {
+    const state = stateAt(at);
+    const isToday = at < midnight;
+    const key = `${states.indexOf(state)}:${isToday}`;
+    let props = cache.get(key);
+    if (!props) {
+      props = propsFor(isToday ? input.today : input.tomorrow, input, isToday, state.timer, state.addedSeconds);
+      cache.set(key, props);
+    }
+    return props;
+  };
+
+  const base = propsFor(input.today, input, true, input.timer, 0);
+  const tomorrowItems = items(input.tomorrow, input);
+  const boundaries = new Set<number>([input.now, midnight, ...states.map(state => state.at)]);
+  for (const item of [...base.items, ...tomorrowItems]) {
     boundaries.add(item.start);
     boundaries.add(item.end);
   }
-  if (today.timer?.endsAt) boundaries.add(today.timer.endsAt);
+  if (base.timer?.endsAt) boundaries.add(base.timer.endsAt);
   return [...boundaries]
     .filter(at => at >= input.now && at < midnight + 86_400_000)
     .sort((a, b) => a - b)
     .slice(0, MAX_ENTRIES)
-    .map(at => ({ date: new Date(at), props: at < midnight ? today : tomorrow }));
+    .map(at => ({ date: new Date(at), props: propsAt(at) }));
+}
+
+/** Controls pressed on the widget after `since`, oldest first, without duplicates (they can repeat across entries). */
+export function pendingWidgetCommands(entries: { props: Partial<TodayWidgetProps> }[], since: number): WidgetCommand[] {
+  const seen = new Map<string, WidgetCommand>();
+  for (const entry of entries) {
+    for (const command of entry.props.commands ?? []) {
+      if (!command || typeof command.at !== 'number' || command.at <= since) continue;
+      if (!['pause', 'resume', 'stop', 'skip'].includes(command.action)) continue;
+      seen.set(`${command.action}@${command.at}@${command.target}`, command);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.at - b.at);
 }

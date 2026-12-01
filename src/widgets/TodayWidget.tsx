@@ -3,8 +3,8 @@
 // @expo/ui/swift-ui components. Everything arrives as props from the app (see features/widgets/snapshot.ts);
 // "now" is the timeline entry's date, so current/next blocks move on without the app running, and running clocks
 // are native SwiftUI timers.
-import { Divider, HStack, Image, Link, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { font, foregroundStyle, frame, lineLimit, monospacedDigit, opacity, padding, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import { Button, Divider, HStack, Image, Link, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { accessibilityLabel, buttonStyle, font, foregroundStyle, frame, lineLimit, monospacedDigit, opacity, padding, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { TodayWidgetProps } from '@/features/widgets/snapshot';
 
@@ -20,13 +20,73 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
   const items = props.items ?? [];
   const current = items.find(item => !item.done && item.start <= now && item.end > now) ?? null;
   const upcoming = items.filter(item => !item.done && item.start > now);
-  const timer = props.timer;
   const far = (start: number) => new Date(start + 7 * 24 * 3_600_000);
+  const clockText = (seconds: number) => {
+    const value = Math.max(0, Math.round(seconds));
+    const h = Math.floor(value / 3600);
+    const m = Math.floor((value % 3600) / 60);
+    const sec = String(value % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  };
 
-  const total = (size: number) => props.todayEffectiveStart
-    ? <Text timerInterval={{ lower: new Date(props.todayEffectiveStart), upper: far(props.todayEffectiveStart) }} countsDown={false}
+  // Controls pressed on this widget are applied here at once (the app applies them for real on its next run).
+  const commands = props.commands ?? [];
+  let timer = props.timer ? { ...props.timer } : null;
+  let todayStart: number | null = props.todayEffectiveStart ?? null;
+  let frozenTotal: number | null = null;
+  let frozenElapsed = timer ? timer.elapsedSeconds : 0;
+  let frozenRemaining = timer ? timer.remainingSeconds : null;
+  for (const command of commands) {
+    if (!timer || command.target !== timer.id) continue;
+    if (command.action === 'pause' && timer.running) {
+      frozenElapsed = (command.at - timer.effectiveStart) / 1000;
+      frozenRemaining = timer.endsAt ? (timer.endsAt - command.at) / 1000 : frozenRemaining;
+      if (todayStart) { frozenTotal = (command.at - todayStart) / 1000; todayStart = null; }
+      timer = { ...timer, running: false };
+    } else if (command.action === 'resume' && !timer.running) {
+      timer = {
+        ...timer, running: true, effectiveStart: command.at - frozenElapsed * 1000,
+        endsAt: frozenRemaining !== null && frozenRemaining !== undefined ? command.at + frozenRemaining * 1000 : null,
+      };
+      if (frozenTotal !== null && timer.kind === 'timer') { todayStart = command.at - frozenTotal * 1000; frozenTotal = null; }
+    } else if (command.action === 'skip' && timer.kind === 'pomodoro' && timer.next) {
+      const next = timer.next;
+      frozenElapsed = 0;
+      frozenRemaining = next.seconds;
+      timer = {
+        ...timer, detail: next.autoStart ? next.detail : `${next.detail} · ${props.labels.ready}`, running: next.autoStart, next: null,
+        effectiveStart: command.at, endsAt: next.autoStart ? command.at + next.seconds * 1000 : null,
+      };
+    } else if (command.action === 'stop') {
+      if (todayStart) { frozenTotal = (command.at - todayStart) / 1000; todayStart = null; }
+      timer = null;
+    }
+  }
+  if (timer && !timer.running) timer = { ...timer, staticLabel: clockText(frozenRemaining ?? frozenElapsed) };
+
+  const total = (size: number) => todayStart
+    ? <Text timerInterval={{ lower: new Date(todayStart), upper: far(todayStart) }} countsDown={false}
         modifiers={[font({ size, weight: 'bold', design: 'rounded' }), monospacedDigit()]} />
-    : <Text modifiers={[font({ size, weight: 'bold', design: 'rounded' }), monospacedDigit(), lineLimit(1)]}>{props.trackedLabel}</Text>;
+    : <Text modifiers={[font({ size, weight: 'bold', design: 'rounded' }), monospacedDigit(), lineLimit(1)]}>{frozenTotal !== null ? clockText(frozenTotal) : props.trackedLabel}</Text>;
+
+  // Interactive controls (iOS 17+): run in the widget without opening the app.
+  const press = (action: 'pause' | 'resume' | 'stop' | 'skip') => () => (timer
+    ? { commands: [...commands, { action, at: Date.now(), target: timer.id }] }
+    : {});
+  const control = (target: string, symbol: string, label: string, action: 'pause' | 'resume' | 'stop' | 'skip', size: number, color: string) => (
+    <Button key={target} target={target} onPress={press(action)} modifiers={[buttonStyle('plain')]}>
+      <Image systemName={symbol as 'pause.circle.fill'} color={color} size={size} modifiers={[accessibilityLabel(label)]} />
+    </Button>
+  );
+  const controls = (size: number) => timer ? (
+    <HStack spacing={size * 0.6}>
+      {timer.running
+        ? control('toggle', 'pause.circle.fill', props.labels.pause, 'pause', size, accent)
+        : control('toggle', 'play.circle.fill', props.labels.resume, 'resume', size, accent)}
+      {timer.kind === 'pomodoro' && timer.next ? control('skip', 'forward.end.circle.fill', props.labels.skip, 'skip', size, secondary) : null}
+      {control('stop', 'stop.circle.fill', props.labels.stop, 'stop', size, dark ? '#EB6263' : '#D64545')}
+    </HStack>
+  ) : null;
 
   const clock = (size: number) => {
     if (!timer) return null;
@@ -50,6 +110,7 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
       </VStack>
       <Spacer />
       {clock(clockSize)}
+      {controls(clockSize + 4)}
     </HStack>
   ) : null;
 
@@ -103,9 +164,13 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
         {total(26)}
         <Spacer />
         {timer ? (
-          <VStack alignment="leading" spacing={1}>
+          <VStack alignment="leading" spacing={2}>
             <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
-            {clock(18)}
+            <HStack spacing={4}>
+              {clock(17)}
+              <Spacer />
+              {controls(24)}
+            </HStack>
           </VStack>
         ) : nextLine(14)}
       </VStack>
@@ -121,9 +186,10 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
           <Text modifiers={[font({ size: 11 }), foregroundStyle(secondary)]}>{`${props.labels.planned} ${props.plannedLabel}`}</Text>
           <Spacer />
           {timer ? (
-            <VStack alignment="leading" spacing={1}>
+            <VStack alignment="leading" spacing={3}>
               <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
               {clock(17)}
+              {controls(24)}
             </VStack>
           ) : (
             <Link destination="lifetracker://timer/start">
@@ -147,7 +213,7 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
   // Large: day overview, timer, today's blocks and the week.
   const visible = items.filter(item => item.end > now || item.done).slice(0, 6);
   return (
-    <VStack alignment="leading" spacing={10} modifiers={[fill, padding({ vertical: 2 })]}>
+    <VStack alignment="leading" spacing={10} modifiers={[fill, padding({ vertical: 2 }), widgetURL(openUrl)]}>
       <HStack spacing={6}>
         <VStack alignment="leading" spacing={0}>
           <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(secondary)]}>{props.dayLabel}</Text>
@@ -159,7 +225,7 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
           <Text modifiers={[font({ size: 17, weight: 'semibold', design: 'rounded' }), monospacedDigit()]}>{props.plannedLabel}</Text>
         </VStack>
       </HStack>
-      {timer ? <Link destination={openUrl}>{timerBlock(14, 22)!}</Link> : (
+      {timer ? timerBlock(14, 22) : (
         <Link destination="lifetracker://timer/start">
           <HStack spacing={6}>
             <Image systemName="play.circle.fill" color={accent} size={18} />

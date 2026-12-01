@@ -256,32 +256,46 @@ export async function startPomodoro(activity: Activity, config = usePomodoro.get
   await commit(createSession(activity, config), [], null);
 }
 
-export async function pausePomodoro() {
-  await advancePomodoro();
+/*
+ * User actions take an optional moment `at` (default: now). A command recorded earlier — e.g. pressed on the home
+ * screen widget while the app was closed — is applied at its real time: phases are completed up to `at`, the action
+ * is applied at `at`, and the session then catches up to now. Times in the future are clamped to now.
+ */
+const moment = (at?: number) => Math.min(at ?? Date.now(), Date.now());
+
+export async function pausePomodoro(at?: number) {
+  const when = moment(at);
+  await advancePomodoro(when);
   const { session } = usePomodoro.getState();
-  if (session) await commit(pause(session), [], session);
+  if (session) await commit(pause(session, when), [], session);
+  await advancePomodoro();
 }
 
-export async function resumePomodoro() {
-  await advancePomodoro();
+export async function resumePomodoro(at?: number) {
+  const when = moment(at);
+  await advancePomodoro(when);
   const { session } = usePomodoro.getState();
-  if (session) await commit(resume(session), [], session);
+  if (session) await commit(resume(session, when), [], session);
+  await advancePomodoro();
 }
 
-export async function skipPomodoroPhase() {
-  await advancePomodoro();
+export async function skipPomodoroPhase(at?: number) {
+  const when = moment(at);
+  await advancePomodoro(when);
   const { session } = usePomodoro.getState();
   if (!session) return;
-  const result = skip(session);
+  const result = skip(session, when);
   await commit(result.session, result.records, session);
+  await advancePomodoro();
 }
 
 /** Ends the session, keeping focus time of the current phase when `save` and at least a minute long. */
-export async function stopPomodoro(save = true) {
-  await advancePomodoro();
+export async function stopPomodoro(save = true, at?: number) {
+  const when = moment(at);
+  await advancePomodoro(when);
   const { session } = usePomodoro.getState();
   if (!session) return;
-  await commit(null, save ? partialRecords(session) : [], session);
+  await commit(null, save ? partialRecords(session, when) : [], session);
 }
 
 export async function savePomodoroConfig(config: PomodoroConfig) {
