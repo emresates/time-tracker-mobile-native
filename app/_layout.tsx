@@ -1,37 +1,121 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Feedback, Screen } from '../src/features/ui';
-import { clearOtherCaches } from '../src/services/cache';
-import { hydrateSession, useSession } from '../src/services/api/session';
+import { AppState } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastHost } from '@/components/ui';
+import { bindLocalInvalidation } from '@/features/data/hooks';
+import { useOnboarding } from '@/features/onboarding/state';
+import { refreshTimer } from '@/features/timer/engine';
+import { applyLanguage } from '@/locales/i18n';
+import { bootLocal, prepareAccount } from '@/providers/boot';
+import { useSession } from '@/services/api/session';
+import { onReconnect } from '@/services/network';
+import { onTimerChangedFromSync, startSyncTriggers, synchronize } from '@/services/sync/engine';
+import { usePreferences } from '@/stores/preferences';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
-export default function Layout() {
-  const ready = useSession(state => state.ready);
-  const sessionId = useSession(state => state.tokens?.sessionId);
-  useEffect(() => { void hydrateSession(); }, []);
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+export default function RootLayout() {
+  const [booted, setBooted] = useState(false);
   useEffect(() => {
-    if (ready) void clearOtherCaches(sessionId).catch(() => undefined);
-  }, [ready, sessionId]);
+    void bootLocal().finally(() => {
+      setBooted(true);
+      void SplashScreen.hideAsync().catch(() => undefined);
+    });
+  }, []);
+  const language = usePreferences(state => state.language);
+  useEffect(() => { applyLanguage(language); }, [language]);
 
-  if (!ready) return <Screen title="LifeTracker"><Feedback busy /></Screen>;
-  return <Navigation key={sessionId ?? 'signed-out'} sessionId={sessionId} />;
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          {booted ? <SessionScope /> : null}
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
 }
 
-function Navigation({ sessionId }: { sessionId?: string }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: {
-    queries: { retry: false, staleTime: 10_000 }, mutations: { retry: false },
-  } }));
+/** Everything below is rebuilt per account, so caches can never leak between users. */
+function SessionScope() {
+  const ownerId = useSession(state => state.ownerId);
+  const [prepared, setPrepared] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void prepareAccount().finally(() => { if (!cancelled) setPrepared(ownerId ?? ''); });
+    return () => { cancelled = true; };
+  }, [ownerId]);
+  // Avoid flashing the wrong group while per-account state (onboarding flag, timer) loads.
+  if (prepared !== (ownerId ?? '')) return null;
+  return <AccountNavigation key={ownerId ?? 'signed-out'} ownerId={ownerId} />;
+}
+
+function AccountNavigation({ ownerId }: { ownerId: string | null }) {
+  const theme = useTheme();
+  const onboarded = useOnboarding(state => state.done);
+  const [client] = useState(() => new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 5_000, networkMode: 'always' }, mutations: { retry: false, networkMode: 'always' } },
+  }));
+
   useEffect(() => () => client.clear(), [client]);
+  useEffect(() => bindLocalInvalidation(client), [client]);
+  useEffect(() => {
+    if (!ownerId) return;
+    const stopTriggers = startSyncTriggers();
+    const stopTimerSync = onTimerChangedFromSync(() => { void refreshTimer(); });
+    const stopReconnect = onReconnect(() => { void refreshTimer(); });
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') { void refreshTimer(); void client.invalidateQueries({ queryKey: ['profile'] }); }
+    });
+    // Initial synchronization runs after the UI is visible.
+    void synchronize({ force: true });
+    void refreshTimer();
+    return () => { stopTriggers(); stopTimerSync(); stopReconnect(); appState.remove(); };
+  }, [ownerId, client]);
+
+  const signedIn = !!ownerId;
   return (
     <QueryClientProvider client={client}>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={!sessionId}><Stack.Screen name="sign-in" /></Stack.Protected>
-        <Stack.Protected guard={!!sessionId}><Stack.Screen name="(tabs)" /></Stack.Protected>
+      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background }, animation: theme.reduceMotion ? 'none' : 'default' }}>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && onboarded === false}>
+          <Stack.Screen name="(onboarding)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && onboarded === true}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="projects/index" />
+          <Stack.Screen name="projects/[id]" />
+          <Stack.Screen name="projects/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="tasks/[id]" />
+          <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="categories/index" />
+          <Stack.Screen name="categories/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="entries/index" />
+          <Stack.Screen name="entries/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="timer/index" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="timer/start" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="planner/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="settings/appearance" />
+          <Stack.Screen name="settings/preferences" />
+          <Stack.Screen name="settings/account" />
+          <Stack.Screen name="settings/sessions" />
+          <Stack.Screen name="settings/sync" />
+          <Stack.Screen name="settings/about" />
+        </Stack.Protected>
+        {/* Email links must open whether or not the user is signed in. */}
         <Stack.Screen name="verify-email" />
         <Stack.Screen name="reset-password" />
       </Stack>
+      <ToastHost />
     </QueryClientProvider>
   );
 }

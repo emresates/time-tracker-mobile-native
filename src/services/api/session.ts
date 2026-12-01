@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { randomUUID } from 'expo-crypto';
+import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
@@ -35,8 +36,34 @@ let device: Promise<string> | undefined;
 const appEnv = process.env.EXPO_PUBLIC_APP_ENV ?? 'development';
 const rawBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL;
 
+const isDevelopment = __DEV__ || appEnv === 'development';
+
+/**
+ * In development, `localhost` only works on the iOS simulator. On an Android emulator the host machine is 10.0.2.2,
+ * and on a physical device it is the machine running the Expo dev server (Metro's LAN address).
+ */
+export function resolveDevelopmentUrl(value: string | undefined, options: { isDevice: boolean; os: string; metroHost?: string }) {
+  if (!value) return value;
+  let url: URL;
+  try { url = new URL(value.trim()); } catch { return value; }
+  if (!['localhost', '127.0.0.1'].includes(url.hostname)) return value;
+  if (options.isDevice && options.metroHost) url.hostname = options.metroHost;
+  else if (!options.isDevice && options.os === 'android') url.hostname = '10.0.2.2';
+  else return value;
+  return url.toString();
+}
+
+let resolvedBaseUrl: string | undefined;
 export function getApiBaseUrl() {
-  return apiBaseUrl(rawBaseUrl, __DEV__ || appEnv === 'development');
+  return resolvedBaseUrl ??= apiBaseUrl(isDevelopment ? resolveDevelopmentUrl(rawBaseUrl, {
+    isDevice: Device.isDevice, os: Platform.OS, metroHost: Constants.expoConfig?.hostUri?.split(':')[0],
+  }) : rawBaseUrl, isDevelopment);
+}
+
+/** Host shown in development error messages, so a wrong address is easy to spot. */
+export function apiHostForDiagnostics() {
+  if (!isDevelopment) return null;
+  try { return new URL(getApiBaseUrl()).host; } catch { return rawBaseUrl ?? null; }
 }
 
 export function ownerFromToken(token: string): string | null {

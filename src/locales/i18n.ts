@@ -1,5 +1,5 @@
 import { getLocales } from 'expo-localization';
-import i18n from 'i18next';
+import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import type { LanguagePreference } from '@/stores/preferences';
 import { en } from './en';
@@ -17,6 +17,7 @@ export function resolveLanguage(preference: LanguagePreference): AppLanguage {
   return preference === 'system' ? deviceLanguage() : preference;
 }
 
+const i18n = createInstance();
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, tr: { translation: tr } },
   lng: deviceLanguage(),

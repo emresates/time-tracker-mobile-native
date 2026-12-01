@@ -1,78 +1,66 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { startOfDay } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, View } from 'react-native';
-import { useEntries, useProjects, useTimer } from '../../src/features/data';
-import { repeatTimer, startTimer, TimerPanel, useTimerAction } from '../../src/features/timer';
-import { Button, Copy, duration, Feedback, Input, Screen, Section } from '../../src/features/ui';
-import { Block } from '../../src/features/dashboard/components';
-import { entries } from '../../src/services/api';
-import type { TimeEntry } from '../../src/services/api/contracts';
-import { ApiError } from '../../src/services/api/http';
+import { Clock, FolderPlus, History, Plus, Tags } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  AppButton, AppEmptyState, AppIconButton, AppListGroup, AppListItem, AppScreen, AppText, ScreenSection, SkeletonList,
+} from '@/components/ui';
+import { useTimeEntries } from '@/features/data/hooks';
+import { useLookups } from '@/features/data/lookups';
+import { ProjectRow } from '@/features/projects/ProjectRow';
+import { emptyStats, useProjectStats } from '@/features/projects/stats';
+import { OfflineBanner, SyncIndicator } from '@/features/synchronization/SyncIndicator';
+import { EntryRow } from '@/features/time-tracking/EntryRow';
+import { TimerCard } from '@/features/timer/TimerCard';
+import { synchronize } from '@/services/sync/engine';
+import { formatDuration } from '@/utils/format';
 
 export default function Track() {
-  const client = useQueryClient();
+  const { t } = useTranslation();
   const router = useRouter();
-  const current = useTimer();
-  const list = useEntries();
-  const projects = useProjects();
-  const [projectId, setProjectId] = useState<string | null>(null);
-  const [notes, setNotes] = useState('');
-  const [minutes, setMinutes] = useState('');
-  const mutation = useTimerAction();
-  const change = useMutation({
-    mutationFn: (operation: () => Promise<unknown>) => operation(),
-    onSettled: async () => {
-      await Promise.all([client.invalidateQueries({ queryKey: ['entries'] }), client.invalidateQueries({ queryKey: ['summary'] }), client.invalidateQueries({ queryKey: ['sync'] })]);
-    },
-  });
-  const busy = mutation.isPending || current.isPending || !!current.data || current.isError;
-  const activity = { description: notes.trim() || null, projectId };
-  const retryable = mutation.isError && (!(mutation.error instanceof ApiError) || mutation.error.status >= 500);
-
-  function remove(item: TimeEntry) {
-    Alert.alert('Süre kaydı silinsin mi?', '', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Sil', style: 'destructive', onPress: () => change.mutate(() => entries.remove(item)) },
-    ]);
-  }
+  const lookups = useLookups();
+  const { projects, stats } = useProjectStats();
+  const [today] = useState(() => startOfDay(new Date()));
+  const recent = useTimeEntries();
+  const [refreshing, setRefreshing] = useState(false);
+  const active = useMemo(() => (projects.data ?? []).filter(project => project.data.status === 'Active' || project.data.status === 'OnHold')
+    .sort((a, b) => (stats.get(b.id)?.tracked ?? 0) - (stats.get(a.id)?.tracked ?? 0)).slice(0, 5), [projects.data, stats]);
+  const todaySeconds = (recent.data ?? []).filter(entry => Date.parse(entry.startedAt) >= today.getTime()).reduce((sum, entry) => sum + entry.durationSeconds, 0);
 
   return (
-    <Screen title="Zaman takibi">
-      <TimerPanel />
-      <Button label="Projeleri ve görevleri yönet" secondary onPress={() => router.push('/projects')} />
-      <Section title="Yeni aktivite">
-        <Feedback busy={projects.isPending || mutation.isPending || change.isPending} error={mutation.error ?? change.error ?? projects.error} />
-        <Input label="Aktivite notu" value={notes} onChangeText={setNotes} maxLength={4000} />
-        <Button label={projectId ? 'Proje seçimini kaldır' : '✓ Projesiz'} secondary onPress={() => setProjectId(null)} />
-        {projects.data?.filter(item => !item.isArchived).map(item => (
-          <Button key={item.id} label={(projectId === item.id ? '✓ ' : '') + item.data.name} secondary onPress={() => setProjectId(item.id)} />
-        ))}
-        <Button label="Kronometreyi başlat" disabled={busy || retryable} onPress={() => mutation.mutate(startTimer(activity))} />
-        {retryable && mutation.variables && <Button label="Son kronometre isteğini yeniden dene" secondary
-          onPress={() => { if (mutation.variables) mutation.mutate(mutation.variables); }} />}
-        <Input label="Şimdi biten süre (dakika)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" maxLength={5} />
-        <Button label="Manuel süre kaydet" secondary disabled={change.isPending || !/^\d{1,5}$/.test(minutes) || Number(minutes) <= 0} onPress={() =>
-          change.mutate(async () => {
-            const end = Date.now();
-            await entries.create({ activity, startedAt: new Date(end - Number(minutes) * 60_000).toISOString(), endedAt: new Date(end).toISOString() });
-            setMinutes('');
-          })} />
-      </Section>
-      <Block title="Geçmiş">
-        <Feedback busy={list.isPending} error={list.error} />
-        {list.isError && <Button label="Geçmişi yenile" secondary onPress={() => void list.refetch()} />}
-        {list.data?.length === 0 && <Copy muted>Henüz süre kaydı yok.</Copy>}
-        {list.data?.map(item => (
-          <Section key={item.id} title={item.activity.description || 'Zaman kaydı'}>
-            <Copy muted>{new Date(item.startedAt).toLocaleString('tr-TR')} · {duration(item.durationSeconds)}</Copy>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Button label="Tekrarla" secondary disabled={busy || retryable} onPress={() => mutation.mutate(repeatTimer(item.id))} />
-              <Button label="Sil" secondary disabled={change.isPending} onPress={() => remove(item)} />
-            </View>
-          </Section>
-        ))}
-      </Block>
-    </Screen>
+    <AppScreen large title={t('tabs.track')} headerLeft={<SyncIndicator />}
+      headerRight={<AppIconButton icon={Plus} label={t('entries.add')} onPress={() => router.push('/entries/edit')} />}
+      onRefresh={async () => { setRefreshing(true); await synchronize({ force: true }).finally(() => setRefreshing(false)); }}
+      refreshing={refreshing}>
+      <OfflineBanner />
+      <TimerCard />
+
+      <ScreenSection title={t('track.projects')} action={(
+        <AppText variant="footnote" tone="accent" weight="semibold" accessibilityRole="link" onPress={() => router.push('/projects')}>{t('common.seeAll')}</AppText>
+      )}>
+        {projects.isPending ? <SkeletonList rows={3} /> : active.length === 0 ? (
+          <AppEmptyState compact icon={FolderPlus} title={t('projects.emptyTitle')} message={t('projects.emptyBody')}
+            action={<AppButton label={t('projects.new')} icon={Plus} size="sm" onPress={() => router.push('/projects/edit')} />} />
+        ) : (
+          <AppListGroup>{active.map(project => <ProjectRow key={project.id} project={project} stats={stats.get(project.id) ?? emptyStats} />)}</AppListGroup>
+        )}
+      </ScreenSection>
+
+      <ScreenSection title={t('track.recent')} action={(
+        <AppText variant="footnote" tone="tertiary" tabular>{t('track.todayTotal', { value: formatDuration(todaySeconds, { compact: true }) })}</AppText>
+      )}>
+        {recent.isPending ? <SkeletonList rows={3} /> : (recent.data ?? []).length === 0 ? (
+          <AppEmptyState compact icon={Clock} title={t('entries.emptyTitle')} message={t('entries.emptyBody')} />
+        ) : (
+          <AppListGroup>{(recent.data ?? []).slice(0, 8).map(entry => <EntryRow key={entry.id} entry={entry} lookups={lookups} />)}</AppListGroup>
+        )}
+      </ScreenSection>
+
+      <AppListGroup>
+        <AppListItem icon={History} title={t('entries.title')} subtitle={t('track.historyHint')} onPress={() => router.push('/entries')} />
+        <AppListItem icon={Tags} title={t('categories.title')} subtitle={t('track.categoriesHint')} onPress={() => router.push('/categories')} />
+      </AppListGroup>
+    </AppScreen>
   );
 }

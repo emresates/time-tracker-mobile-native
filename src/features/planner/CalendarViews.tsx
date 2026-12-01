@@ -1,0 +1,238 @@
+import { addDays, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
+import { AlertTriangle, CalendarCheck, CalendarDays } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, ScrollView, View, type GestureResponderEvent } from 'react-native';
+import { AppCheckbox, AppEmptyState, AppListGroup, AppText, ColorDot } from '@/components/ui';
+import { totalIn } from '@/features/analytics/metrics';
+import type { Lookups } from '@/features/data/lookups';
+import type { Task, TimeEntry } from '@/services/api/contracts';
+import { useTheme } from '@/theme/ThemeProvider';
+import { dayKey, type WeekStart } from '@/utils/dates';
+import { formatDate, formatDuration, formatHourLabel, formatMinuteOfDay } from '@/utils/format';
+import { clipToDay, placeBlocks, snapMinutes } from './layout';
+import type { PlannerItem } from './repository';
+
+function itemRange(item: PlannerItem) {
+  const [y, m, d] = item.date.split('-').map(Number);
+  const start = new Date(y, m - 1, d).getTime() + item.startMinute * 60_000;
+  return { start, end: start + item.durationMinutes * 60_000 };
+}
+
+/** Planner items that intersect another item on the same day. Used to flag conflicts. */
+export function conflictingIds(items: PlannerItem[]) {
+  const ids = new Set<string>();
+  const ranges = items.map(item => ({ item, ...itemRange(item) })).sort((a, b) => a.start - b.start);
+  for (let i = 0; i < ranges.length; i++) {
+    for (let j = i + 1; j < ranges.length && ranges[j].start < ranges[i].end; j++) {
+      ids.add(ranges[i].item.id);
+      ids.add(ranges[j].item.id);
+    }
+  }
+  return ids;
+}
+
+const WEEK_HOUR = 40;
+
+export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSelectDay }: {
+  anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[];
+  onOpen: (item: PlannerItem) => void; onCreate: (day: Date, minute: number) => void; onSelectDay: (day: Date) => void;
+}) {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const [width, setWidth] = useState(0);
+  const days = Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(anchor, { weekStartsOn }), index));
+  const gutter = 40;
+  // Seven readable columns need ~52pt each; narrower screens scroll horizontally.
+  const column = Math.max(52, (width - gutter) / 7);
+  const contentWidth = gutter + column * 7;
+  const today = new Date();
+
+  return (
+    <View style={{ flex: 1 }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      <ScrollView horizontal scrollEnabled={contentWidth > width + 1} showsHorizontalScrollIndicator={false}>
+        <View style={{ width: Math.max(contentWidth, width) }}>
+          <View style={{ flexDirection: 'row', paddingLeft: gutter, borderBottomWidth: 1, borderColor: theme.colors.border }}>
+            {days.map(day => (
+              <Pressable key={day.getTime()} accessibilityRole="button" accessibilityLabel={formatDate(day, 'long')} onPress={() => onSelectDay(day)}
+                style={{ width: column, alignItems: 'center', paddingVertical: 6 }}>
+                <AppText variant="caption" tone="secondary">{formatDate(day, 'weekdayShort')}</AppText>
+                <AppText variant="headline" tabular color={isSameDay(day, today) ? theme.colors.primary : theme.colors.text}>{day.getDate()}</AppText>
+              </Pressable>
+            ))}
+          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: 80 }} contentOffset={{ x: 0, y: WEEK_HOUR * 7 }}>
+            <View style={{ height: WEEK_HOUR * 24, flexDirection: 'row' }}>
+              <View style={{ width: gutter }}>
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <AppText key={hour} variant="caption" tone="tertiary" style={{ position: 'absolute', top: hour * WEEK_HOUR - 6, right: 6 }}>
+                    {hour ? formatHourLabel(hour) : ''}
+                  </AppText>
+                ))}
+              </View>
+              {days.map(day => {
+                const start = day.getTime();
+                const end = addDays(day, 1).getTime();
+                const blocks = placeBlocks(items.map(item => {
+                  const range = itemRange(item);
+                  const clip = clipToDay(range.start, range.end, start, end);
+                  return clip ? { id: item.id, item, start: clip.startMinute, end: clip.endMinute } : null;
+                }).filter(Boolean) as { id: string; item: PlannerItem; start: number; end: number }[]);
+                const create = (event: GestureResponderEvent) => onCreate(day, Math.min(1425, Math.max(0, snapMinutes(event.nativeEvent.locationY / WEEK_HOUR * 60 - 15))));
+                return (
+                  <View key={start} style={{ width: column, borderLeftWidth: 1, borderColor: theme.colors.border }}>
+                    {Array.from({ length: 24 }, (_, hour) => (
+                      <View key={hour} pointerEvents="none" style={{ position: 'absolute', top: hour * WEEK_HOUR, left: 0, right: 0, height: 1, backgroundColor: theme.colors.border }} />
+                    ))}
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('planner.createOn', { day: formatDate(day, 'long') })} onPress={create} style={{ ...absoluteFill }} />
+                    {blocks.map(block => {
+                      const color = theme.entityColor(block.item.color);
+                      return (
+                        <Pressable key={block.id} accessibilityRole="button"
+                          accessibilityLabel={`${block.item.title}, ${formatMinuteOfDay(block.item.startMinute)}`}
+                          onPress={() => onOpen(block.item)}
+                          style={{
+                            position: 'absolute', top: block.start / 60 * WEEK_HOUR, height: Math.max(16, (block.end - block.start) / 60 * WEEK_HOUR - 1),
+                            left: 1 + (column - 2) / block.columns * block.column, width: (column - 2) / block.columns - 1,
+                            borderRadius: 4, paddingHorizontal: 3, paddingTop: 1, backgroundColor: color + (theme.scheme === 'dark' ? '40' : '2E'),
+                            borderLeftWidth: 2, borderLeftColor: color, opacity: block.item.completed ? 0.55 : 1,
+                          }}>
+                          <AppText variant="caption" numberOfLines={2} style={{ fontSize: 10, lineHeight: 12 }}>{block.item.title}</AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const absoluteFill = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
+
+export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay }: {
+  anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[]; entries: TimeEntry[]; onSelectDay: (day: Date) => void;
+}) {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const first = startOfWeek(startOfMonth(anchor), { weekStartsOn });
+  const days = Array.from({ length: 42 }, (_, index) => addDays(first, index));
+  const byDay = useMemo(() => {
+    const map = new Map<string, PlannerItem[]>();
+    for (const item of items) map.set(item.date, [...(map.get(item.date) ?? []), item]);
+    return map;
+  }, [items]);
+  const tracked = useMemo(() => new Map(days.map(day => [dayKey(day), totalIn(entries, day, addDays(day, 1))])), [entries, days]);
+  const max = Math.max(3600, ...tracked.values());
+  const today = new Date();
+  return (
+    <View style={{ paddingHorizontal: 12, gap: 4 }}>
+      <View style={{ flexDirection: 'row' }}>
+        {days.slice(0, 7).map(day => (
+          <AppText key={day.getTime()} variant="caption" tone="tertiary" align="center" style={{ flex: 1 }}>{formatDate(day, 'weekdayShort').slice(0, 2)}</AppText>
+        ))}
+      </View>
+      {Array.from({ length: 6 }, (_, week) => (
+        <View key={week} style={{ flexDirection: 'row', gap: 4 }}>
+          {days.slice(week * 7, week * 7 + 7).map(day => {
+            const key = dayKey(day);
+            const plans = byDay.get(key) ?? [];
+            const seconds = tracked.get(key) ?? 0;
+            const inMonth = isSameMonth(day, anchor);
+            const isToday = isSameDay(day, today);
+            return (
+              <Pressable key={key} accessibilityRole="button"
+                accessibilityLabel={`${formatDate(day, 'long')}, ${t('planner.monthCell', { count: plans.length, tracked: formatDuration(seconds) })}`}
+                onPress={() => onSelectDay(day)}
+                style={({ pressed }) => ({
+                  flex: 1, minHeight: 62, borderRadius: 8, padding: 5, gap: 3,
+                  backgroundColor: pressed ? theme.colors.surfacePressed : inMonth ? theme.colors.surface : 'transparent',
+                  borderWidth: isToday ? 1.5 : 0, borderColor: theme.colors.primary,
+                })}>
+                <AppText variant="footnote" weight={isToday ? 'bold' : 'medium'} tone={inMonth ? 'primary' : 'tertiary'} tabular>{day.getDate()}</AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2 }}>
+                  {plans.slice(0, 4).map(plan => <ColorDot key={plan.id} color={theme.entityColor(plan.color)} size={6} />)}
+                </View>
+                <View style={{ flex: 1 }} />
+                {seconds > 0 ? (
+                  <View style={{ height: 3, borderRadius: 2, backgroundColor: theme.colors.surfaceSecondary, overflow: 'hidden' }}>
+                    <View style={{ width: `${Math.min(1, seconds / max) * 100}%`, height: '100%', backgroundColor: theme.chart[0] }} />
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', gap: 16, paddingTop: 8, paddingHorizontal: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ColorDot color={theme.colors.textSecondary} size={6} /><AppText variant="caption" tone="secondary">{t('planner.legendPlanned')}</AppText></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: theme.chart[0] }} /><AppText variant="caption" tone="secondary">{t('planner.legendTracked')}</AppText></View>
+      </View>
+    </View>
+  );
+}
+
+export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggle, onOpenTask }: {
+  start: Date; days: number; items: PlannerItem[]; tasks: Task[]; lookups: Lookups;
+  onOpen: (item: PlannerItem) => void; onToggle: (item: PlannerItem) => void; onOpenTask: (task: Task) => void;
+}) {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  const conflicts = useMemo(() => conflictingIds(items), [items]);
+  const range = Array.from({ length: days }, (_, index) => addDays(start, index));
+  const sections = range.map(day => {
+    const key = dayKey(day);
+    return {
+      day,
+      plans: items.filter(item => item.date === key).sort((a, b) => a.startMinute - b.startMinute),
+      due: tasks.filter(task => task.data.dueDate === key && task.data.status !== 'Completed' && task.data.status !== 'Cancelled'),
+    };
+  }).filter(section => section.plans.length || section.due.length);
+
+  if (!sections.length) return <AppEmptyState icon={CalendarDays} title={t('planner.agendaEmptyTitle')} message={t('planner.agendaEmptyBody')} />;
+  return (
+    <View style={{ gap: 18 }}>
+      {sections.map(section => (
+        <View key={section.day.getTime()} style={{ gap: 6 }}>
+          <AppText variant="footnote" weight="semibold" tone={isSameDay(section.day, new Date()) ? 'accent' : 'secondary'}>{formatDate(section.day, 'long')}</AppText>
+          <AppListGroup>
+            {section.due.map(task => (
+              <Pressable key={task.id} accessibilityRole="button" onPress={() => onOpenTask(task)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11 }}>
+                <CalendarCheck size={18} color={theme.colors.textSecondary} />
+                <View style={{ flex: 1 }}>
+                  <AppText numberOfLines={1}>{task.data.title}</AppText>
+                  <AppText variant="footnote" tone="secondary" numberOfLines={1}>
+                    {t('planner.allDayTask')}{lookups.projects.get(task.data.projectId) ? ` · ${lookups.projects.get(task.data.projectId)?.data.name}` : ''}
+                  </AppText>
+                </View>
+              </Pressable>
+            ))}
+            {section.plans.map(plan => (
+              <View key={plan.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
+                <AppCheckbox checked={plan.completed} label={plan.title} color={theme.entityColor(plan.color)} onPress={() => onToggle(plan)} />
+                <Pressable style={{ flex: 1 }} accessibilityRole="button" onPress={() => onOpen(plan)}>
+                  <AppText numberOfLines={1} strike={plan.completed}>{plan.title}</AppText>
+                  <AppText variant="footnote" tone="secondary" tabular>
+                    {formatMinuteOfDay(plan.startMinute)} – {formatMinuteOfDay((plan.startMinute + plan.durationMinutes) % 1440)}
+                    {plan.startMinute + plan.durationMinutes > 1440 ? ` · ${t('planner.endsNextDay')}` : ''}
+                  </AppText>
+                </Pressable>
+                {conflicts.has(plan.id) ? (
+                  <View accessible accessibilityLabel={t('planner.conflict')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <AlertTriangle size={14} color={theme.colors.warning} />
+                    <AppText variant="caption" tone="warning">{t('planner.conflict')}</AppText>
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </AppListGroup>
+        </View>
+      ))}
+    </View>
+  );
+}

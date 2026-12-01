@@ -1,58 +1,125 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Alert, View } from 'react-native';
-import { Block, DateStrip, Pill, PlanRow } from '../../src/features/dashboard/components';
-import { dayKey, shiftDay } from '../../src/features/dashboard/dates';
-import { usePlans } from '../../src/features/dashboard/plans';
-import { Button, Copy, Feedback, Input, Screen, Section } from '../../src/features/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { addDays, addMonths, isSameDay, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
+import { markKey, WeekStrip } from '@/components/calendar/WeekStrip';
+import { AppIconButton, AppScreen, AppSegmentedControl, AppText, showToast } from '@/components/ui';
+import { useTasks, useTimeEntries } from '@/features/data/hooks';
+import { useLookups, useWeekStart } from '@/features/data/lookups';
+import { AgendaView, MonthView, WeekView } from '@/features/planner/CalendarViews';
+import { DayTimeline } from '@/features/planner/DayTimeline';
+import { movePlannerItem, setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
+import { useStartTimer } from '@/features/timer/components';
+import { useTheme } from '@/theme/ThemeProvider';
+import { dayKey, fromDayKey } from '@/utils/dates';
+import { errorMessage } from '@/utils/errors';
+import { formatDate } from '@/utils/format';
+import { haptics } from '@/utils/haptics';
+
+type PlannerView = 'day' | 'week' | 'month' | 'agenda';
 
 export default function Planner() {
-  const { date } = useLocalSearchParams<{ date?: string }>();
-  return <PlannerDay key={date ?? 'today'} initialDate={date} />;
+  const params = useLocalSearchParams<{ date?: string }>();
+  return <PlannerScreen key={params.date ?? 'today'} initial={params.date ? fromDayKey(params.date) : startOfDay(new Date())} />;
 }
 
-function PlannerDay({ initialDate }: { initialDate?: string }) {
-  const [date, setDate] = useState(() => {
-    const parsed = initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? new Date(initialDate + 'T00:00:00') : new Date();
-    return shiftDay(Number.isFinite(parsed.getTime()) ? parsed : new Date(), 0);
-  });
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState('');
-  const [time, setTime] = useState('09:00');
-  const [minutes, setMinutes] = useState('30');
-  const { plans, edit, profile } = usePlans(dayKey(date));
-  const valid = !!title.trim() && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
-    /^\d{1,4}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 1440;
+function PlannerScreen({ initial }: { initial: Date }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { colors, spacing } = useTheme();
+  const client = useQueryClient();
+  const weekStartsOn = useWeekStart();
+  const lookups = useLookups();
+  const start = useStartTimer();
+  const [view, setView] = useState<PlannerView>('day');
+  const [anchor, setAnchor] = useState(initial);
 
-  return <Screen title="Planlayıcı">
-    <DateStrip date={date} onChange={setDate} />
-    <Feedback busy={profile.isPending || plans.isLoading || edit.isPending} error={edit.error ?? plans.error ?? profile.error} />
-    {profile.isError && <Button label="Profili yenile" secondary onPress={() => void profile.refetch()} />}
-    {profile.data && !adding && <Pill text="+ Aktivite ekle" selected onPress={() => setAdding(true)} />}
-    {adding && <Section title="Yeni aktivite">
-      <Input label="Aktivite adı" value={title} onChangeText={setTitle} maxLength={120} />
-      <Input label="Başlangıç saati (SS:DD)" value={time} onChangeText={setTime} maxLength={5} />
-      <Input label="Süre (dakika)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" maxLength={4} />
-      <Button label="Plana ekle" disabled={!valid || edit.isPending} onPress={() => edit.mutate(
-        { type: 'create', title: title.trim(), time, minutes: Number(minutes) },
-        { onSuccess: () => { setTitle(''); setAdding(false); } },
-      )} />
-      <Button label="Vazgeç" secondary disabled={edit.isPending} onPress={() => { setAdding(false); edit.reset(); }} />
-    </Section>}
-    <Block title="Günlük ajanda">
-      {plans.data?.length === 0 && <Copy muted>Bu gün için planlanmış aktivite yok.</Copy>}
-      {plans.data?.map(item => <View key={item.id} style={{ gap: 8 }}>
-        <PlanRow {...item} done={!!item.completed} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Button label={item.completed ? 'Tamamlamayı geri al' : 'Tamamla'} secondary disabled={edit.isPending}
-            onPress={() => edit.mutate({ type: 'toggle', item })} />
-          <Button label="Sil" secondary disabled={edit.isPending} onPress={() => Alert.alert('Aktivite silinsin mi?', item.title, [
-            { text: 'Vazgeç', style: 'cancel' },
-            { text: 'Sil', style: 'destructive', onPress: () => edit.mutate({ type: 'remove', item }) },
-          ])} />
+  // One query window covering what the current view shows (plus the previous day for items crossing midnight).
+  const window = useMemo(() => {
+    if (view === 'day') return { from: addDays(anchor, -1), to: anchor };
+    if (view === 'week') { const first = startOfWeek(anchor, { weekStartsOn }); return { from: addDays(first, -1), to: addDays(first, 6) }; }
+    if (view === 'month') { const first = startOfWeek(startOfMonth(anchor), { weekStartsOn }); return { from: first, to: addDays(first, 41) }; }
+    return { from: anchor, to: addDays(anchor, 13) };
+  }, [view, anchor, weekStartsOn]);
+  const items = usePlannerItems(dayKey(window.from), dayKey(window.to));
+  const entries = useTimeEntries({ from: window.from, until: addDays(window.to, 1) });
+  const tasks = useTasks();
+  const weekItems = usePlannerItems(dayKey(startOfWeek(anchor, { weekStartsOn })), dayKey(addDays(startOfWeek(anchor, { weekStartsOn }), 6)));
+
+  const toggle = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item.id, !item.completed));
+  const move = (item: PlannerItem, startMinute: number, durationMinutes: number) => {
+    // Optimistic: update the cached rows immediately, then persist.
+    client.setQueriesData<PlannerItem[]>({ queryKey: ['planner'] }, rows => rows?.map(row => row.id === item.id ? { ...row, startMinute, durationMinutes } : row));
+    movePlannerItem(item.id, item.date, startMinute, durationMinutes)
+      .catch(error => showToast(errorMessage(error, t), { tone: 'error' }))
+      .finally(() => { void client.invalidateQueries({ queryKey: ['planner'] }); });
+  };
+
+  const openItem = (item: PlannerItem) => router.push({ pathname: '/planner/edit', params: { id: item.id } });
+  const create = (day: Date, minute: number) => router.push({ pathname: '/planner/edit', params: { date: dayKey(day), minute: String(minute) } });
+  const toggleItem = (item: PlannerItem) => { if (!item.completed) haptics.success(); toggle.mutate(item); };
+  const startFor = (item: PlannerItem) => { void start({ description: item.title, projectId: item.projectId, categoryId: item.categoryId }); };
+  const step = (amount: number) => setAnchor(current => view === 'day' ? addDays(current, amount)
+    : view === 'week' ? addDays(current, amount * 7)
+      : view === 'month' ? startOfMonth(addMonths(current, amount))
+        : addDays(current, amount * 14));
+
+  const title = view === 'month' ? formatDate(anchor, 'monthYear') : view === 'day' ? formatDate(anchor, 'long')
+    : `${formatDate(window.from, 'dayMonth')} – ${formatDate(window.to, 'dayMonth')}`;
+  const marked = new Set((weekItems.data ?? []).map(item => markKey(fromDayKey(item.date))));
+  const today = startOfDay(new Date());
+
+  return (
+    <AppScreen large title={t('tabs.planner')} scroll={false}
+      headerRight={(
+        <>
+          {!isSameDay(anchor, today) ? (
+            <AppText variant="subhead" tone="accent" weight="semibold" accessibilityRole="button" onPress={() => setAnchor(today)} style={{ paddingHorizontal: 8 }}>
+              {t('calendar.today')}
+            </AppText>
+          ) : null}
+          <AppIconButton icon={Plus} label={t('planner.add')} variant="tinted" onPress={() => create(anchor, Math.min(1380, Math.ceil((new Date().getHours() * 60 + new Date().getMinutes()) / 15) * 15))} />
+        </>
+      )}
+      toolbar={(
+        <View style={{ paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.sm }}>
+          <AppSegmentedControl value={view} onChange={setView} options={[
+            { value: 'day', label: t('planner.views.day') }, { value: 'week', label: t('planner.views.week') },
+            { value: 'month', label: t('planner.views.month') }, { value: 'agenda', label: t('planner.views.agenda') },
+          ]} />
+          {view === 'day' ? (
+            <WeekStrip date={anchor} onChange={setAnchor} weekStartsOn={weekStartsOn} marked={marked} />
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -10 }}>
+              <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} onPress={() => step(-1)} />
+              <AppText variant="headline" align="center" style={{ flex: 1 }}>{title}</AppText>
+              <AppIconButton icon={ChevronRight} label={t('calendar.next')} onPress={() => step(1)} />
+            </View>
+          )}
         </View>
-      </View>)}
-    </Block>
-    <Copy muted>Planlar bu cihazda saklanır.</Copy>
-  </Screen>;
+      )}>
+      <View style={{ flex: 1, borderTopWidth: 1, borderColor: colors.border }}>
+        {view === 'day' ? (
+          <DayTimeline day={anchor} items={items.data ?? []} entries={entries.data ?? []} lookups={lookups}
+            onCreate={minute => create(anchor, minute)} onOpen={openItem} onMove={move} onToggle={toggleItem} onStartTimer={startFor} />
+        ) : view === 'week' ? (
+          <WeekView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} onOpen={openItem} onCreate={create}
+            onSelectDay={day => { setAnchor(day); setView('day'); }} />
+        ) : view === 'month' ? (
+          <ScrollView contentContainerStyle={{ paddingVertical: 12, paddingBottom: 80 }}>
+            <MonthView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} entries={entries.data ?? []}
+              onSelectDay={day => { setAnchor(day); setView('agenda'); }} />
+          </ScrollView>
+        ) : (
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 80 }}>
+            <AgendaView start={anchor} days={14} items={items.data ?? []} tasks={tasks.data ?? []} lookups={lookups}
+              onOpen={openItem} onToggle={toggleItem} onOpenTask={task => router.push({ pathname: '/tasks/[id]', params: { id: task.id } })} />
+          </ScrollView>
+        )}
+      </View>
+    </AppScreen>
+  );
 }

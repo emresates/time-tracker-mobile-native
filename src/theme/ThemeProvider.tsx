@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type PropsWith
 import { AccessibilityInfo, useColorScheme } from 'react-native';
 import { usePreferences } from '@/stores/preferences';
 import {
-  chartPalette, duration, elevation, iconSize, palettes, radius, resolveEntityColor, spacing, springs, typography,
+  chartOther, chartPalette, duration, elevation, iconSize, palettes, radius, resolveEntityColor, spacing, springs, typography,
   type ColorScheme, type Colors,
 } from './tokens';
 
@@ -10,6 +10,7 @@ export type Theme = {
   scheme: ColorScheme;
   colors: Colors;
   chart: string[];
+  chartOther: string;
   spacing: typeof spacing;
   radius: typeof radius;
   typography: typeof typography;
@@ -26,6 +27,7 @@ function buildTheme(scheme: ColorScheme, reduceMotion: boolean): Theme {
     scheme,
     colors: palettes[scheme],
     chart: chartPalette[scheme],
+    chartOther: chartOther[scheme],
     spacing, radius, typography, iconSize, duration, springs, elevation,
     reduceMotion,
     entityColor: (value, fallbackIndex = 0) => resolveEntityColor(value, scheme, fallbackIndex),

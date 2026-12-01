@@ -40,7 +40,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: androidPackage,
     versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
-    edgeToEdgeEnabled: true,
   },
   plugins: [
     'expo-router',

@@ -1,79 +1,79 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { Info, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert } from 'react-native';
-import { useProfile } from '../../src/features/data';
-import { Button, Copy, Feedback, Input, Screen, Section, usePalette } from '../../src/features/ui';
-import { account } from '../../src/services/api';
-import { clearSession, useSession } from '../../src/services/api/session';
+import { useTranslation } from 'react-i18next';
+import { Alert, View } from 'react-native';
+import {
+  AppAvatar, AppBadge, AppButton, AppErrorState, AppListGroup, AppListItem, AppScreen, AppText, showToast, StatCard, StatRow,
+} from '@/components/ui';
+import { logout, pendingChangeCount } from '@/features/auth/account';
+import { useProfile, useProjects, useTimeEntries } from '@/features/data/hooks';
+import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
+import { useSync } from '@/services/sync/engine';
+import { useTheme } from '@/theme/ThemeProvider';
+import { errorMessage } from '@/utils/errors';
+import { formatDate, formatDuration } from '@/utils/format';
 
 export default function Profile() {
-  const p = usePalette();
-  const client = useQueryClient();
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { colors } = useTheme();
   const profile = useProfile();
-  const sessionId = useSession(state => state.tokens?.sessionId);
-  const sessions = useQuery({ queryKey: ['sessions'], queryFn: account.sessions });
-  const [name, setName] = useState<string | null>(null);
-  const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const action = useMutation({
-    mutationFn: (operation: () => Promise<unknown>) => operation(),
-    onSuccess: () => client.invalidateQueries(),
-  });
-
-  function confirm(title: string, operation: () => Promise<unknown>) {
-    Alert.alert(title, '', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Onayla', style: 'destructive', onPress: () => action.mutate(operation) },
-    ]);
-  }
-
+  const entries = useTimeEntries();
+  const projects = useProjects();
+  const indicator = useSyncIndicator();
+  const pending = useSync(state => state.pending);
+  const [signingOut, setSigningOut] = useState(false);
   const user = profile.data;
+  const totalTracked = (entries.data ?? []).reduce((sum, entry) => sum + entry.durationSeconds, 0);
+
+  const signOut = async () => {
+    const run = async () => {
+      setSigningOut(true);
+      try { await logout(); } catch (error) { showToast(errorMessage(error, t), { tone: 'error' }); } finally { setSigningOut(false); }
+    };
+    const unsynced = await pendingChangeCount();
+    Alert.alert(t('profile.signOutTitle'), unsynced ? t('profile.signOutPending', { count: unsynced }) : t('profile.signOutBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('profile.signOut'), style: 'destructive', onPress: () => { void run(); } },
+    ]);
+  };
+
   return (
-    <Screen title="Profil">
-      <Feedback error={action.error} busy={action.isPending} />
-      <Section title="Hesap">
-        <Feedback error={profile.error} busy={profile.isPending} />
-        {profile.isError && <Button label="Profili yenile" secondary onPress={() => void profile.refetch()} />}
-        {user && <>
-          <Copy>{user.email} · {user.emailVerified ? 'Doğrulandı' : 'Doğrulama bekliyor'}</Copy>
-          <Input label="Görünen ad" value={name ?? user.displayName} onChangeText={setName} maxLength={100} />
-          <Button label="Adı güncelle" disabled={action.isPending || !name?.trim()} onPress={() => action.mutate(async () => {
-            const displayName = name?.trim();
-            if (!displayName) return;
-            const { avatarUrl, timeZone, language, weekStartDay } = user;
-            await account.updateProfile({ displayName, avatarUrl, timeZone, language, weekStartDay });
-            setName(null);
-          })} />
-          {!user.emailVerified && <>
-            <Button label="Doğrulama e-postası iste" secondary disabled={action.isPending} onPress={() => action.mutate(async () => {
-              await account.requestVerification(user.email);
-              Alert.alert('İstek alındı', 'Doğrulama bağlantısı için e-postanı kontrol et.');
-            })} />
-            <Link href="/verify-email" style={{ color: p.accent }}>Doğrulama kodunu gir</Link>
-          </>}
-        </>}
-      </Section>
-      <Section title="Cihazlar">
-        <Feedback error={sessions.error} busy={sessions.isPending} />
-        {sessions.data?.map(item => item.id === sessionId
-          ? <Copy key={item.id}>{item.deviceName} · Bu cihaz</Copy>
-          : <Button key={item.id} label={item.deviceName + ' oturumunu kapat'} secondary
-              disabled={action.isPending} onPress={() => confirm('Cihaz oturumu kapatılsın mı?', () => account.revoke(item.id))} />)}
-        <Button label="Çıkış yap" disabled={action.isPending} onPress={() => action.mutate(() => account.logout())} />
-        {action.isError && <Button label="Bu cihazdaki oturumu kaldır" secondary disabled={action.isPending}
-          onPress={() => confirm('Yerel oturum kaldırılsın mı?', clearSession)} />}
-        <Button label="Tüm cihazlardan çıkış yap" secondary disabled={action.isPending}
-          onPress={() => confirm('Tüm cihazlarda oturum kapatılsın mı?', () => account.logout(true))} />
-      </Section>
-      <Section title="Güvenlik">
-        <Input label="Mevcut parola" value={password} onChangeText={setPassword} secureTextEntry maxLength={128} />
-        <Input label="Yeni parola" value={newPassword} onChangeText={setNewPassword} secureTextEntry maxLength={128} />
-        <Button label="Parolayı değiştir" disabled={!password || newPassword.length < 12 || action.isPending}
-          onPress={() => action.mutate(() => account.changePassword(password, newPassword))} />
-        <Button label="Hesabı sil" secondary disabled={!password || action.isPending}
-          onPress={() => confirm('Hesap ve tüm veriler silinsin mi?', () => account.delete(password))} />
-      </Section>
-    </Screen>
+    <AppScreen large title={t('tabs.profile')}>
+      {user ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <AppAvatar name={user.displayName} size={60} />
+          <View style={{ flex: 1, gap: 3 }}>
+            <AppText variant="title" numberOfLines={1}>{user.displayName}</AppText>
+            <AppText variant="subhead" tone="secondary" numberOfLines={1}>@{user.username} · {user.email}</AppText>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <AppBadge label={user.emailVerified ? t('profile.verified') : t('profile.unverified')} tone={user.emailVerified ? 'success' : 'warning'} />
+            </View>
+          </View>
+        </View>
+      ) : profile.isError ? <AppErrorState compact error={profile.error} onRetry={() => void profile.refetch()} /> : null}
+
+      <StatRow>
+        <StatCard label={t('profile.totalTracked')} value={formatDuration(totalTracked, { compact: true })} />
+        <StatCard label={t('profile.projects')} value={String(projects.data?.length ?? 0)} />
+        <StatCard label={t('profile.entries')} value={String(entries.data?.length ?? 0)} />
+      </StatRow>
+      {user ? <AppText variant="caption" tone="tertiary">{t('profile.memberSince', { date: formatDate(user.createdAt, 'medium') })}</AppText> : null}
+
+      <AppListGroup header={t('profile.settings')}>
+        <AppListItem icon={Palette} iconColor={colors.primary} title={t('settings.appearance.title')} onPress={() => router.push('/settings/appearance')} />
+        <AppListItem icon={Settings2} iconColor={colors.primary} title={t('settings.preferences.title')} onPress={() => router.push('/settings/preferences')} />
+        <AppListItem icon={RefreshCw} iconColor={colors.primary} title={t('settings.sync.title')}
+          value={indicator === 'pending' ? t('sync.status.pendingCount', { count: pending }) : t(`sync.status.${indicator}`)}
+          onPress={() => router.push('/settings/sync')} />
+      </AppListGroup>
+      <AppListGroup header={t('profile.account')}>
+        <AppListItem icon={ShieldCheck} iconColor={colors.primary} title={t('settings.account.title')} onPress={() => router.push('/settings/account')} />
+        <AppListItem icon={MonitorSmartphone} iconColor={colors.primary} title={t('settings.sessions.title')} onPress={() => router.push('/settings/sessions')} />
+        <AppListItem icon={Info} iconColor={colors.primary} title={t('settings.about.title')} onPress={() => router.push('/settings/about')} />
+      </AppListGroup>
+      <AppButton label={t('profile.signOut')} icon={LogOut} variant="destructive" loading={signingOut} onPress={() => void signOut()} fullWidth />
+    </AppScreen>
   );
 }

@@ -1,0 +1,83 @@
+import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { users } from '@/services/api';
+import type { Profile, SyncEntityType } from '@/services/api/contracts';
+import { ApiError } from '@/services/api/http';
+import { useSession } from '@/services/api/session';
+import { kvGetJson, kvSetJson, userKey } from '@/services/database/db';
+import { getEntity, listEntities, listTimeEntries, onEntitiesChanged } from '@/services/database/entities';
+
+/** UI reads synced data from SQLite. Query keys are invalidated whenever local rows change. */
+export const localKey = (type: SyncEntityType, ...rest: unknown[]) => ['local', type, ...rest] as const;
+
+export function bindLocalInvalidation(client: QueryClient) {
+  return onEntitiesChanged(types => {
+    for (const type of types) void client.invalidateQueries({ queryKey: ['local', type] });
+    if (types.includes('TimeEntry') || types.includes('ProjectTask')) void client.invalidateQueries({ queryKey: ['local', 'derived'] });
+  });
+}
+
+const useOwner = () => useSession(state => state.ownerId);
+
+const bySort = <T extends { data: { sortOrder?: number } ; createdAt: string }>(a: T, b: T) =>
+  (a.data.sortOrder ?? 0) - (b.data.sortOrder ?? 0) || a.createdAt.localeCompare(b.createdAt);
+
+export function useCategories() {
+  const owner = useOwner();
+  return useQuery({
+    queryKey: localKey('Category'), enabled: !!owner,
+    queryFn: async () => (await listEntities(owner!, 'Category')).sort(bySort),
+  });
+}
+
+export function useProjects() {
+  const owner = useOwner();
+  return useQuery({
+    queryKey: localKey('Project'), enabled: !!owner,
+    queryFn: async () => (await listEntities(owner!, 'Project')).sort(bySort),
+  });
+}
+
+export function useTasks() {
+  const owner = useOwner();
+  return useQuery({
+    queryKey: localKey('ProjectTask'), enabled: !!owner,
+    queryFn: async () => (await listEntities(owner!, 'ProjectTask')).sort(bySort),
+  });
+}
+
+export function useEntity<K extends SyncEntityType>(type: K, id: string | undefined) {
+  const owner = useOwner();
+  return useQuery({
+    queryKey: localKey(type, 'one', id), enabled: !!owner && !!id,
+    queryFn: () => getEntity(owner!, type, id!),
+  });
+}
+
+export function useTimeEntries(range: { from?: Date; until?: Date } = {}) {
+  const owner = useOwner();
+  return useQuery({
+    queryKey: localKey('TimeEntry', range.from?.getTime() ?? null, range.until?.getTime() ?? null),
+    enabled: !!owner,
+    queryFn: () => listTimeEntries(owner!, range),
+  });
+}
+
+/** Profile from the API with a per-account cached copy for offline starts. */
+export function useProfile() {
+  const owner = useOwner();
+  return useQuery({
+    queryKey: ['profile', owner], enabled: !!owner, staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const key = userKey(owner!, 'profile');
+      try {
+        const profile = await users.me(signal);
+        await kvSetJson(key, profile);
+        return profile;
+      } catch (error) {
+        const cached = await kvGetJson<Profile>(key);
+        if (cached && (!(error instanceof ApiError) || error.transient)) return cached;
+        throw error;
+      }
+    },
+  });
+}

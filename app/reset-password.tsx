@@ -1,5 +1,5 @@
-import { EmailAction } from '../src/features/email-action';
+import { EmailTokenScreen } from '@/features/auth/EmailTokenScreen';
 
 export default function ResetPassword() {
-  return <EmailAction reset />;
+  return <EmailTokenScreen mode="reset" />;
 }

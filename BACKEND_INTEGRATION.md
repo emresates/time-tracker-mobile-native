@@ -1,0 +1,87 @@
+# Backend integration
+
+Contract source: [emresates/time-tracker-backend](https://github.com/emresates/time-tracker-backend) (`src/LifeTracker.Api` — controllers, DTOs, `SyncService`, `TimerService`, `WorkService`). Mobile types mirror the DTOs one-to-one in `src/services/api/contracts.ts`. Enums travel as strings (`JsonStringEnumConverter(allowIntegerValues: false)`).
+
+Base URL: `EXPO_PUBLIC_API_URL` (the client appends `/api/v1`; `EXPO_PUBLIC_API_BASE_URL` is still read for older `.env` files).
+
+## Response formats
+
+| Case | Shape | Client handling |
+| --- | --- | --- |
+| Success | `{ success: true, data, message? }` | `data` is returned |
+| 202 / 204 | `{ success: true, data: null }` / empty | resolved with `null` / `undefined` |
+| Failure | RFC 9457 problem details + `errorCode`, `errors`, `traceId` | `ApiError { status, code, kind, fieldErrors }` |
+| Transport | — | `ApiError` with `status 0`, `kind: 'network' \| 'timeout' \| 'aborted'` |
+| Pages | `{ items, pageNumber, pageSize, totalCount, totalPages, hasNextPage }` | typed `Page<T>` |
+
+`errorCode` values are mapped to localized messages in `src/utils/errors.ts`; backend `detail` text is never shown to users. Only `GET` requests are retried automatically; mutations are retried only through mechanisms that carry an idempotency key (`mutationId`).
+
+## Endpoints used
+
+| Area | Endpoint | Used by |
+| --- | --- | --- |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/request-verification`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/logout-all` | auth screens, session, settings |
+| Sessions | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` | Settings → Devices |
+| Profile | `GET /users/me`, `PUT /users/me`, `POST /users/me/change-password`, `DELETE /users/me` | profile, preferences (language, time zone, week start), account |
+| Resources | `GET /{categories,projects,tasks,time-entries}/{id}` | conflict resolution (current server copy) |
+| Project summary | `GET /projects/{id}/summary` | project overview when online |
+| Timer | `GET /timer/active`, `POST /timer/start`, `/pause`, `/resume`, `/stop`, `/cancel` | timer engine |
+| Sync | `GET /sync/bootstrap`, `GET /sync/pull?after=`, `POST /sync/push` | sync engine |
+
+All create/update/delete of categories, projects, tasks and time entries goes through `POST /sync/push`, not the REST write endpoints, so every write is offline-capable and idempotent. The REST list endpoints are not needed: lists are read from SQLite, filled by bootstrap/pull.
+
+## Authentication flow
+
+1. `login` with a device id generated once and kept in SecureStore, plus a readable device name.
+2. The token pair is stored as one SecureStore item. The account id is the JWT `sub` claim; it scopes every local row.
+3. Access tokens are refreshed 20 s before expiry or after a `401` (except `invalid_credentials`, which is a wrong password).
+4. Only one refresh runs at a time; concurrent requests wait for it. The rotated pair is persisted before use — the backend revokes the session if a redeemed refresh token is presented again.
+5. A transport error during refresh keeps the session. Only a `401` from `/auth/refresh` ends it (the welcome screen explains why).
+6. Logout tries to push pending changes, calls `/auth/logout` (or `/logout-all`) and always wipes the account's local rows. Password change and account deletion do the same, because the backend revokes all sessions.
+
+## Synchronization protocol
+
+Local tables (`src/services/database/db.ts`): `entities` (server payload + local copy, `server_version`, `pending`, `deleted`), `mutations` (outbound queue), `sync_state` (cursor, last sync), `timer_state`, `planner_items`, `kv`.
+
+**Writing.** `saveEntity`/`deleteEntity` write the optimistic row and the queued mutation in one SQLite transaction. A queued mutation that has never been sent is rewritten in place (create+update → create, update+update → update, create+delete → nothing), because it has no server receipt yet.
+
+**Push.** Up to 50 mutations per request, only the oldest mutation of each entity per batch, so each follow-up is based on an acknowledged version. Before sending, rows are marked `sent = 1`: from then on the body never changes and retries repeat the identical request, which the backend answers from its mutation receipt (no duplicates). Results:
+
+| Result | Action |
+| --- | --- |
+| applied | adopt server view and version; rebase unsent follow-ups of the same entity on the new version |
+| `version_conflict`, or `not_found` for an update | `conflict` — kept, shown in Data & sync with a side-by-side comparison |
+| `not_found` for a delete | treated as done |
+| other errors (`validation_error`, `has_children`, `active_timer`, `duplicate_resource`, …) | `failed` — kept, user can retry or discard |
+
+Resolution: **Keep this device's version** re-reads the server copy and enqueues the local input with the server version as base and a new `mutationId` (as the backend README requires). **Use the server version** drops local mutations and adopts the server copy (or its deletion). Nothing is resolved silently.
+
+**Pull.** `bootstrap` when there is no cursor, otherwise `pull?after=cursor`, page by page; each page and the new cursor commit in one transaction. Rows with local changes only get their `server_version` updated, so the pending mutation surfaces the conflict. `invalid_cursor` triggers a rebuild via bootstrap that keeps every pending row and removes synced rows the server no longer reports. `TimerSession` items trigger a timer refresh.
+
+**Scheduling.** Single-flight per account. Triggers: sign-in/app start, local write (800 ms debounce), foreground, network reconnect, 3-minute heartbeat while active, pull-to-refresh and "Sync now". Transient failures back off exponentially (2 s → 5 min); manual sync ignores the backoff.
+
+## Timer
+
+`GET /timer/active` is the source of truth. Elapsed time = `elapsedSeconds` at receipt + wall time since, so no JS interval needs to run in the background; the state is persisted in `timer_state` and restored on launch. Start/pause/resume/stop/cancel send a fresh `mutationId`; if the response is lost, the command stays in a persistent outbox and is retried with the same id. `409 timer_conflict` and `version_conflict` refresh the real state.
+
+Starting while the API is unreachable creates a **local timer** with the same id the server would get. If the start did reach the server, the next refresh adopts the server timer. Otherwise, stopping converts each running stretch into a manual time entry through the sync queue, which preserves exact times and excludes pauses. A server timer started on another device is reported ("A timer is running on another device") and never replaced silently.
+
+## Missing backend contracts
+
+These are needed for the remaining product scope. The app does not fake them; where a local-only fallback exists, the UI says so.
+
+| Need | Proposed contract | Current mobile behaviour |
+| --- | --- | --- |
+| Client timestamps for timer commands | `clientTimestamp` on `TimerStart` / `TimerCommand`, accepted within a bounded skew | Offline timers become manual entries; queued commands record the time the server receives them (explained in the timer screen) |
+| Planner / calendar items | `PlannerItem { id, title, notes, start (DateTimeOffset), durationMinutes, projectId?, categoryId?, color?, completed, recurrenceRuleId? }` + sync entity type `PlannerItem` | Stored on device per account (`planner_items`), labelled "stored on this device" |
+| Recurrence | RFC 5545-style rule entity with server-side occurrence expansion and exception records ("this", "this and following", "all") | Not implemented (no client-side algorithm to avoid diverging occurrences) |
+| Time budgets | `TimeBudget { categoryId/projectId, period, targetSeconds, customRange? }` + `GET /analytics/budgets?from&to` | Not implemented |
+| Custom trackers | `Tracker`, `TrackerField` (type, unit, min/max, precision, options, schemaVersion), `TrackerEntry { values }`, templates; all as sync entity types | Not implemented |
+| Goals and streaks | `Goal { source, kind: min/max/exact/range, period, target }` + `GET /goals/{id}/periods` computed on the server | Not implemented |
+| Analytics | `GET /analytics/time?from&to&groupBy&tz` (totals, by project/category/hour, previous-period comparison) | Computed on device from synced time entries and labelled as such |
+| Charts, formulas, dashboards | `ChartDefinition`, `Formula` (safe AST), `Dashboard { widgets[] }` as sync entities; `POST /charts/preview` | Today layout is stored per account on the device; no chart builder or formula engine |
+| Preferences | `theme`, `timeFormat`, `quietHours` on `UserSettings` | Theme/time format stored on the device; language, time zone and week start already sync via `PUT /users/me` |
+| Push notifications | `POST /devices/push-token`, reminder entities, delivery de-duplication key | Not implemented |
+| Subscriptions | `GET /subscription` (entitlements validated server-side, RevenueCat webhook) | Not implemented; no premium UI is shown |
+| Export | Optional `POST /exports` job for server-side full exports | Device-side JSON/CSV export of the synced copy |
+| OpenAPI | Swagger is served only in Development; publishing `swagger.json` per release would allow generated types | Types maintained by hand from the DTO sources |

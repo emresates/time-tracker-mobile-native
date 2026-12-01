@@ -15,14 +15,23 @@ export function formatTime(value: Date | string | number) {
   return new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit', hour12: !uses24h() }).format(toDate(value));
 }
 
+/**
+ * Reference date for wall-clock labels. Must be a current date: historical dates can carry a different UTC offset
+ * (e.g. Türkiye was UTC+2 in 2000), and Date construction and Intl formatting may resolve it differently.
+ */
+function todayAt(hour: number, minute: number) {
+  const date = new Date();
+  date.setHours(hour, minute, 0, 0);
+  return date;
+}
+
 /** "09:00" style label for a minute offset within a day. */
 export function formatMinuteOfDay(minute: number) {
-  const date = new Date(2000, 0, 1, Math.floor(minute / 60), minute % 60);
-  return formatTime(date);
+  return formatTime(todayAt(Math.floor(minute / 60) % 24, Math.round(minute % 60)));
 }
 
 export function formatHourLabel(hour: number) {
-  const date = new Date(2000, 0, 1, hour, 0);
+  const date = todayAt(hour, 0);
   return new Intl.DateTimeFormat(currentLocale(), uses24h() ? { hour: '2-digit', minute: '2-digit', hour12: false } : { hour: 'numeric', hour12: true }).format(date);
 }
 

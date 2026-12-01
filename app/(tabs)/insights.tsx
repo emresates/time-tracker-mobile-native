@@ -1,56 +1,215 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { useEntries, useProjects } from '../../src/features/data';
-import { Block, Hero, Pill } from '../../src/features/dashboard/components';
-import { shiftDay, shortDuration } from '../../src/features/dashboard/dates';
-import { projectBreakdown, recordedOn } from '../../src/features/dashboard/metrics';
-import { Copy, Feedback, Screen, usePalette } from '../../src/features/ui';
+import { addDays, addMonths, startOfDay } from 'date-fns';
+import { useRouter } from 'expo-router';
+import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import { BarChart } from '@/components/charts/BarChart';
+import { DonutChart, foldSlices } from '@/components/charts/Distribution';
+import { HourHeatmap } from '@/components/charts/Heatmap';
+import {
+  AppButton, AppEmptyState, AppIconButton, AppListGroup, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
+  SkeletonList, StatCard, StatRow, TrendIndicator,
+} from '@/components/ui';
+import { breakdown, change, hourlyMatrix, secondsByTask, totalIn } from '@/features/analytics/metrics';
+import { useTasks, useTimeEntries } from '@/features/data/hooks';
+import { useLookups, useWeekStart } from '@/features/data/lookups';
+import { usePlannerItems } from '@/features/planner/repository';
+import { useTheme } from '@/theme/ThemeProvider';
+import { dayKey, daysBetween, periodRange, shiftPeriod } from '@/utils/dates';
+import { formatDate, formatDuration, formatHours, formatPercent } from '@/utils/format';
+
+type InsightPeriod = 'week' | 'month' | 'year';
+type GroupBy = 'project' | 'category';
 
 export default function Insights() {
-  const p = usePalette();
-  const [period, setPeriod] = useState(7);
-  const end = shiftDay(new Date(), 1);
-  const start = shiftDay(end, -period);
-  const entries = useEntries(start.toISOString(), end.toISOString());
-  const projects = useProjects();
-  const items = entries.data ?? [];
-  const daily = Array.from({ length: period }, (_, index) => {
-    const date = shiftDay(start, index);
-    return { date, seconds: recordedOn(items, date, shiftDay(date, 1)) };
-  });
-  const max = Math.max(1, ...daily.map(day => day.seconds));
-  const breakdown = projectBreakdown(items, start, end);
+  const { t } = useTranslation();
+  const router = useRouter();
+  const theme = useTheme();
+  const weekStartsOn = useWeekStart();
+  const lookups = useLookups();
+  const [period, setPeriod] = useState<InsightPeriod>('week');
+  const [anchor, setAnchor] = useState(() => new Date());
+  const [groupBy, setGroupBy] = useState<GroupBy>('project');
+  const range = useMemo(() => periodRange(period, anchor, weekStartsOn), [period, anchor, weekStartsOn]);
+  const previous = useMemo(() => periodRange(period, shiftPeriod(period, anchor, -1), weekStartsOn), [period, anchor, weekStartsOn]);
+  const entries = useTimeEntries({ from: previous.start, until: range.end });
+  const plans = usePlannerItems(dayKey(range.start), dayKey(addDays(range.end, -1)));
+  const tasks = useTasks();
+  const allEntries = useTimeEntries();
 
-  return <Screen title="Analiz">
-    <View accessibilityRole="toolbar" style={{ flexDirection: 'row', gap: 8 }}>
-      {[7, 30].map(days => <Pill key={days} text={`Son ${days} gün`} selected={period === days} onPress={() => setPeriod(days)} />)}
+  const data = useMemo(() => entries.data ?? [], [entries.data]);
+  const taskList = tasks.data;
+  const allEntryList = allEntries.data;
+  const now = new Date();
+  const total = totalIn(data, range.start, range.end);
+  const previousTotal = totalIn(data, previous.start, previous.end);
+  const elapsedEnd = now < range.end ? addDays(startOfDay(now), 1) : range.end;
+  // Period-to-date comparison: a half-finished week is compared with the same span of the previous week.
+  const elapsedSpan = Math.min(range.end.getTime(), elapsedEnd.getTime()) - range.start.getTime();
+  const previousToDate = totalIn(data, previous.start, new Date(Math.min(previous.end.getTime(), previous.start.getTime() + elapsedSpan)));
+  const days = daysBetween(range.start, elapsedEnd > range.start ? elapsedEnd : range.end);
+
+  // Buckets: days for week/month, months for year.
+  const buckets = useMemo(() => {
+    if (period === 'year') {
+      return Array.from({ length: 12 }, (_, index) => {
+        const start = addMonths(range.start, index);
+        return { start, end: addMonths(start, 1), label: formatDate(start, 'monthYear').slice(0, 3) };
+      });
+    }
+    return daysBetween(range.start, range.end).map(day => ({
+      start: day, end: addDays(day, 1), label: period === 'week' ? formatDate(day, 'weekdayShort').slice(0, 3) : String(day.getDate()),
+    }));
+  }, [period, range]);
+  const series = buckets.map(bucket => (bucket.start > now ? null : totalIn(data, bucket.start, bucket.end)));
+  const activeDays = days.filter(day => totalIn(data, day, addDays(day, 1)) > 0).length;
+  const average = days.length ? total / days.length : 0;
+  const best = buckets.reduce<{ label: string; start: Date; seconds: number } | null>((top, bucket, index) => {
+    const seconds = series[index] ?? 0;
+    return seconds > (top?.seconds ?? 0) ? { label: bucket.label, start: bucket.start, seconds } : top;
+  }, null);
+
+  const slices = useMemo(() => {
+    const parts = breakdown(data, range.start, range.end, entry => (groupBy === 'project' ? entry.activity.projectId : entry.activity.categoryId) ?? null);
+    return foldSlices(parts.map(part => {
+      const entity = part.key ? (groupBy === 'project' ? lookups.projects.get(part.key) : lookups.categories.get(part.key)) : undefined;
+      return {
+        key: part.key ?? 'none',
+        label: entity?.data.name ?? (groupBy === 'project' ? t('insights.noProject') : t('insights.noCategory')),
+        value: part.seconds,
+        color: entity ? theme.entityColor(entity.data.color) : theme.chartOther,
+      };
+    }), t('charts.other'), theme.chartOther);
+  }, [data, range, groupBy, lookups, t, theme]);
+  const topProject = useMemo(() => breakdown(data, range.start, range.end, entry => entry.activity.projectId ?? null).find(part => part.key), [data, range]);
+
+  const matrix = useMemo(() => hourlyMatrix(data, range.start, range.end), [data, range]);
+  const weekdayOrder = Array.from({ length: 7 }, (_, index) => (weekStartsOn + index) % 7);
+  const weekdayLabels = weekdayOrder.map(day => formatDate(new Date(2024, 0, 7 + day), 'weekdayShort').slice(0, 2));
+
+  const planned = period === 'year' ? null : buckets.map(bucket => {
+    const key = dayKey(bucket.start);
+    const minutes = (plans.data ?? []).filter(item => item.date === key).reduce((sum, item) => sum + item.durationMinutes, 0);
+    return minutes * 60;
+  });
+  const hasPlans = !!planned?.some(value => value > 0);
+
+  const estimates = useMemo(() => {
+    const actual = secondsByTask(allEntryList ?? []);
+    return (taskList ?? []).filter(task => task.data.estimatedDurationSeconds && actual.get(task.id))
+      .map(task => ({ task, estimate: task.data.estimatedDurationSeconds!, actual: actual.get(task.id)! }))
+      .sort((a, b) => Math.abs(b.actual - b.estimate) - Math.abs(a.actual - a.estimate)).slice(0, 5);
+  }, [taskList, allEntryList]);
+
+  const label = period === 'year' ? String(range.start.getFullYear()) : period === 'month' ? formatDate(range.start, 'monthYear')
+    : `${formatDate(range.start, 'dayMonth')} – ${formatDate(addDays(range.end, -1), 'dayMonth')}`;
+  const hours = (value: number) => formatHours(value);
+
+  return (
+    <AppScreen large title={t('tabs.insights')}>
+      <AppSegmentedControl value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); }} options={[
+        { value: 'week', label: t('periods.week') }, { value: 'month', label: t('periods.month') }, { value: 'year', label: t('periods.year') },
+      ]} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -10 }}>
+        <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} />
+        <AppText variant="headline" align="center" style={{ flex: 1 }}>{label}</AppText>
+        <AppIconButton icon={ChevronRight} label={t('calendar.next')} disabled={range.end > now} onPress={() => setAnchor(shiftPeriod(period, anchor, 1))} />
+      </View>
+
+      {entries.isPending ? <SkeletonList rows={4} /> : total === 0 && previousTotal === 0 ? (
+        <AppEmptyState icon={BarChart3} title={t('insights.emptyTitle')} message={t('insights.emptyBody')}
+          action={<AppButton label={t('timer.startNew')} onPress={() => router.push('/timer/start')} />} />
+      ) : (
+        <>
+          <StatRow>
+            <StatCard label={t('insights.total')} value={formatDuration(total, { compact: true })}
+              trend={<TrendIndicator change={change(total, previousToDate)} />} detail={t('insights.vsPrevious')} />
+            <StatCard label={t('insights.dailyAverage')} value={formatDuration(average, { compact: true })}
+              detail={t('insights.activeDays', { count: activeDays, total: days.length })} />
+          </StatRow>
+          <AppListGroup>
+            <ListStat label={period === 'year' ? t('insights.mostActiveMonth') : t('insights.mostActiveDay')}
+              value={best ? `${period === 'year' ? formatDate(best.start, 'monthYear') : formatDate(best.start, 'long')} · ${formatDuration(best.seconds, { compact: true })}` : '—'} />
+            <ListStat label={t('insights.mostActiveProject')}
+              value={topProject?.key ? `${lookups.projects.get(topProject.key)?.data.name ?? '—'} · ${formatDuration(topProject.seconds, { compact: true })}` : '—'} />
+            <ListStat label={t('insights.previousPeriod')} value={formatDuration(previousTotal, { compact: true })} />
+          </AppListGroup>
+
+          <ScreenSection title={period === 'year' ? t('insights.byMonth') : t('insights.byDay')}>
+            <BarChart labels={buckets.map(bucket => bucket.label)} series={[{ key: 'tracked', label: t('insights.tracked'), color: theme.chart[0], values: series }]}
+              formatValue={value => formatDuration(value, { compact: true })} formatAxis={hours}
+              labelEvery={period === 'month' ? 5 : 1}
+              reference={average > 0 && period !== 'year' ? { value: average, label: t('insights.average') } : undefined}
+              summary={t('insights.chartSummary', { total: formatDuration(total), best: best ? best.label : '—' })} />
+          </ScreenSection>
+
+          {slices.length ? (
+            <ScreenSection title={t('insights.distribution')}>
+              <AppSegmentedControl value={groupBy} onChange={setGroupBy} options={[
+                { value: 'project', label: t('fields.project') }, { value: 'category', label: t('fields.category') },
+              ]} />
+              <DonutChart slices={slices} formatValue={value => formatDuration(value, { compact: true })} centerLabel={t('insights.total')}
+                centerValue={formatDuration(total, { compact: true })}
+                summary={t('charts.distributionSummary', { items: slices.map(slice => `${slice.label} ${formatPercent(slice.value / Math.max(1, total))}`).join(', ') })} />
+            </ScreenSection>
+          ) : null}
+
+          {total > 0 ? (
+            <ScreenSection title={t('insights.hourly')}>
+              <HourHeatmap rows={weekdayOrder.map(day => matrix[day])} rowLabels={weekdayLabels} color={theme.chart[0]}
+                formatValue={value => formatDuration(value, { compact: true })} summary={t('insights.hourlySummary')} />
+            </ScreenSection>
+          ) : null}
+
+          {planned && hasPlans ? (
+            <ScreenSection title={t('insights.plannedVsActual')}>
+              <BarChart labels={buckets.map(bucket => bucket.label)} labelEvery={period === 'month' ? 5 : 1}
+                series={[
+                  { key: 'planned', label: t('insights.planned'), color: theme.chart[6], values: planned },
+                  { key: 'actual', label: t('insights.tracked'), color: theme.chart[0], values: series },
+                ]}
+                formatValue={value => formatDuration(value, { compact: true })} formatAxis={hours}
+                summary={t('insights.plannedSummary', {
+                  planned: formatDuration(planned.reduce((sum, value) => sum + value, 0)), actual: formatDuration(total),
+                })} />
+            </ScreenSection>
+          ) : null}
+
+          {estimates.length ? (
+            <ScreenSection title={t('insights.estimates')}>
+              <AppListGroup>
+                {estimates.map(item => (
+                  <View key={item.task.id} style={{ padding: 14, gap: 6 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <AppText numberOfLines={1} style={{ flex: 1 }}>{item.task.data.title}</AppText>
+                      <AppText variant="footnote" weight="semibold" tone={item.actual > item.estimate ? 'error' : 'success'} tabular>
+                        {item.actual > item.estimate ? '+' : '−'}{formatDuration(Math.abs(item.actual - item.estimate), { compact: true })}
+                      </AppText>
+                    </View>
+                    <AppProgressBar progress={item.actual / item.estimate} color={item.actual > item.estimate ? theme.colors.error : theme.chart[0]}
+                      label={t('insights.estimateRow', { actual: formatDuration(item.actual), estimate: formatDuration(item.estimate) })} />
+                    <AppText variant="caption" tone="secondary" tabular>
+                      {t('insights.estimateRow', { actual: formatDuration(item.actual, { compact: true }), estimate: formatDuration(item.estimate, { compact: true }) })}
+                    </AppText>
+                  </View>
+                ))}
+              </AppListGroup>
+            </ScreenSection>
+          ) : null}
+
+          <AppText variant="caption" tone="tertiary">{t('insights.localNote')}</AppText>
+        </>
+      )}
+    </AppScreen>
+  );
+}
+
+function ListStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View accessible accessibilityLabel={`${label}, ${value}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}>
+      <AppText tone="secondary">{label}</AppText>
+      <AppText weight="semibold" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>{value}</AppText>
     </View>
-    <Feedback busy={entries.isPending} error={entries.error} />
-    {entries.data && <>
-      <Hero label="Toplam kaydedilen zaman" value={shortDuration(recordedOn(items, start, end))}
-        detail={`${daily.filter(day => day.seconds > 0).length} aktif gün · ${items.length} kayıt`} />
-      <Block title="Günlük dağılım">
-        {items.length === 0 ? <Copy muted>Bu dönem için zaman kaydı bulunamadı.</Copy> : <>
-          <View style={{ height: 134, flexDirection: 'row', alignItems: 'flex-end', gap: period === 7 ? 10 : 3, borderBottomWidth: 1, borderColor: p.border }}>
-            {daily.map(({ date, seconds }) => <View key={date.getTime()} accessible
-              accessibilityLabel={`${date.toLocaleDateString('tr-TR')}, ${shortDuration(seconds)}`}
-              style={{ flex: 1, height: Math.max(2, seconds / max * 125), borderTopLeftRadius: 4,
-                borderTopRightRadius: 4, backgroundColor: seconds > 0 ? p.accent : p.border }} />)}
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Copy muted>{start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</Copy>
-            <Copy muted>{shiftDay(end, -1).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</Copy>
-          </View>
-        </>}
-      </Block>
-      {breakdown.length > 0 && <Block title="Projeye göre">
-        {breakdown.map(([id, seconds]) => <View key={id ?? 'unassigned'} style={{
-          flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderColor: p.border,
-        }}>
-          <Text style={{ flex: 1, color: p.text, fontWeight: '700' }}>{id ? projects.data?.find(project => project.id === id)?.data.name ?? 'Proje' : 'Projesiz kayıtlar'}</Text>
-          <Copy muted>{shortDuration(seconds)}</Copy>
-        </View>)}
-      </Block>}
-    </>}
-  </Screen>;
+  );
 }

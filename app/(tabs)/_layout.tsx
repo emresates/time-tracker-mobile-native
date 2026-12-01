@@ -1,47 +1,64 @@
-import { useQuery } from '@tanstack/react-query';
-import { Tabs, useRouter } from 'expo-router';
-import { CalendarDays, ChartNoAxesColumn, House, Timer, UserRound } from 'lucide-react-native';
-import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRefreshOnForeground } from '../../src/features/data';
-import { synchronize } from '../../src/services/cache';
-import { MiniTimer } from '../../src/features/timer';
-import { Copy, usePalette } from '../../src/features/ui';
+import { Tabs } from 'expo-router';
+import { CalendarDays, ChartNoAxesColumn, House, type LucideIcon, Timer, UserRound } from 'lucide-react-native';
+import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText } from '@/components/ui';
+import { MiniTimer } from '@/features/timer/components';
+import { useTheme } from '@/theme/ThemeProvider';
+import { haptics } from '@/utils/haptics';
 
-const icons: Record<string, typeof House> = { index: House, planner: CalendarDays, track: Timer, insights: ChartNoAxesColumn, profile: UserRound };
+type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
+
+const icons: Record<string, LucideIcon> = { index: House, planner: CalendarDays, track: Timer, insights: ChartNoAxesColumn, profile: UserRound };
+
+/** Tab bar with the global mini timer docked above it, so the active timer is reachable from every tab. */
+function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ backgroundColor: 'transparent' }}>
+      <MiniTimer />
+      <View accessibilityRole="tablist" style={{
+        flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border,
+        paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6,
+      }}>
+        {state.routes.map((route, index) => {
+          const options = descriptors[route.key].options;
+          const focused = state.index === index;
+          const Icon = icons[route.name] ?? House;
+          const label = typeof options.title === 'string' ? options.title : route.name;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={label}
+              onPress={() => { if (!focused) { haptics.selection(); navigateToTab(route.key); } }}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 48 }}>
+              <Icon size={22} color={focused ? colors.primary : colors.textTertiary} strokeWidth={focused ? 2.3 : 1.8} />
+              <AppText variant="caption" color={focused ? colors.primary : colors.textSecondary} weight={focused ? 'semibold' : 'medium'} numberOfLines={1}>
+                {label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 export default function TabsLayout() {
-  const p = usePalette();
-  const router = useRouter();
-  useRefreshOnForeground();
-  const cache = useQuery({ queryKey: ['sync'], queryFn: async () => { await synchronize(); return true; }, refetchInterval: 60_000 });
+  const { t } = useTranslation();
+  const { colors } = useTheme();
   return (
-    <View style={{ flex: 1 }}>
-      <MiniTimer open={() => router.navigate('/track')} />
-      <Tabs screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: p.accent,
-        tabBarInactiveTintColor: p.muted,
-        tabBarIcon: ({ color, focused }) => {
-          const Icon = icons[route.name];
-          return Icon ? <View style={{ borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3,
-            backgroundColor: focused ? p.soft : 'transparent' }}>
-            <Icon color={color} size={21} strokeWidth={focused ? 2.5 : 1.8} />
-          </View> : null;
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
-        tabBarStyle: { backgroundColor: p.surface, borderTopColor: p.border },
-      })}>
-        <Tabs.Screen name="index" options={{ title: 'Bugün' }} />
-        <Tabs.Screen name="planner" options={{ title: 'Planla' }} />
-        <Tabs.Screen name="projects" options={{ href: null }} />
-        <Tabs.Screen name="track" options={{ title: 'Takip' }} />
-        <Tabs.Screen name="insights" options={{ title: 'Analiz' }} />
-        <Tabs.Screen name="profile" options={{ title: 'Profil' }} />
-      </Tabs>
-      {cache.isError && <SafeAreaView edges={['bottom']} style={{ backgroundColor: p.surface, paddingHorizontal: 16 }}>
-        <Copy muted>Çevrimdışı kopya güncellenemedi.</Copy>
-      </SafeAreaView>}
-    </View>
+    <Tabs tabBar={props => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
+      <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
+      <Tabs.Screen name="planner" options={{ title: t('tabs.planner') }} />
+      <Tabs.Screen name="track" options={{ title: t('tabs.track') }} />
+      <Tabs.Screen name="insights" options={{ title: t('tabs.insights') }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
+    </Tabs>
   );
 }

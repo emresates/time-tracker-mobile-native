@@ -56,16 +56,20 @@ export const palettes = { light, dark };
 export type Colors = typeof light;
 
 /**
- * Categorical palette shared by charts, projects and categories.
- * Each entry has a tone that reads on light and dark surfaces.
+ * Categorical palette shared by charts, projects and categories, in fixed slot order.
+ * Validated with the dataviz palette validator against the app surfaces (#FFFFFF light, #181B24 dark):
+ * lightness band, chroma floor, adjacent CVD separation and normal-vision floor all pass. Some light-mode slots sit
+ * below 3:1 against white, so every chart also shows values as text (labels or a value list).
+ * There is no 9th hue: anything beyond eight series folds into "Other" (`chartOther`).
  */
 export const chartPalette: Record<ColorScheme, string[]> = {
-  light: ['#5267DF', '#3A9D78', '#D99A42', '#D75C66', '#3F95C4', '#9466C9', '#C9725A', '#5E8C3A', '#C4579A', '#6F7A8F'],
-  dark: ['#8998FF', '#65C39B', '#E6B66C', '#F08089', '#6CB8E2', '#B691E6', '#E39A82', '#8DBA67', '#E383BC', '#9BA3B4'],
+  light: ['#257DE0', '#F47230', '#00B894', '#F2A600', '#EE7FAC', '#008A17', '#6A4CE2', '#EC4647'],
+  dark: ['#338CED', '#E76624', '#00A888', '#D28E05', '#E24D8B', '#0AAC23', '#9887EF', '#EB6263'],
 };
+export const chartOther: Record<ColorScheme, string> = { light: '#A1A8B5', dark: '#6B7385' };
 
-/** Stored identifiers for user-chosen colors. Values are stable across themes. */
-export const entityColors = ['indigo', 'green', 'amber', 'rose', 'sky', 'violet', 'clay', 'olive', 'pink', 'slate'] as const;
+/** Stored identifiers for user-chosen colors (one per palette slot). Values are stable across themes. */
+export const entityColors = ['blue', 'orange', 'aqua', 'yellow', 'magenta', 'green', 'violet', 'red'] as const;
 export type EntityColor = (typeof entityColors)[number];
 
 export function resolveEntityColor(value: string | null | undefined, scheme: ColorScheme, fallbackIndex = 0) {
