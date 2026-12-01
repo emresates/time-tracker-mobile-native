@@ -1,7 +1,7 @@
 import { addDays, addMonths, startOfDay } from 'date-fns';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { BarChart } from '@/components/charts/BarChart';
@@ -11,6 +11,7 @@ import {
   AppButton, AppEmptyState, AppIconButton, AppListGroup, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
   SkeletonList, StatCard, StatRow, TrendIndicator,
 } from '@/components/ui';
+import { markTourStep } from '@/features/help/tour';
 import { breakdown, change, hourlyMatrix, totalIn } from '@/features/analytics/metrics';
 import { useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
@@ -108,6 +109,9 @@ export default function Insights() {
   const label = period === 'year' ? String(range.start.getFullYear()) : period === 'month' ? formatDate(range.start, 'monthYear')
     : `${formatDate(range.start, 'dayMonth')} – ${formatDate(addDays(range.end, -1), 'dayMonth')}`;
   const hours = (value: number) => formatHours(value);
+
+  // Visiting Insights is the tour's "look at your insights" step.
+  useFocusEffect(useCallback(() => { markTourStep('insights'); }, []));
 
   return (
     <AppScreen large title={t('tabs.insights')}>

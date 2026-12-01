@@ -7,6 +7,7 @@ import {
   AppButton, AppListGroup, AppListItem, AppNumberStepper, AppScreen, AppSegmentedControl, AppSwitch, AppText, ScreenSection,
 } from '@/components/ui';
 import { useTimeEntries } from '@/features/data/hooks';
+import { TourHint } from '@/features/help/components';
 import { useStartPomodoro } from '@/features/focus/components';
 import { POMODORO_TAG, savePomodoroConfig, usePomodoro, type PomodoroConfig } from '@/features/focus/pomodoro';
 import { parseTags } from '@/features/time-tracking/ActivityFields';
@@ -67,6 +68,7 @@ export default function PomodoroSetup() {
   return (
     <AppScreen back="close" title={t('focus.pomodoro')}
       footer={<AppButton label={t('focus.startPomodoro')} icon={Play} size="lg" loading={starting} fullWidth onPress={() => void go()} />}>
+      <TourHint step="pomodoro" />
       <AppText tone="secondary">{t('focus.intro')}</AppText>
       <ScreenSection title={t('focus.rhythm')}>
         <AppSegmentedControl<Preset> value={preset} onChange={value => {

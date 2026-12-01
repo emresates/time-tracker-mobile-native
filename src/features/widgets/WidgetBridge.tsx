@@ -19,7 +19,6 @@ import { listEntities, listTimeEntries, onEntitiesChanged } from '@/services/dat
 import { resolveEntityColor } from '@/theme/tokens';
 import { weekStartIndex } from '@/utils/dates';
 import { formatClock, formatDate, formatDuration, formatMinuteOfDay } from '@/utils/format';
-import { addUserInteractionListener } from 'expo-widgets';
 import { buildWidgetTimeline, pendingWidgetCommands, type TimerInput, type TodayWidgetProps, type WidgetColor, type WidgetInput } from './snapshot';
 
 /** The widget module exists only in development/production iOS builds (not in Expo Go or on Android). */
@@ -33,6 +32,18 @@ function loadWidget(): Widget<TodayWidgetProps> | null {
   }
 }
 let widget: Widget<TodayWidgetProps> | null | undefined;
+
+/** Same guard as the widget: importing expo-widgets eagerly crashes where its native module is missing. */
+function onWidgetInteraction(listener: () => void): { remove: () => void } | undefined {
+  if (!getWidget()) return undefined;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { addUserInteractionListener } = require('expo-widgets') as typeof import('expo-widgets');
+    return addUserInteractionListener(listener);
+  } catch {
+    return undefined;
+  }
+}
 const getWidget = () => (widget === undefined ? (widget = loadWidget()) : widget);
 
 const brand: WidgetColor = ['#4F63D9', '#8998FF'];
@@ -225,8 +236,7 @@ export function WidgetBridge() {
     const stopTimer = useTimerStore.subscribe((state, previous) => { if (state.snapshot !== previous.snapshot) schedule(300); });
     const appState = AppState.addEventListener('change', state => { if (state !== 'unknown') schedule(0); });
     // Delivered only when the widget's button ran while this process was alive; otherwise commands wait in the timeline.
-    let interaction: { remove: () => void } | undefined;
-    try { interaction = addUserInteractionListener(() => schedule(0)); } catch { /* not available */ }
+    const interaction = onWidgetInteraction(() => schedule(0));
     return () => {
       if (debounce) clearTimeout(debounce);
       stopEntities(); stopPomodoro(); stopTimer(); appState.remove(); interaction?.remove();

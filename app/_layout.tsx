@@ -14,6 +14,7 @@ import { TimerLiveActivity } from '@/features/timer/TimerLiveActivity';
 import { PomodoroDriver } from '@/features/focus/PomodoroDriver';
 import { NotificationDriver } from '@/features/notifications/NotificationDriver';
 import { WidgetBridge } from '@/features/widgets/WidgetBridge';
+import { TourWatcher } from '@/features/help/components';
 import { applyLanguage } from '@/locales/i18n';
 import { bootLocal, prepareAccount } from '@/providers/boot';
 import { useSession } from '@/services/api/session';
@@ -117,6 +118,9 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="settings/sync" />
           <Stack.Screen name="settings/notifications" />
           <Stack.Screen name="settings/about" />
+          <Stack.Screen name="help/index" />
+          <Stack.Screen name="help/[id]" />
+          <Stack.Screen name="help/tour" />
         </Stack.Protected>
         {/* Email links must open whether or not the user is signed in. */}
         <Stack.Screen name="verify-email" />
@@ -127,6 +131,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
       {signedIn && onboarded ? <PomodoroDriver /> : null}
       {signedIn && onboarded ? <NotificationDriver /> : null}
       {signedIn && onboarded ? <WidgetBridge /> : null}
+      {signedIn && onboarded ? <TourWatcher /> : null}
     </QueryClientProvider>
   );
 }

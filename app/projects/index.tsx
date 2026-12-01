@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import {
   AppButton, AppEmptyState, AppErrorState, AppIconButton, AppListGroup, AppScreen, AppSearchBar, AppSegmentedControl, SkeletonList,
 } from '@/components/ui';
+import { TourHint } from '@/features/help/components';
 import { ProjectRow } from '@/features/projects/ProjectRow';
 import { emptyStats, useProjectStats } from '@/features/projects/stats';
 import { OfflineBanner } from '@/features/synchronization/SyncIndicator';
@@ -33,6 +34,7 @@ export default function ProjectsScreen() {
         </>
       )}>
       <OfflineBanner />
+      <TourHint step="project" />
       <AppSegmentedControl value={filter} onChange={setFilter} options={[
         { value: 'active', label: t('projects.filters.active') },
         { value: 'completed', label: t('projects.filters.completed') },

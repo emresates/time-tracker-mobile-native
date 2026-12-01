@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppButton, AppListGroup, AppListItem, AppScreen, ColorDot } from '@/components/ui';
 import { useTimeEntries } from '@/features/data/hooks';
+import { TourHint } from '@/features/help/components';
 import { useLookups } from '@/features/data/lookups';
 import { parseTags } from '@/features/time-tracking/ActivityFields';
 import { QuickActivityFields, useQuickActivity } from '@/features/time-tracking/QuickActivityFields';
@@ -49,6 +50,7 @@ export default function StartTimer() {
     <AppScreen back="close" title={t('timer.startNew')}
       footer={<AppButton label={t('timer.start')} icon={Play} size="lg" loading={busy} fullWidth
         onPress={() => void go({ ...activity, description: activity.description?.trim() || null, tags: parseTags(tagsText) })} />}>
+      <TourHint step="timer" />
       <QuickActivityFields value={activity} onChange={setActivity} tagsText={tagsText} onTagsText={setTagsText} />
       {recent.length ? (
         <AppListGroup header={t('timer.recent')}>

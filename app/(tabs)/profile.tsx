@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, Info, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
+import { Bell, Compass, Info, LifeBuoy, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
@@ -8,6 +8,7 @@ import {
 } from '@/components/ui';
 import { logout, pendingChangeCount } from '@/features/auth/account';
 import { useEntryTotals, useProfile, useProjects } from '@/features/data/hooks';
+import { useTourProgress } from '@/features/help/tour';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSync } from '@/services/sync/engine';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -23,6 +24,7 @@ export default function Profile() {
   const projects = useProjects();
   const indicator = useSyncIndicator();
   const pending = useSync(state => state.pending);
+  const tour = useTourProgress();
   const [signingOut, setSigningOut] = useState(false);
   const user = profile.data;
   const totalTracked = totals.data?.seconds ?? 0;
@@ -68,6 +70,12 @@ export default function Profile() {
         <AppListItem icon={RefreshCw} iconColor={colors.primary} title={t('settings.sync.title')}
           value={indicator === 'pending' ? t('sync.status.pendingCount', { count: pending }) : t(`sync.status.${indicator}`)}
           onPress={() => router.push('/settings/sync')} />
+      </AppListGroup>
+      <AppListGroup header={t('help.menu')}>
+        <AppListItem icon={LifeBuoy} iconColor={colors.primary} title={t('help.title')} onPress={() => router.push('/help')} />
+        <AppListItem icon={Compass} iconColor={colors.primary} title={t('help.tour.title')}
+          value={tour.ready ? (tour.complete ? t('help.tour.done') : t('help.tour.progress', { done: tour.done, total: tour.total })) : undefined}
+          onPress={() => router.push('/help/tour')} />
       </AppListGroup>
       <AppListGroup header={t('profile.account')}>
         <AppListItem icon={ShieldCheck} iconColor={colors.primary} title={t('settings.account.title')} onPress={() => router.push('/settings/account')} />

@@ -16,6 +16,7 @@ import { useTodayLayout, type TodayWidget } from '@/features/dashboard/layout';
 import { useProfile, useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
+import { TourCard } from '@/features/help/components';
 import { OfflineBanner, SyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { TaskRow } from '@/features/tasks/TaskRow';
 import { useSecondTick, useStartTimer } from '@/features/timer/components';
@@ -209,6 +210,7 @@ export default function Today() {
           {t('calendar.backToToday')}
         </AppText>
       ) : null}
+      {isToday ? <TourCard /> : null}
       {layout.widgets.filter(widget => widget.visible).map(widget => <View key={widget.id}>{sections[widget.id]}</View>)}
       {layout.widgets.every(widget => !widget.visible) ? (
         <AppEmptyState icon={ClipboardList} title={t('today.allHidden')} message={t('today.allHiddenBody')} />

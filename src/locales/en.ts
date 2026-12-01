@@ -147,6 +147,27 @@ export const en = {
       weeklyGeneric: 'Your weekly report is ready. Tap to see it.',
     },
   },
+  help: {
+    menu: 'Help', title: 'Help center', search: 'Search help', noResults: 'No results', noResultsBody: 'Try different words.',
+    tryIt: 'Try it now', related: 'Related topics',
+    tour: {
+      title: 'Getting started tour', subtitle: 'Get to know LifeTracker on its real screens, step by step. Each step ticks itself off when you do it.',
+      progress: '{{done}}/{{total}} steps', show: 'Show me', done: 'Done', restart: 'Restart the tour', hideOnToday: 'Hide on Today',
+      showOnToday: 'Show on Today', complete: 'You finished the tour', completeBody: 'You now know the basics of LifeTracker. If you get stuck, the help center is here.',
+      stepDone: 'Step done: {{step}}', next: 'Next step', hint: 'Tour · {{step}}', closeHint: 'Close hint',
+      dismissed: 'You can reopen the tour from Profile > Help.', widgetDone: 'I added it', howTo: 'How to',
+      steps: {
+        timer: { title: 'Create your first entry', body: 'Start a timer and stop it when you are done. The time is saved as an entry.', hint: 'Pick a category and tap “Start timer” at the bottom.' },
+        plan: { title: 'Plan your day', body: 'Create a time block in the Planner.', hint: 'Tap an empty time, or plan a block with “+” at the top right.' },
+        pomodoro: { title: 'Try a Pomodoro', body: 'Work in focus rounds with breaks; breaks don’t count in your statistics.', hint: 'Pick a rhythm and tap “Start Pomodoro”. You can leave Focus mode any time.' },
+        project: { title: 'Create a project', body: 'Projects keep your tasks and their time together.', hint: 'Add a new project with “+” at the top right.' },
+        insights: { title: 'Look at your insights', body: 'See where your time goes with charts.', hint: 'Change the period and slide your finger over the charts.' },
+        notifications: { title: 'Turn on reminders', body: 'Hear about plans before they start and timers left running.', hint: 'Allow notifications and turn on the kinds you want.' },
+        widget: { title: 'Add the widget', body: 'See your day on the Home Screen and control the timer from the widget.', hint: 'Tap “I added it” once the widget is on your Home Screen.' },
+      },
+      timerStop: 'Tap “Stop and save” when you are ready; the time is saved and the step is done.',
+    },
+  },
   focus: {
     title: 'Focus mode', then: 'then {{phase}}', exit: 'Leave focus mode', pomodoro: 'Pomodoro', startPomodoro: 'Start a pomodoro', cardHint: 'Focus in timed rounds with breaks.',
     intro: 'Work in focused rounds with short breaks and a longer break after a few rounds. Focus time is saved as time entries tagged “pomodoro”.',

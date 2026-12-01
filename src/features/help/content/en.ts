@@ -1,0 +1,404 @@
+import type { HelpContent } from '../helpModel';
+
+export const helpEn: HelpContent = {
+  groups: {
+    start: 'Getting started',
+    track: 'Tracking time',
+    plan: 'Planning',
+    organize: 'Organizing',
+    insights: 'Insights',
+    alerts: 'Notifications and widget',
+    account: 'Account and data',
+  },
+  articles: [
+    {
+      id: 'overview', group: 'start', title: 'LifeTracker at a glance',
+      summary: 'What each tab is for and where to begin.',
+      sections: [
+        {
+          body: 'LifeTracker does three things: you plan your day, track your time and see where it goes. Everything is saved on this device first and syncs with your account when you are online.',
+        },
+        {
+          title: 'Tabs',
+          tips: [
+            'Today: your day’s summary, timer, timeline and tasks.',
+            'Planner: planned blocks in day, week, month and agenda views.',
+            'Track: projects, recent entries, your full history and categories.',
+            'Insights: charts, breakdowns and comparisons between periods.',
+            'Profile: settings, notifications, your account and this help center.',
+          ],
+        },
+        {
+          title: 'Your first 5 minutes',
+          steps: [
+            'On Today, tap “Start a timer”, pick a category and start.',
+            'Stop the timer when you are done; the time is saved as an entry.',
+            'Plan a block for tomorrow in the Planner.',
+            'Turn on reminders in Notifications.',
+          ],
+        },
+      ],
+      action: { label: 'Open the getting started tour', href: '/help/tour' },
+      related: ['today', 'timer', 'planner'],
+    },
+    {
+      id: 'today', group: 'start', title: 'The Today screen',
+      summary: 'Summary line, week strip, the “+” menu and customizing the screen.',
+      sections: [
+        {
+          title: 'What’s on the screen',
+          tips: [
+            'Week strip: tap another day to see it; dots mark days with entries or plans.',
+            'Summary line: time tracked today, completed plans and finished tasks.',
+            'Timer card: start with one tap; the clock icon on the right opens Pomodoro.',
+            'Timeline: newest entry first. “Show all” opens the rest.',
+            'Tasks: tasks that are due or in progress.',
+          ],
+        },
+        {
+          title: 'Adding something quickly',
+          steps: ['Tap “+” at the top right.', 'Choose a new task, plan a block or log time manually.'],
+        },
+        {
+          title: 'Customizing the screen',
+          steps: [
+            'Scroll to the bottom of Today and tap “Customize”.',
+            'Show or hide sections and reorder them with the arrows.',
+            '“Reset to default” brings back the original layout.',
+          ],
+          tips: ['The project breakdown is hidden by default; the same information is in Insights.'],
+        },
+      ],
+      related: ['timer', 'manual'],
+    },
+    {
+      id: 'timer', group: 'track', title: 'Tracking time with the timer',
+      summary: 'Start, pause, stop, and continue a recent activity with one tap.',
+      sections: [
+        {
+          title: 'Starting a timer',
+          steps: [
+            'On Today, tap “Start a timer”.',
+            'Optionally type what you are working on.',
+            'Pick a category. The one you used last is preselected.',
+            'Optionally pick a project and task with “Add project”, and tags with “Add tags”.',
+            'Tap “Start timer”.',
+          ],
+          tips: ['Tapping a row under “Recent activities” starts that activity right away.'],
+        },
+        {
+          title: 'While it runs',
+          tips: [
+            'Pause and Resume: paused time is not counted.',
+            'Stop: the time is saved as an entry. On the full-screen timer this button is “Stop and save”.',
+            'The expand icon on the card opens the timer full screen; you can switch to Focus mode from there.',
+            'On iPhone the timer shows on the Lock Screen and in the Dynamic Island.',
+          ],
+        },
+        {
+          title: 'Good to know',
+          tips: [
+            'One timer runs at a time. Starting a new one asks whether to stop the current one.',
+            'Starting a timer during a Pomodoro ends the Pomodoro; focus time so far is saved.',
+            'You can start and stop without internet; entries sync when you are back online.',
+            'Times of entries recorded by the timer are fixed; you can still change project, category, notes and tags.',
+          ],
+        },
+      ],
+      action: { label: 'Start a timer', href: '/timer/start' },
+      related: ['manual', 'pomodoro', 'categories'],
+    },
+    {
+      id: 'manual', group: 'track', title: 'Logging time manually and editing entries',
+      summary: 'Add time you forgot to track, edit and delete entries.',
+      sections: [
+        {
+          title: 'Adding time',
+          steps: [
+            'On Today, tap “+” and then “Log time manually”. The “+” on the Track tab does the same.',
+            'Pick the date, start and end time.',
+            'Add a category, project and note, then save.',
+          ],
+          tips: ['An entry can last up to 31 days and cannot end in the future.', 'You are warned if it overlaps another entry, but you can still save it.'],
+        },
+        {
+          title: 'Working with entries',
+          tips: [
+            'Tap an entry to edit it.',
+            'Swipe an entry right to restart the timer with the same activity.',
+            'Swipe it left for edit and delete.',
+            'In the history on the Track tab you can search and filter by project, category and source.',
+          ],
+        },
+      ],
+      action: { label: 'Log time', href: '/entries/edit' },
+      related: ['timer'],
+    },
+    {
+      id: 'pomodoro', group: 'track', title: 'Pomodoro and Focus mode',
+      summary: 'Focus in rounds with breaks; breaks don’t count in your statistics.',
+      sections: [
+        {
+          title: 'Starting a Pomodoro',
+          steps: [
+            'On Today, tap the clock icon to the right of the timer card.',
+            'Choose what to focus on: a category and optionally a project.',
+            'Pick a rhythm: 25/5, 50/10, 90/20 or your own.',
+            'Tap “Start Pomodoro”; Focus mode opens.',
+          ],
+        },
+        {
+          title: 'How it works',
+          tips: [
+            'Each focus round is saved as a regular entry tagged “pomodoro”. Breaks are not saved.',
+            'A long break comes after a set number of rounds.',
+            'Breaks and focus can start automatically; otherwise the next phase waits for you.',
+            'An alarm rings at the end of each phase, even when the app is closed.',
+            'Closing the app does not lose the session.',
+          ],
+        },
+        {
+          title: 'Focus mode',
+          tips: [
+            'The screen stays on and shows a large countdown.',
+            'Leave with the × at the top right or “Exit focus mode” at the bottom. The Pomodoro keeps running.',
+            'To silence notifications, turn on the iPhone’s Focus (Do Not Disturb) in Control Center.',
+          ],
+        },
+      ],
+      action: { label: 'Start a Pomodoro', href: '/pomodoro' },
+      related: ['timer', 'widgets'],
+    },
+    {
+      id: 'planner', group: 'plan', title: 'Planning your day',
+      summary: 'Create, move and resize blocks, and start a timer from a plan.',
+      sections: [
+        {
+          title: 'Creating a block',
+          steps: [
+            'Open the Planner tab and choose the Day view.',
+            'Tap an empty time, or use “+” at the top right.',
+            'Choose a title, time, duration and color; optionally link a project and category.',
+            'Save.',
+          ],
+        },
+        {
+          title: 'Working with blocks',
+          tips: [
+            'Press and hold a block, then drag to move it.',
+            'Drag its bottom edge to change the duration.',
+            'Mark a block done, or use the play icon to start a timer for it.',
+            'Week, Month and Agenda views show what you planned next to what you tracked.',
+          ],
+        },
+      ],
+      action: { label: 'Open the planner', href: '/planner' },
+      related: ['recurring', 'notifications'],
+    },
+    {
+      id: 'recurring', group: 'plan', title: 'Recurring activities',
+      summary: 'Daily, weekday, weekly or custom repeats, and changing a single day.',
+      sections: [
+        {
+          title: 'Creating a repeating block',
+          steps: [
+            'While creating or editing a block, tap “Repeat”.',
+            'Pick a preset, or “Custom…” to set the frequency, days and end.',
+            'Save.',
+          ],
+        },
+        {
+          title: 'Changing a single day',
+          body: 'When you edit or delete a recurring block you are asked where the change applies:',
+          tips: ['Only this: just that day.', 'This and following: from that day on.', 'All in series: every occurrence.'],
+        },
+        {
+          tips: ['Recurring blocks sync with your account and show on your other devices.', 'Reminders for recurring activities can be turned on or off separately in Notifications.'],
+        },
+      ],
+      action: { label: 'Plan a block', href: '/planner/edit' },
+      related: ['planner'],
+    },
+    {
+      id: 'projects', group: 'organize', title: 'Projects and tasks',
+      summary: 'Manage projects, tasks, subtasks and estimated vs actual time.',
+      sections: [
+        {
+          title: 'Creating a project',
+          steps: ['Tap “Projects” on the Track tab, or “All projects” on Today.', 'Add a new project at the top right; choose a name, color and icon.'],
+        },
+        {
+          title: 'Tasks',
+          tips: [
+            'Add tasks inside a project; give them a due date, priority and estimate.',
+            'Swipe a task right to complete it.',
+            'Tasks can have subtasks.',
+            'Due and in-progress tasks show on Today.',
+          ],
+        },
+        {
+          title: 'Tracking and progress',
+          tips: [
+            'Pick the project and task with “Add project” when starting a timer, and the time counts towards that task.',
+            'The project screen shows tracked time, progress and estimate vs actual.',
+            'Archive finished projects to hide them; their entries stay.',
+          ],
+        },
+      ],
+      action: { label: 'Open projects', href: '/projects' },
+      related: ['categories', 'timer'],
+    },
+    {
+      id: 'categories', group: 'organize', title: 'Categories',
+      summary: 'Group your time into areas like Work, Study or Fitness.',
+      sections: [
+        { body: 'Categories group your time independently of projects. They appear as chips when you start a timer and drive the breakdowns in Insights.' },
+        {
+          title: 'Adding a category',
+          steps: [
+            'On the start timer screen, tap the “Add category” chip. You can also add one from “Categories” on the Track tab.',
+            'Choose a name, color and icon and save. If you came from the timer screen, the new category is selected for you.',
+          ],
+        },
+        { tips: ['Your most used categories come first.', 'Archived categories are not offered for new entries but stay on old ones.'] },
+      ],
+      action: { label: 'Open categories', href: '/categories' },
+      related: ['projects', 'insights'],
+    },
+    {
+      id: 'insights', group: 'insights', title: 'Insights',
+      summary: 'Charts, breakdowns and comparisons with the previous period.',
+      sections: [
+        {
+          tips: [
+            'Choose a period at the top: week, month or year. Use the arrows to move between periods.',
+            'Total and daily average are compared with the same span of the previous period.',
+            'Slide your finger over the daily or monthly chart to inspect a value.',
+            'The breakdown shows your time by project and category.',
+            'The “When you work” heatmap shows activity by weekday and hour.',
+            '“Planned vs actual” compares your planned blocks with what you tracked.',
+          ],
+        },
+      ],
+      action: { label: 'Open Insights', href: '/insights' },
+      related: ['categories'],
+    },
+    {
+      id: 'notifications', group: 'alerts', title: 'Notifications and quiet hours',
+      summary: 'Reminders, summaries, quiet hours and time zone.',
+      sections: [
+        {
+          title: 'Turning them on',
+          steps: ['Go to Profile > Notifications.', 'If asked, tap “Allow”.', 'Turn on the kinds you want.'],
+        },
+        {
+          title: 'Kinds of notifications',
+          tips: [
+            'Before an activity: you choose how early (e.g. 10 min before).',
+            'When an activity starts: start the timer right from the notification.',
+            'Long-running timer: a warning for timers left running.',
+            'Pomodoro phase alarms.',
+            'Morning plan, daily summary and weekly report: you choose the time and day.',
+          ],
+        },
+        {
+          title: 'Quiet hours and time zone',
+          tips: [
+            'Notifications during quiet hours arrive silently and stay in Notification Center.',
+            'Times follow this device’s or your account’s time zone.',
+            'Everything is scheduled on this device, so reminders arrive offline too.',
+            'Use “Send a test notification” to check your setup.',
+          ],
+        },
+      ],
+      action: { label: 'Open notification settings', href: '/settings/notifications' },
+      related: ['planner', 'pomodoro'],
+    },
+    {
+      id: 'widgets', group: 'alerts', title: 'Home Screen widget and Live Activity',
+      summary: 'See your day on the Home Screen and control the timer without opening the app (iPhone).',
+      sections: [
+        {
+          title: 'Adding the widget',
+          steps: [
+            'Touch and hold an empty area of the Home Screen.',
+            'Tap “Edit” at the top left, then “Add Widget”.',
+            'Search for “LifeTracker” and pick small, medium or large.',
+            'Tap “Add Widget” and place it.',
+          ],
+        },
+        {
+          title: 'What the widget shows',
+          tips: [
+            'Time tracked today, your next plan and the running timer or Pomodoro.',
+            'Pause, resume, stop and skip a Pomodoro phase right on the widget.',
+            'Pomodoro phases advance on the widget even when the app is closed.',
+          ],
+        },
+        {
+          title: 'Live Activity and Dynamic Island',
+          body: 'While a timer or Pomodoro runs, it shows live on the Lock Screen and in the Dynamic Island. It updates when you open the app.',
+        },
+      ],
+      related: ['timer', 'pomodoro'],
+    },
+    {
+      id: 'sync', group: 'account', title: 'Sync and offline use',
+      summary: 'Where your data lives, what happens offline and how conflicts are resolved.',
+      sections: [
+        {
+          tips: [
+            'Every change is saved on this device first, then synced automatically.',
+            'The whole app works offline; changes are sent once you are back online.',
+            'The status pill at the top left of Today shows sync status; tap it for details.',
+            'Pull down on a screen to sync right away.',
+          ],
+        },
+        {
+          title: 'Conflicts',
+          body: 'If the same item was changed differently on two devices, nothing is overwritten automatically. In Profile > Data and sync > Needs attention you choose which version to keep.',
+        },
+        {
+          title: 'Before signing out',
+          body: 'If there are unsynced changes you are warned when signing out; signing out loses them. Get online and let sync finish first.',
+        },
+      ],
+      action: { label: 'Open data and sync', href: '/settings/sync' },
+      related: ['account'],
+    },
+    {
+      id: 'account', group: 'account', title: 'Account, devices and settings',
+      summary: 'Email verification, password, sessions, appearance and language.',
+      sections: [
+        {
+          title: 'Account and security',
+          tips: [
+            'Verify your email so you can recover your account by email.',
+            'Changing your password signs you out on all devices.',
+            'The Devices screen lists signed-in devices; sign any of them out.',
+            'Deleting your account permanently deletes all of your data on the server.',
+          ],
+        },
+        {
+          title: 'Personalization',
+          tips: ['Appearance: light, dark or system theme; reduce motion and haptics.', 'Preferences: language, time format, first day of the week and time zone.'],
+        },
+      ],
+      action: { label: 'Open account and security', href: '/settings/account' },
+      related: ['sync'],
+    },
+    {
+      id: 'faq', group: 'account', title: 'Frequently asked questions',
+      summary: 'Short answers.',
+      sections: [
+        { title: 'I forgot to stop the timer. What now?', body: 'Stop it, delete the entry and log the right times manually. Turn on the “Long-running timer” warning in Notifications so it doesn’t happen again.' },
+        { title: 'Why aren’t my breaks in my statistics?', body: 'Pomodoro breaks are deliberately not saved; only focus time counts.' },
+        { title: 'Can I run timers on two devices at once?', body: 'No, one timer runs per account. You can stop a timer running on another device from this one.' },
+        { title: 'I don’t get notifications.', body: 'Check Profile > Notifications for a permission warning; if permission is off, use “Open Settings” to turn it on in the iPhone settings. Then send a test notification.' },
+        { title: 'The widget looks out of date.', body: 'The widget shows most changes by itself; some appear after you open the app once.' },
+        { title: 'I want to see the getting started tour again.', body: 'Tap “Getting started tour” at the top of the help center; you can restart it there.' },
+      ],
+      related: ['timer', 'notifications', 'sync'],
+    },
+  ],
+};

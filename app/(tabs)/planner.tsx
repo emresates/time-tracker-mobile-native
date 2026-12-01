@@ -10,6 +10,7 @@ import { AppIconButton, AppScreen, AppSegmentedControl, AppText, showToast } fro
 import { useTasks, useTimeEntries } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { AgendaView, MonthView, WeekView } from '@/features/planner/CalendarViews';
+import { TourHint } from '@/features/help/components';
 import { DayTimeline } from '@/features/planner/DayTimeline';
 import { movePlannerItem, setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
@@ -87,6 +88,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
       )}
       toolbar={(
         <View style={{ paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: spacing.sm }}>
+          <TourHint step="plan" />
           <AppSegmentedControl value={view} onChange={setView} options={[
             { value: 'day', label: t('planner.views.day') }, { value: 'week', label: t('planner.views.week') },
             { value: 'month', label: t('planner.views.month') }, { value: 'agenda', label: t('planner.views.agenda') },

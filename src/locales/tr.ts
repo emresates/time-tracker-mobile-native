@@ -149,6 +149,27 @@ export const tr: Translations = {
       weeklyGeneric: 'Haftalık raporun hazır. Görmek için dokun.',
     },
   },
+  help: {
+    menu: 'Yardım', title: 'Yardım merkezi', search: 'Yardımda ara', noResults: 'Sonuç bulunamadı', noResultsBody: 'Başka kelimelerle aramayı dene.',
+    tryIt: 'Şimdi dene', related: 'İlgili konular',
+    tour: {
+      title: 'Başlangıç turu', subtitle: 'LifeTracker’ı kendi ekranlarında, adım adım tanı. Her adımı yaptığında kendiliğinden işaretlenir.',
+      progress: '{{done}}/{{total}} adım', show: 'Göster', done: 'Tamamlandı', restart: 'Turu yeniden başlat', hideOnToday: 'Bugün ekranında gösterme',
+      showOnToday: 'Bugün ekranında göster', complete: 'Turu tamamladın', completeBody: 'LifeTracker’ın temel özelliklerini artık biliyorsun. Takıldığın bir şey olursa yardım merkezi burada.',
+      stepDone: 'Adım tamamlandı: {{step}}', next: 'Sıradaki adım', hint: 'Tur · {{step}}', closeHint: 'İpucunu kapat',
+      dismissed: 'Turu Profil > Yardım’dan tekrar açabilirsin.', widgetDone: 'Ekledim', howTo: 'Nasıl yapılır',
+      steps: {
+        timer: { title: 'İlk kaydını oluştur', body: 'Bir kronometre başlat, işin bitince durdur. Süre zaman kaydı olarak kaydedilir.', hint: 'Bir kategori seç ve alttaki “Kronometreyi başlat”a dokun.' },
+        plan: { title: 'Gününü planla', body: 'Planlayıcı’da bir zaman bloğu oluştur.', hint: 'Boş bir saate dokun ya da sağ üstteki “+” ile bir blok planla.' },
+        pomodoro: { title: 'Bir Pomodoro dene', body: 'Molalı odak turlarıyla çalış; molalar istatistiklere sayılmaz.', hint: 'Bir ritim seç ve “Pomodoro başlat”a dokun. Odak modundan istediğin an çıkabilirsin.' },
+        project: { title: 'Bir proje oluştur', body: 'Projeler görevlerini ve sürelerini bir arada tutar.', hint: 'Sağ üstteki “+” ile yeni bir proje ekle.' },
+        insights: { title: 'Analizine göz at', body: 'Zamanının nereye gittiğini grafiklerle gör.', hint: 'Dönemi değiştir ve grafiklerin üzerinde parmağını kaydır.' },
+        notifications: { title: 'Hatırlatmaları aç', body: 'Planlarından önce ve kronometre açık kaldığında haber al.', hint: 'Bildirimlere izin ver ve istediğin türleri aç.' },
+        widget: { title: 'Widget ekle', body: 'Gününü ana ekranda gör, kronometreyi widget’tan yönet.', hint: 'Ana ekrana widget eklediğinde “Ekledim”e dokun.' },
+      },
+      timerStop: 'Hazır olunca “Durdur ve kaydet”e dokun; süre kaydedilir ve adım tamamlanır.',
+    },
+  },
   focus: {
     title: 'Odak modu', then: 'sonra {{phase}}', exit: 'Odak modundan çık', pomodoro: 'Pomodoro', startPomodoro: 'Pomodoro başlat', cardHint: 'Molalı, süreli turlarla odaklan.',
     intro: 'Kısa molalarla odaklı turlar halinde çalış; birkaç turdan sonra uzun mola ver. Odak süreleri “pomodoro” etiketli zaman kaydı olarak kaydedilir.',

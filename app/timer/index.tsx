@@ -3,6 +3,7 @@ import { Focus, Pause, Play, Square, Timer as TimerIcon, Trash2 } from 'lucide-r
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { AppBadge, AppBanner, AppButton, AppEmptyState, AppListGroup, AppListItem, AppScreen, AppText, ColorDot } from '@/components/ui';
+import { TourHint } from '@/features/help/components';
 import { TimerClock, useActivityInfo, useTimerCommand } from '@/features/timer/components';
 import { isActive, timerActivity, timerStartedAt, timerStatus, useTimerStore } from '@/features/timer/engine';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -47,6 +48,7 @@ export default function TimerScreen() {
           </View>
         </View>
       )}>
+      <TourHint step="timer" text={t('help.tour.timerStop')} />
       <View style={{ alignItems: 'center', gap: 12, paddingVertical: 36 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <AppBadge label={running ? t('timer.running') : t('timer.paused')} tone={running ? 'success' : 'warning'} />

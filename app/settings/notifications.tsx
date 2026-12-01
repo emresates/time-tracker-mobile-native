@@ -8,6 +8,7 @@ import {
   AppBanner, AppButton, AppChip, AppDateTimeField, AppListGroup, AppListItem, AppScreen, AppSegmentedControl, AppSelect, AppSwitch,
   AppText, showToast,
 } from '@/components/ui';
+import { TourHint } from '@/features/help/components';
 import { useProfile } from '@/features/data/hooks';
 import { content, dateTrigger, channels, notificationPermission, requestNotificationPermission } from '@/features/notifications/os';
 import { refreshNotifications } from '@/features/notifications/NotificationDriver';
@@ -75,6 +76,7 @@ export default function NotificationSettingsScreen() {
 
   return (
     <AppScreen back="back" title={t('notifications.title')}>
+      <TourHint step="notifications" />
       {permission.data === 'denied' ? (
         <AppBanner tone="warning" message={t('notifications.permissionDenied')} action={{ label: t('notifications.openSettings'), onPress: () => { void Linking.openSettings(); } }} />
       ) : permission.data === 'undetermined' ? (
