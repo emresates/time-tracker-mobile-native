@@ -107,3 +107,62 @@ test('real API: offline queue, push/pull, conflict resolution, timer and account
     if (!deleted && session.useSession.getState().tokens) await account.deleteAccount(password).catch(() => undefined);
   }
 });
+
+test('real API: a JSON export imports into another account, including archived records', { skip: !target }, async () => {
+  process.env.EXPO_PUBLIC_API_URL = target;
+  const { auth, users, projectsApi, categoriesApi, tasksApi, dayTemplatesApi } = await import('../src/services/api/index.ts');
+  const session = await import('../src/services/api/session.ts');
+  const service = await import('../src/features/data/service.ts');
+  const planner = await import('../src/features/planner/repository.ts');
+  const { saveDayTemplate } = await import('../src/features/planner/dayTemplates.ts');
+  const { backupDocument, collectExport } = await import('../src/features/export/backup.ts');
+  const { importBackup, parseBackup } = await import('../src/features/export/importer.ts');
+  const { listEntities } = await import('../src/services/database/entities.ts');
+  const sync = await import('../src/services/sync/engine.ts');
+  // Deleted through the API: features/auth/account.ts pulls in the widget bridge (.tsx), which Node cannot load.
+  const deleteAccount = async (password: string) => { await users.delete(password); await session.clearSession(); };
+
+  const newAccount = async () => {
+    const username = 'import-' + randomUUID().slice(0, 12);
+    const credentials = { email: username + '@example.com', password: randomUUID() };
+    await auth.register({ ...credentials, username, displayName: 'Import E2E' });
+    await session.signIn(credentials.email, credentials.password);
+    return credentials;
+  };
+  const accounts: { email: string; password: string }[] = [];
+  try {
+    accounts.push(await newAccount());
+    const category = await service.saveCategory({ name: 'Arşiv kategorisi', isArchived: true });
+    const project = await service.saveProject({ name: 'Arşiv projesi', categoryId: category, status: 'Archived' });
+    const task = await service.saveTask({ title: 'Görev', projectId: project });
+    await service.saveTask({ title: 'Alt görev', projectId: project, parentTaskId: task });
+    const end = Date.now() - 3_600_000;
+    await service.saveTimeEntry({ startedAt: new Date(end - 1_800_000).toISOString(), endedAt: new Date(end).toISOString(), activity: { projectId: project, projectTaskId: task, categoryId: category } });
+    await planner.savePlannerItem({ title: 'Blok', notes: null, date: '2026-12-07', startMinute: 600, durationMinutes: 60, color: null, projectId: project, categoryId: category }, { freq: 'daily', interval: 1, count: 3 });
+    await saveDayTemplate('Şablon', [{ title: 'Odak', notes: null, startMinute: 540, durationMinutes: 60, color: null, projectId: project, categoryId: null }]);
+    await sync.synchronize({ force: true });
+    assert.equal(sync.useSync.getState().pending, 0);
+    const file = JSON.stringify(backupDocument(await collectExport(session.useSession.getState().ownerId!, { scope: 'all' })));
+    await deleteAccount(accounts.shift()!.password);
+
+    accounts.push(await newAccount());
+    const owner = session.useSession.getState().ownerId!;
+    const result = await importBackup(parseBackup(file));
+    assert.deepEqual(result.invalid, { categories: 0, projects: 0, tasks: 0, timeEntries: 0, planner: 0, plannerSeries: 0, dayTemplates: 0 });
+    await sync.synchronize({ force: true });
+    assert.deepEqual((await sync.listSyncIssues(owner)).map(issue => [issue.entityType, issue.errorCode]), []);
+    assert.equal(sync.useSync.getState().pending, 0);
+
+    const [importedProject] = await listEntities(owner, 'Project');
+    const serverProject = await projectsApi.get(importedProject.id);
+    assert.equal(serverProject.data.status, 'Archived');
+    assert.equal((await categoriesApi.get(serverProject.data.categoryId!)).data.isArchived, true);
+    const tasks = await listEntities(owner, 'ProjectTask');
+    const sub = await tasksApi.get(tasks.find(item => item.data.title === 'Alt görev')!.id);
+    assert.equal(sub.data.projectId, importedProject.id);
+    const [template] = await listEntities(owner, 'DayTemplate');
+    assert.equal((await dayTemplatesApi.get(template.id)).data.blocks[0].projectId, importedProject.id);
+  } finally {
+    for (const credentials of accounts) await deleteAccount(credentials.password).catch(() => undefined);
+  }
+});

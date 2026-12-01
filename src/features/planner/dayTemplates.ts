@@ -111,11 +111,12 @@ async function linkedBlocks(tx: SQLiteDatabase, ownerId: string, blocks: DayBloc
   return result;
 }
 
-async function insertTemplate(tx: SQLiteDatabase, ownerId: string, name: string, blocks: DayBlock[], createdAt = new Date().toISOString()) {
+/** Inserts a template in an open write transaction (also used by backup import, which passes its own id). */
+export async function insertDayTemplate(tx: SQLiteDatabase, ownerId: string, name: string, blocks: DayBlock[],
+  createdAt = new Date().toISOString(), id: string = randomUUID()) {
   const taken = await tx.getAllAsync<{ name: string }>(
     "SELECT json_extract(payload, '$.data.name') AS name FROM entities WHERE owner_id = ? AND entity_type = 'DayTemplate' AND deleted = 0", ownerId);
   if (taken.length >= maxTemplates) throw new Error('template_limit');
-  const id = randomUUID();
   const data: DayTemplateInput = { name: templateName(name, taken.map(row => row.name)), blocks: await linkedBlocks(tx, ownerId, blocks) };
   const view: DayTemplateView = { id, data, version: 0, createdAt, updatedAt: createdAt };
   await writeEntity(tx, ownerId, 'DayTemplate', id, 'Create', data, view);
@@ -135,7 +136,7 @@ export const listDayTemplates = () => readTemplates(signedIn());
 export async function saveDayTemplate(name: string, blocks: DayBlock[]) {
   const ownerId = signedIn();
   await adoptDeviceTemplates(ownerId);
-  const saved = await writeTransaction(tx => insertTemplate(tx, ownerId, name, blocks));
+  const saved = await writeTransaction(tx => insertDayTemplate(tx, ownerId, name, blocks));
   notifyEntitiesChanged(['DayTemplate'], 'local');
   return saved;
 }
@@ -182,7 +183,7 @@ export function adoptDeviceTemplates(ownerId: string) {
       await writeTransaction(async tx => {
         for (const template of stored.templates ?? []) {
           if (!template?.blocks?.length) continue;
-          try { await insertTemplate(tx, ownerId, template.name, template.blocks, template.createdAt); } catch { break; }
+          try { await insertDayTemplate(tx, ownerId, template.name, template.blocks, template.createdAt); } catch { break; }
         }
         await tx.runAsync('DELETE FROM kv WHERE key = ?', userKey(ownerId, deviceKey));
       });

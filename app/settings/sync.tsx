@@ -8,6 +8,7 @@ import {
   AppText, ChipRow, InlineError, ScreenSection, showToast,
 } from '@/components/ui';
 import { ExportCancelled, exportData, type ExportFormat, type ExportScope } from '@/features/export/exporter';
+import { ImportSection } from '@/features/export/ImportSheet';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSession } from '@/services/api/session';
 import { isDatabaseEncrypted } from '@/services/database/db';
@@ -102,6 +103,10 @@ export default function SyncSettings() {
           </View>
         ) : <AppButton label={t('settings.sync.exportAction')} icon={Download} variant="secondary" onPress={() => void runExport()} />}
         <InlineError error={exportError} />
+      </ScreenSection>
+
+      <ScreenSection title={t('settings.sync.import')}>
+        <ImportSection />
       </ScreenSection>
 
       <AppListGroup header={t('settings.sync.storage')} footer={t('settings.sync.storageHint')}>

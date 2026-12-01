@@ -1,12 +1,11 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { listPlannerItems, listPlannerSeries } from '@/features/planner/repository';
-import type { SyncEntityType } from '@/services/api/contracts';
 import { useSession } from '@/services/api/session';
-import { listEntities, listTimeEntries } from '@/services/database/entities';
+import { backupDocument, collectExport, strip, type ExportScope } from './backup';
 import { toCsv } from './csv';
 
-export type ExportScope = 'all' | 'projects' | 'tasks' | 'timeEntries' | 'categories' | 'planner';
+export type { ExportScope } from './backup';
+
 export type ExportFormat = 'json' | 'csv';
 
 export class ExportCancelled extends Error { constructor() { super('cancelled'); } }
@@ -27,23 +26,7 @@ export async function exportData(options: {
     await new Promise(resolve => setTimeout(resolve, 0)); // Yield so progress renders and cancel can land.
   };
 
-  const want = (scope: ExportScope) => options.scope === 'all' || options.scope === scope;
-  const data: Record<string, unknown[]> = {};
-  const load = async (key: string, type: SyncEntityType) => { data[key] = await listEntities(owner, type); };
-  await step(0.05);
-  if (want('categories')) await load('categories', 'Category');
-  await step(0.2);
-  if (want('projects')) await load('projects', 'Project');
-  await step(0.35);
-  if (want('tasks')) await load('tasks', 'ProjectTask');
-  await step(0.5);
-  if (want('timeEntries')) data.timeEntries = await listTimeEntries(owner, { from: options.from, until: options.until });
-  await step(0.7);
-  if (want('planner')) {
-    // Single blocks plus recurring series as rules (expanding "forever" series would never end).
-    data.planner = await listPlannerItems('0000-01-01', '9999-12-31', { includeSeries: false });
-    data.plannerSeries = await listPlannerSeries();
-  }
+  const data = await collectExport(owner, options, step);
   await step(0.8);
 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -57,10 +40,11 @@ export async function exportData(options: {
   };
 
   if (options.format === 'json') {
-    write(`lifetracker-${options.scope}-${stamp}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), ...strip(data) }, null, 2));
+    write(`lifetracker-${options.scope}-${stamp}.json`, JSON.stringify(backupDocument(data), null, 2));
   } else {
     // One CSV per collection; "all" exports the richest table (time entries) plus projects and tasks as separate files.
     for (const [key, rows] of Object.entries(strip(data))) {
+      if (key === 'dayTemplates') continue; // Nested blocks do not fit a table; templates are in JSON exports.
       if (!rows.length && options.scope === 'all') continue;
       write(`lifetracker-${key}-${stamp}.csv`, csvFor(key, rows as Record<string, unknown>[]));
     }
@@ -74,14 +58,6 @@ export async function exportData(options: {
   }
   options.onProgress(1);
   return files.length;
-}
-
-/** Removes local sync markers from exported records. */
-function strip(data: Record<string, unknown[]>) {
-  return Object.fromEntries(Object.entries(data).map(([key, rows]) => [key, rows.map(row => {
-    const { localPending: _, ...rest } = row as Record<string, unknown>;
-    return rest;
-  })]));
 }
 
 function csvFor(key: string, rows: Record<string, unknown>[]) {

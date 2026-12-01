@@ -359,6 +359,31 @@ export function deletePlannerBlocks(ids: string[]) {
   });
 }
 
+export type PlannerImport = {
+  items: { id: string; input: PlannerInput }[];
+  series: {
+    id: string; input: PlannerInput; startDate: string; rule: RecurrenceRule;
+    occurrences: ({ date: string } & OccurrencePatch)[];
+  }[];
+};
+
+/**
+ * Writes imported blocks and series with the ids the importer chose, in one transaction together with
+ * `alsoInTransaction` (the importer records which backup ids it has written, so a retry does not duplicate).
+ */
+export function importPlannerRecords(data: PlannerImport, alsoInTransaction?: (tx: SQLiteDatabase) => Promise<void>) {
+  return planner(async w => {
+    for (const item of data.items) await putItem(w, item.id, item.input);
+    for (const series of data.series) {
+      await putSeries(w, series.id, series.input, series.startDate, series.rule);
+      for (const { date, ...patch } of series.occurrences) {
+        if (date >= series.startDate) await patchOccurrence(w, series.id, date, patch);
+      }
+    }
+    await alsoInTransaction?.(w.tx);
+  });
+}
+
 /** All series with their per-date changes, for export. */
 export async function listPlannerSeries() {
   const ownerId = owner();

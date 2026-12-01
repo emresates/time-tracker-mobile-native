@@ -105,6 +105,15 @@ Backend: `DayTemplate` in `Models/Planner.cs` / `DTOs/Planner.cs`, `Services/Wor
 - Templates saved by the first, device-only version (`kv` key `user:<id>:dayTemplates`) are queued for upload once and removed from `kv`.
 - REST: `GET/POST /planner/templates`, `GET/PUT/DELETE /planner/templates/{id}`. The app uses `GET …/{id}` only for conflict resolution.
 
+## Export and import
+
+No backend contract is involved. Export (`src/features/export/exporter.ts`, `backup.ts`) writes the device's synced copy as JSON (`format: "lifetracker-backup"`, `version: 1`) or CSV. Import (`src/features/export/importer.ts`) reads the JSON and writes ordinary `Create` mutations through `POST /sync/push`:
+
+- Record ids are unique on the server across accounts, so imported records get new ids and every link (category parent, project category, task project/parent, entry activity, planner links, series → per-date changes, template blocks) is rewritten. Links to records missing from the file and the account are dropped.
+- Backup id → written id is kept per account on the device (`kv` `user:<id>:importedIds`) and saved in the same transaction as each chunk, so importing the same file again or retrying a cancelled import skips what is there.
+- The server refuses new links to archived projects and categories, so they are created unarchived and archived at the end with a separate queued `Update` (`writeEntity(..., { separate: true })` keeps it from being folded into the unsent create).
+- Time entries follow the client rules (positive, not in the future, at most 31 days); templates stop at the per-account limit. Skipped records are counted and shown.
+
 ## Pomodoro and Focus mode
 
 No new backend contract is needed. Focus time is stored as ordinary manual `TimeEntry` records (tag `pomodoro`) through `POST /sync/push`, so it syncs, appears in insights and works offline. Breaks are not recorded. The running session and the pomodoro settings stay on the device (per account) because they are device-timed: the timer API stamps commands with server receipt time, which cannot represent phases that end while the phone is offline or asleep. If cross-device pomodoro sessions are wanted later, a `FocusSession { activity, config, phase, segments[] }` sync entity would be the contract.

@@ -87,7 +87,7 @@ export async function countEntities(ownerId: string) {
 type PendingMutationRow = { seq: number; operation: MutationOperation; sent: number; state: string };
 
 async function enqueue(tx: SQLiteDatabase, ownerId: string, type: SyncEntityType, id: string,
-  operation: MutationOperation, payload: unknown, baseVersion: number) {
+  operation: MutationOperation, payload: unknown, baseVersion: number, separate = false) {
   const last = await tx.getFirstAsync<PendingMutationRow>(
     'SELECT seq, operation, sent, state FROM mutations WHERE owner_id = ? AND entity_id = ? ORDER BY seq DESC LIMIT 1',
     ownerId, id);
@@ -102,7 +102,7 @@ async function enqueue(tx: SQLiteDatabase, ownerId: string, type: SyncEntityType
       await tx.runAsync("UPDATE mutations SET operation = 'Delete', payload = NULL, client_timestamp = ? WHERE seq = ?", now, last.seq);
       return 'merged' as const;
     }
-    if (operation === 'Update') {
+    if (operation === 'Update' && !separate) {
       await tx.runAsync('UPDATE mutations SET payload = ?, client_timestamp = ? WHERE seq = ?', JSON.stringify(payload), now, last.seq);
       return 'merged' as const;
     }
@@ -118,9 +118,11 @@ async function enqueue(tx: SQLiteDatabase, ownerId: string, type: SyncEntityType
 /**
  * Writes the optimistic local copy and its outbound mutation in one SQLite transaction,
  * so a crash can never leave one without the other.
+ * `separate`: queue an update as its own mutation instead of folding it into an unsent create, so the server sees
+ * both states in order (an import creates a project unarchived, links its tasks, then archives it).
  */
 export async function writeEntity<K extends SyncEntityType>(tx: SQLiteDatabase, ownerId: string, type: K, id: string,
-  operation: 'Create' | 'Update', input: InputByType[K], view: EntityByType[K]) {
+  operation: 'Create' | 'Update', input: InputByType[K], view: EntityByType[K], options: { separate?: boolean } = {}) {
   const existing = await tx.getFirstAsync<{ server_version: number }>(
     'SELECT server_version FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
   await tx.runAsync(
@@ -130,7 +132,7 @@ export async function writeEntity<K extends SyncEntityType>(tx: SQLiteDatabase, 
     ownerId, type, id, JSON.stringify(view), new Date().toISOString());
   // An update for a row that never existed locally is a create. Rows created offline keep base version 0
   // until their create is acknowledged; the sync engine rebases queued follow-ups at that point.
-  await enqueue(tx, ownerId, type, id, !existing && operation === 'Update' ? 'Create' : operation, input, existing?.server_version ?? 0);
+  await enqueue(tx, ownerId, type, id, !existing && operation === 'Update' ? 'Create' : operation, input, existing?.server_version ?? 0, options.separate);
 }
 
 export async function saveEntity<K extends SyncEntityType>(ownerId: string, type: K, id: string,

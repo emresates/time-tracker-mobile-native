@@ -405,6 +405,20 @@ export const helpEn: HelpContent = {
           title: 'Before signing out',
           body: 'If there are unsynced changes you are warned when signing out; signing out loses them. Get online and let sync finish first.',
         },
+        {
+          title: 'Export and import',
+          steps: [
+            'In Profile > Data and sync > Export, choose “All data” and JSON, then save or share the file.',
+            'To restore, tap Import > “Choose a JSON file” on the same screen and pick the file.',
+            'Check what is in the file and tap “Import”.',
+          ],
+          tips: [
+            'Importing does not change or delete your existing data; it adds the records from the backup.',
+            'Records already in this account are skipped, so importing the same file again does not create copies.',
+            'You can also import another account’s backup. Links between projects, tasks, time entries and the planner are kept.',
+            'CSV files are for viewing in a spreadsheet; use JSON to restore.',
+          ],
+        },
       ],
       action: { label: 'Open data and sync', href: '/settings/sync' },
       related: ['account'],

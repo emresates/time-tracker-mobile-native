@@ -425,6 +425,20 @@ export const helpTr: HelpContent = {
           title: 'Çıkış yapmadan önce',
           body: 'Eşitlenmemiş değişiklik varsa çıkış yaparken uyarılırsın; çıkış yaparsan bu değişiklikler kaybolur. Önce internete bağlanıp eşitlemeyi bekle.',
         },
+        {
+          title: 'Dışa ve içeri aktarma',
+          steps: [
+            'Profil > Veri ve eşitleme > Dışa aktar bölümünde “Tüm veriler” ve JSON’u seçip dosyayı kaydet ya da paylaş.',
+            'Geri yüklemek için aynı ekranda İçeri aktar > “JSON dosyası seç”e dokun ve dosyayı seç.',
+            'Dosyada neler olduğunu gör ve “İçeri aktar”a dokun.',
+          ],
+          tips: [
+            'İçeri aktarma mevcut verilerini değiştirmez ya da silmez; yedekteki kayıtları ekler.',
+            'Bu hesapta zaten olanlar atlanır; aynı dosyayı tekrar aktarmak kopya oluşturmaz.',
+            'Başka bir hesabın yedeğini de aktarabilirsin. Projeler, görevler, zaman kayıtları ve planlayıcı arasındaki bağlantılar korunur.',
+            'CSV dosyaları tablo programlarında incelemek içindir; geri yükleme için JSON kullan.',
+          ],
+        },
       ],
       action: { label: 'Veri ve eşitlemeyi aç', href: '/settings/sync' },
       related: ['account'],
