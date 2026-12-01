@@ -2,8 +2,8 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
 import { Pause, Play, SkipForward, Square, Timer as TimerIcon, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Alert, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Platform, StatusBar, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton, AppEmptyState, AppIconButton, AppText, ColorDot } from '@/components/ui';
 import { CycleDots, FocusRing, formatCountdown, usePhaseClock, usePhaseColor, usePhaseLabel } from '@/features/focus/components';
 import {
@@ -28,12 +28,17 @@ export default function FocusMode() {
   const snapshot = useTimerStore(state => state.snapshot);
   const timer = snapshot && isActive(snapshot) ? snapshot : null;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Insets come from the root provider. Inside a full-screen modal some hosts (Expo Go) report zero for the modal's
+  // own safe area, which put the header under the status bar / Dynamic Island; keep at least the system bar height.
+  const insets = useSafeAreaInsets();
+  const top = Math.max(insets.top, Platform.OS === 'ios' ? 54 : StatusBar.currentHeight ?? 24);
+  const bottom = Math.max(insets.bottom, 16);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.sm, minHeight: 52 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: top, paddingBottom: bottom }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing.xl, paddingRight: spacing.md, paddingTop: spacing.sm, minHeight: 56 }}>
         <AppText variant="headline">{t('focus.title')}</AppText>
-        <AppIconButton icon={X} label={t('common.close')} size={22} hitSlop={8} onPress={close} />
+        <AppIconButton icon={X} label={t('focus.exit')} size={24} hitSlop={12} variant="tinted" onPress={close} />
       </View>
       {session ? <PomodoroFocus session={session} onFinished={close} />
         : timer ? <TimerFocus snapshot={timer} onFinished={close} />
@@ -48,7 +53,11 @@ export default function FocusMode() {
                 )} />
             </View>
           )}
-    </SafeAreaView>
+      {/* A second, always reachable way out, next to the thumb. */}
+      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.xs }}>
+        <AppButton label={t('focus.exit')} variant="ghost" onPress={close} />
+      </View>
+    </View>
   );
 }
 

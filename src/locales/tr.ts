@@ -147,7 +147,7 @@ export const tr: Translations = {
     },
   },
   focus: {
-    title: 'Odak modu', pomodoro: 'Pomodoro', startPomodoro: 'Pomodoro başlat', cardHint: 'Molalı, süreli turlarla odaklan.',
+    title: 'Odak modu', exit: 'Odak modundan çık', pomodoro: 'Pomodoro', startPomodoro: 'Pomodoro başlat', cardHint: 'Molalı, süreli turlarla odaklan.',
     intro: 'Kısa molalarla odaklı turlar halinde çalış; birkaç turdan sonra uzun mola ver. Odak süreleri “pomodoro” etiketli zaman kaydı olarak kaydedilir.',
     rhythm: 'Ritim', custom: 'Özel', focusLength: 'Odak', shortBreakLength: 'Kısa mola', longBreakLength: 'Uzun mola',
     minutes_one: '{{count}} dk', minutes_other: '{{count}} dk',
