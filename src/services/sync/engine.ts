@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { resourceByType, syncApi } from '../api';
-import type { EntityByType, Mutation, MutationOperation, MutationResult, SyncEntityType, SyncItem, SyncPage } from '../api/contracts';
+import { syncEntityTypes, type EntityByType, type Mutation, type MutationOperation, type MutationResult, type SyncEntityType, type SyncItem, type SyncPage } from '../api/contracts';
 import { ApiError } from '../api/http';
 import { deviceId, useSession } from '../api/session';
 import { getDatabase, writeTransaction } from '../database/db';
@@ -11,8 +11,7 @@ import { notifyEntitiesChanged, onEntitiesChanged } from '../database/entities';
 import { markServerReachable, markServerUnreachable, onReconnect, useNetwork } from '../network';
 import { inputFromView } from './mapping';
 
-const syncTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry'];
-const isSyncType = (value: string): value is SyncEntityType => (syncTypes as string[]).includes(value);
+const isSyncType = (value: string): value is SyncEntityType => (syncEntityTypes as string[]).includes(value);
 
 export type SyncStore = {
   running: boolean;
@@ -146,9 +145,20 @@ async function applyResult(tx: SQLiteDatabase, ownerId: string, row: MutationRow
     return;
   }
 
+  if (row.entity_type === 'PlannerOccurrence' && result.errorCode === 'not_found') {
+    // The series was deleted (on this or another device): its per-date changes have nothing left to apply to.
+    await removeMutation();
+    const others = await tx.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM mutations WHERE owner_id = ? AND entity_id = ?', ownerId, row.entity_id);
+    if (!others?.total) await tx.runAsync('DELETE FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ...where);
+    return;
+  }
+
   // Not applied. A stale base version (or an update to something deleted elsewhere) needs the user's decision:
   // never silently overwrite either side.
-  const conflict = result.errorCode === 'version_conflict' || (result.errorCode === 'not_found' && row.operation === 'Update');
+  // Occurrence ids are derived from (series, date), so two devices changing the same date offline both create it:
+  // that is the same record, resolved like any other conflict.
+  const conflict = result.errorCode === 'version_conflict' || (result.errorCode === 'not_found' && row.operation === 'Update')
+    || (row.entity_type === 'PlannerOccurrence' && result.errorCode === 'duplicate_resource');
   await tx.runAsync('UPDATE mutations SET state = ?, error_code = ?, error_detail = ? WHERE seq = ?',
     conflict ? 'conflict' : 'failed', result.errorCode ?? 'unknown', result.detail ?? null, row.seq);
 }

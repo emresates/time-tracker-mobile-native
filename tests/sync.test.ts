@@ -158,27 +158,28 @@ test('switching accounts removes the previous account’s local data', async () 
   assert.equal((await db.getFirstAsync<{ total: number }>("SELECT COUNT(*) AS total FROM kv WHERE key LIKE 'user:%'"))?.total, 0);
 });
 
-test('signing out keeps device-only data (planner, layout) but removes synced data; deleting the account removes all', async () => {
+test('signing out keeps device-only settings but removes synced data (planner included, it is on the server); deleting the account removes all', async () => {
   const { wipeOwner } = await import('../src/services/database/db.ts');
   const { savePlannerItem, listPlannerItems } = await import('../src/features/planner/repository.ts');
   await saveCategory({ name: 'Synced' });
   await savePlannerItem({ title: 'Plan', notes: null, date: '2026-12-01', startMinute: 600, durationMinutes: 60, color: null, projectId: null, categoryId: null });
   await kvSet(userKey(owner, 'todayLayout'), '[]');
   await kvSet(userKey(owner, 'profile'), '{"email":"x"}');
+  await synchronize({ force: true });
 
   await wipeOwner(owner, 'synced');
   assert.equal((await listEntities(owner, 'Category')).length, 0);
   assert.equal((await mutations()).length, 0);
-  assert.equal((await listPlannerItems('2026-12-01', '2026-12-01')).length, 1, 'planner survives sign-out');
+  assert.equal((await listPlannerItems('2026-12-01', '2026-12-01')).length, 0);
   const db = await getDatabase();
   assert.ok(await db.getFirstAsync('SELECT 1 AS found FROM kv WHERE key = ?', userKey(owner, 'todayLayout')));
   assert.equal(await db.getFirstAsync('SELECT 1 AS found FROM kv WHERE key = ?', userKey(owner, 'profile')), null, 'cached profile removed');
 
-  // Another account signing in does not erase it either (it stays scoped to its owner).
-  await wipeOtherOwners(randomUUID());
-  assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM planner_items WHERE owner_id = ?', owner))?.total, 1);
+  // Signing back in downloads the planner again.
+  await synchronize({ force: true });
+  assert.equal((await listPlannerItems('2026-12-01', '2026-12-01'))[0]?.title, 'Plan');
 
   await wipeOwner(owner, 'everything');
-  assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM planner_items WHERE owner_id = ?', owner))?.total, 0);
+  assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM entities WHERE owner_id = ?', owner))?.total, 0);
   assert.equal((await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM kv WHERE key LIKE ?', `user:${owner}:%`))?.total, 0);
 });

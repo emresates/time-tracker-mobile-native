@@ -85,7 +85,7 @@ eas update --channel preview
 
 **Authentication lifecycle:** tokens live in SecureStore; the JWT `sub` scopes all local data; one refresh at a time with rotation persisted first; offline never signs you out; logout, password change and account deletion wipe the account's local rows. Details: [BACKEND_INTEGRATION.md](BACKEND_INTEGRATION.md#authentication-flow).
 
-**Local database** (`services/database/db.ts`, migrations tracked by `PRAGMA user_version`): `entities`, `mutations`, `sync_state`, `timer_state`, `planner_items`, `kv`. Planner items from the first release are imported automatically.
+**Local database** (`services/database/db.ts`, migrations tracked by `PRAGMA user_version`): `entities` (all synced records, planner included), `mutations`, `sync_state`, `timer_state`, `kv`. Planner blocks saved before the planner API existed are uploaded once for their account.
 
 **Synchronization:** persistent queue, coalescing of unsent edits, frozen bodies for idempotent retries, per-entity ordering, version rebasing, conflict/failed states with a resolution UI, cursor + data in one transaction, `invalid_cursor` rebuild that keeps pending work, single-flight runs, exponential backoff, triggers on write/foreground/reconnect/heartbeat. Details: [BACKEND_INTEGRATION.md](BACKEND_INTEGRATION.md#synchronization-protocol).
 
@@ -117,7 +117,7 @@ Not automated yet: component tests (React Native Testing Library) and Maestro fl
 
 ## Security and privacy notes
 
-Tokens are only in SecureStore; nothing sensitive is logged; local rows are scoped per account. Sign-out removes server-backed rows and caches but keeps device-only data (planner blocks, Today layout, onboarding state) for that account; account deletion removes everything.
+Tokens are only in SecureStore; nothing sensitive is logged; local rows are scoped per account. Sign-out removes server-backed rows (planner blocks included) and caches but keeps device-only settings (Today layout, onboarding state) for that account; account deletion removes everything.
 
 The local database is **encrypted with SQLCipher** in development and store builds (`useSQLCipher` in `app.config.ts`). The 256-bit key is generated on first launch and kept only in SecureStore; an existing plaintext database is exported into the encrypted file once and deleted. Expo Go does not ship SQLCipher, so there the database stays plaintext (Settings → Data and sync shows which applies). No third-party analytics are included.
 

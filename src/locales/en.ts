@@ -181,7 +181,6 @@ export const en = {
     legendPlanned: 'Planned blocks', legendTracked: 'Tracked time',
     agendaEmptyTitle: 'Nothing planned', agendaEmptyBody: 'Planned blocks and tasks with due dates appear here.',
     allDayTask: 'Task due', conflict: 'Overlaps', endsNextDay: 'ends the next day', range: '{{from}} – {{to}}',
-    localOnly: 'Planner blocks are stored on this device. Syncing them needs a planner API on the server.',
   },
   recurrence: {
     repeat: 'Repeat', recurring: 'Repeats', onDays: 'On these days', ends: 'Ends', every: 'Every', untilDate: 'Last date', occurrences: 'Number of times',
@@ -246,7 +245,7 @@ export const en = {
   profile: {
     verified: 'Verified', unverified: 'Not verified', totalTracked: 'Total tracked', projects: 'Projects', entries: 'Entries',
     memberSince: 'Member since {{date}}', settings: 'Settings', account: 'Account', signOut: 'Sign out',
-    signOutTitle: 'Sign out?', signOutBody: 'Synced data is removed from this device and downloaded again when you sign back in. Planner blocks stay on this device for your account.',
+    signOutTitle: 'Sign out?', signOutBody: 'Your data, including planner blocks, is removed from this device and downloaded again when you sign back in.',
     signOutPending_one: '{{count}} change has not synced yet and will be lost if you sign out now.',
     signOutPending_other: '{{count}} changes have not synced yet and will be lost if you sign out now.',
   },
@@ -284,10 +283,10 @@ export const en = {
       keepMine: 'Keep this device’s version', useServer: 'Use the server version', serverDeleted: 'It was deleted on the server. Use the server version.',
       field: 'Field', thisDevice: 'This device', server: 'Server', deletedHere: 'Deleted on this device.', deletedOnServer: 'Deleted on the server.',
       fields: {
-        name: 'Name', title: 'Title', status: 'Status', priority: 'Priority', dueDate: 'Due', description: 'Description',
+        name: 'Name', title: 'Title', status: 'Status', priority: 'Priority', dueDate: 'Due', date: 'Date', startDate: 'Starts', description: 'Description',
         startedAt: 'Start', endedAt: 'End', version: 'Version',
       },
-      types: { Category: 'Categories', Project: 'Projects', ProjectTask: 'Tasks', TimeEntry: 'Time entries' },
+      types: { Category: 'Categories', Project: 'Projects', ProjectTask: 'Tasks', TimeEntry: 'Time entries', PlannerItem: 'Planner blocks', PlannerSeries: 'Recurring blocks', PlannerOccurrence: 'Recurring block changes' },
       operations: { Create: 'Create', Update: 'Edit', Delete: 'Delete' },
       export: 'Export', exportHint: 'Exports the data stored on this device. Sync first to include everything.',
       scopes: { all: 'All data', projects: 'Projects', tasks: 'Tasks', timeEntries: 'Time entries', categories: 'Categories', planner: 'Planner' },

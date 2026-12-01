@@ -125,11 +125,43 @@ export type TimerStart = { id: string; mutationId: string; activity: Activity };
 export type TimerCommand = { id: string; mutationId: string; version: number };
 export type TimerAction = 'pause' | 'resume' | 'stop' | 'cancel';
 
+// Planner (api/v1/planner/items|series|occurrences). Dates are calendar days "YYYY-MM-DD"; minutes are local
+// wall-clock minutes after midnight. Clients expand series occurrences from the rule.
+export type RecurrenceFrequency = 'Daily' | 'Weekly' | 'Monthly' | 'Yearly';
+/** RFC 5545 RRULE subset. byWeekday: 0 = Sunday … 6 = Saturday, weekly rules only. */
+export type RecurrenceRuleDto = { frequency: RecurrenceFrequency; interval: number; byWeekday: number[] | null; until: string | null; count: number | null };
+export type PlannerItemInput = {
+  title: string; date: string; startMinute: number; durationMinutes: number; notes: string | null; color: string | null;
+  projectId: string | null; categoryId: string | null; completed: boolean;
+};
+export type PlannerSeriesInput = {
+  title: string; startDate: string; startMinute: number; durationMinutes: number; rule: RecurrenceRuleDto; notes: string | null;
+  color: string | null; projectId: string | null; categoryId: string | null;
+};
+/** Per-date change of one occurrence; null start/duration/title mean "as in the series". */
+export type PlannerOccurrenceInput = {
+  seriesId: string; date: string; skipped: boolean; completed: boolean;
+  startMinute: number | null; durationMinutes: number | null; title: string | null;
+};
+type PlannerResource<T> = { id: string; data: T; version: number; createdAt: string; updatedAt: string };
+export type PlannerItemView = PlannerResource<PlannerItemInput>;
+export type PlannerSeriesView = PlannerResource<PlannerSeriesInput>;
+export type PlannerOccurrenceView = PlannerResource<PlannerOccurrenceInput>;
+
 /** Entity types written through POST /sync/push. TimerSession only arrives through pull. */
-export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry';
+export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType;
+export type PlannerEntityType = 'PlannerItem' | 'PlannerSeries' | 'PlannerOccurrence';
+export const plannerEntityTypes: PlannerEntityType[] = ['PlannerItem', 'PlannerSeries', 'PlannerOccurrence'];
+export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes];
 export type PulledEntityType = SyncEntityType | 'TimerSession';
-export type EntityByType = { Category: Category; Project: Project; ProjectTask: Task; TimeEntry: TimeEntry };
-export type InputByType = { Category: CategoryInput; Project: ProjectInput; ProjectTask: TaskInput; TimeEntry: TimeEntryInput };
+export type EntityByType = {
+  Category: Category; Project: Project; ProjectTask: Task; TimeEntry: TimeEntry;
+  PlannerItem: PlannerItemView; PlannerSeries: PlannerSeriesView; PlannerOccurrence: PlannerOccurrenceView;
+};
+export type InputByType = {
+  Category: CategoryInput; Project: ProjectInput; ProjectTask: TaskInput; TimeEntry: TimeEntryInput;
+  PlannerItem: PlannerItemInput; PlannerSeries: PlannerSeriesInput; PlannerOccurrence: PlannerOccurrenceInput;
+};
 
 export type SyncItem = {
   cursor: number;

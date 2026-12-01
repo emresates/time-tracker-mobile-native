@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import {
-  AppBanner, AppButton, AppColorPicker, AppDateTimeField, AppDurationPicker, AppInput, AppScreen, AppSelect, AppSwitch, AppText,
+  AppButton, AppColorPicker, AppDateTimeField, AppDurationPicker, AppInput, AppScreen, AppSelect, AppSwitch, AppText,
   AppTextArea, InlineError, SkeletonList,
 } from '@/components/ui';
 import { useCategories, useProjects } from '@/features/data/hooks';
@@ -141,7 +141,6 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
           <AppSwitch label={t('planner.completed')} value={!!form.completed} onValueChange={completed => set({ completed })} />
         </View>
       ) : null}
-      <AppBanner message={t('planner.localOnly')} />
       <InlineError error={error} />
       {item ? (
         <View style={{ gap: 10 }}>

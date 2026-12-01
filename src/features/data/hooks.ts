@@ -13,6 +13,7 @@ export function bindLocalInvalidation(client: QueryClient) {
   return onEntitiesChanged(types => {
     for (const type of types) void client.invalidateQueries({ queryKey: ['local', type] });
     if (types.includes('TimeEntry') || types.includes('ProjectTask')) void client.invalidateQueries({ queryKey: ['local', 'derived'] });
+    if (types.some(type => type.startsWith('Planner'))) void client.invalidateQueries({ queryKey: ['planner'] });
   });
 }
 

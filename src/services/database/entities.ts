@@ -119,7 +119,7 @@ async function enqueue(tx: SQLiteDatabase, ownerId: string, type: SyncEntityType
  * Writes the optimistic local copy and its outbound mutation in one SQLite transaction,
  * so a crash can never leave one without the other.
  */
-async function writeEntity<K extends SyncEntityType>(tx: SQLiteDatabase, ownerId: string, type: K, id: string,
+export async function writeEntity<K extends SyncEntityType>(tx: SQLiteDatabase, ownerId: string, type: K, id: string,
   operation: 'Create' | 'Update', input: InputByType[K], view: EntityByType[K]) {
   const existing = await tx.getFirstAsync<{ server_version: number }>(
     'SELECT server_version FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
@@ -157,21 +157,24 @@ export async function createEntitiesAtomically(ownerId: string, items: NewEntity
   notifyEntitiesChanged([...new Set(items.map(item => item.type))], 'local');
 }
 
+/** Queues a delete inside an existing write transaction (see deleteEntity). */
+export async function deleteEntityInTransaction(tx: SQLiteDatabase, ownerId: string, type: SyncEntityType, id: string) {
+  const existing = await tx.getFirstAsync<{ server_version: number }>(
+    'SELECT server_version FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
+  if (!existing) return;
+  const result = await enqueue(tx, ownerId, type, id, 'Delete', null, existing.server_version);
+  const remaining = await tx.getFirstAsync<{ total: number }>(
+    'SELECT COUNT(*) AS total FROM mutations WHERE owner_id = ? AND entity_id = ?', ownerId, id);
+  if (result === 'dropped' && !remaining?.total) {
+    // The create never left the device: forget the row entirely.
+    await tx.runAsync('DELETE FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
+  } else {
+    await tx.runAsync('UPDATE entities SET deleted = 1, pending = 1, updated_at = ? WHERE owner_id = ? AND entity_type = ? AND id = ?',
+      new Date().toISOString(), ownerId, type, id);
+  }
+}
+
 export async function deleteEntity(ownerId: string, type: SyncEntityType, id: string) {
-  await writeTransaction(async tx => {
-    const existing = await tx.getFirstAsync<{ server_version: number }>(
-      'SELECT server_version FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
-    if (!existing) return;
-    const result = await enqueue(tx, ownerId, type, id, 'Delete', null, existing.server_version);
-    const remaining = await tx.getFirstAsync<{ total: number }>(
-      'SELECT COUNT(*) AS total FROM mutations WHERE owner_id = ? AND entity_id = ?', ownerId, id);
-    if (result === 'dropped' && !remaining?.total) {
-      // The create never left the device: forget the row entirely.
-      await tx.runAsync('DELETE FROM entities WHERE owner_id = ? AND entity_type = ? AND id = ?', ownerId, type, id);
-    } else {
-      await tx.runAsync('UPDATE entities SET deleted = 1, pending = 1, updated_at = ? WHERE owner_id = ? AND entity_type = ? AND id = ?',
-        new Date().toISOString(), ownerId, type, id);
-    }
-  });
+  await writeTransaction(tx => deleteEntityInTransaction(tx, ownerId, type, id));
   notifyEntitiesChanged([type], 'local');
 }

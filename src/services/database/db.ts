@@ -131,6 +131,20 @@ const migrations: ((db: SQLiteDatabase) => Promise<void>)[] = [
       );
     `);
   },
+  // 4: planner data moved into the synced `entities` table (PlannerItem, PlannerSeries, PlannerOccurrence).
+  // Indexed virtual columns keep day-window queries off JSON parsing. The old planner_* tables are only read once per
+  // account to adopt rows created before the backend had a planner API (see features/planner/repository.ts).
+  async db => {
+    await db.execAsync(`
+      ALTER TABLE entities ADD COLUMN plan_date TEXT GENERATED ALWAYS AS (CASE
+        WHEN entity_type IN ('PlannerItem', 'PlannerOccurrence') THEN json_extract(payload, '$.data.date')
+        WHEN entity_type = 'PlannerSeries' THEN json_extract(payload, '$.data.startDate') END) VIRTUAL;
+      ALTER TABLE entities ADD COLUMN series_ref TEXT GENERATED ALWAYS AS (CASE
+        WHEN entity_type = 'PlannerOccurrence' THEN json_extract(payload, '$.data.seriesId') END) VIRTUAL;
+      CREATE INDEX IF NOT EXISTS planner_by_date ON entities(owner_id, entity_type, deleted, plan_date);
+      CREATE INDEX IF NOT EXISTS occurrences_by_series ON entities(owner_id, entity_type, deleted, series_ref);
+    `);
+  },
 ];
 
 /** The first release kept day plans in a separate file keyed by the account id. Carry them over once. */
@@ -297,17 +311,20 @@ const syncedTables = ['entities', 'mutations', 'sync_state', 'timer_state'];
 /** Per-account settings that only exist on this device and must survive a sign-out. */
 const localOnlyKeys = ['onboarded', 'purposes', 'todayLayout'];
 
+/** Pre-sync planner tables, adopted into `entities` when their account signs in (kept until then). */
+export const legacyPlannerTables = ['planner_items', 'planner_series', 'planner_exceptions'];
+
 /**
  * Removes an account's data from this device.
- * - `synced` (sign-out, session expiry): server-backed rows and caches go; device-only data (planner blocks,
- *   Today layout, onboarding state) stays, scoped to the account and shown again only to that account.
+ * - `synced` (sign-out, session expiry): server-backed rows (including planner blocks) and caches go; device-only
+ *   settings (Today layout, onboarding state) stay, scoped to the account and shown again only to that account.
  * - `everything` (account deletion): nothing of the account remains.
  */
 export function wipeOwner(ownerId: string, scope: 'synced' | 'everything' = 'synced') {
   return writeTransaction(async tx => {
     for (const table of syncedTables) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
     if (scope === 'everything') {
-      for (const table of ['planner_items', 'planner_series', 'planner_exceptions']) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
+      for (const table of legacyPlannerTables) await tx.runAsync(`DELETE FROM ${table} WHERE owner_id = ?`, ownerId);
       await tx.runAsync('DELETE FROM kv WHERE key LIKE ?', `user:${ownerId}:%`);
     } else {
       const keep = localOnlyKeys.map(name => `user:${ownerId}:${name}`);

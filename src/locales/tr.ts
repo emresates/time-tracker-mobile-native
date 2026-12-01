@@ -183,7 +183,6 @@ export const tr: Translations = {
     legendPlanned: 'Planlanan bloklar', legendTracked: 'Takip edilen süre',
     agendaEmptyTitle: 'Plan yok', agendaEmptyBody: 'Planlanan bloklar ve bitiş tarihi olan görevler burada görünür.',
     allDayTask: 'Görev bitişi', conflict: 'Çakışıyor', endsNextDay: 'ertesi gün biter', range: '{{from}} – {{to}}',
-    localOnly: 'Planlayıcı blokları bu cihazda saklanır. Eşitlenmeleri için sunucuda planlayıcı API’si gerekir.',
   },
   recurrence: {
     repeat: 'Tekrar', recurring: 'Tekrarlanıyor', onDays: 'Şu günlerde', ends: 'Bitiş', every: 'Sıklık', untilDate: 'Son tarih', occurrences: 'Tekrar sayısı',
@@ -248,7 +247,7 @@ export const tr: Translations = {
   profile: {
     verified: 'Doğrulandı', unverified: 'Doğrulanmadı', totalTracked: 'Toplam süre', projects: 'Proje', entries: 'Kayıt',
     memberSince: '{{date}} tarihinden beri üye', settings: 'Ayarlar', account: 'Hesap', signOut: 'Çıkış yap',
-    signOutTitle: 'Çıkış yapılsın mı?', signOutBody: 'Eşitlenmiş veriler bu cihazdan kaldırılır, yeniden giriş yapınca tekrar indirilir. Planlayıcı blokların bu cihazda hesabına bağlı olarak kalır.',
+    signOutTitle: 'Çıkış yapılsın mı?', signOutBody: 'Planlayıcı blokları dahil verilerin bu cihazdan kaldırılır, yeniden giriş yapınca tekrar indirilir.',
     signOutPending_one: '{{count}} değişiklik henüz eşitlenmedi; şimdi çıkış yaparsan kaybolur.',
     signOutPending_other: '{{count}} değişiklik henüz eşitlenmedi; şimdi çıkış yaparsan kaybolur.',
   },
@@ -286,10 +285,10 @@ export const tr: Translations = {
       keepMine: 'Bu cihazdaki sürümü koru', useServer: 'Sunucudaki sürümü kullan', serverDeleted: 'Sunucuda silinmiş. Sunucudaki sürümü kullan.',
       field: 'Alan', thisDevice: 'Bu cihaz', server: 'Sunucu', deletedHere: 'Bu cihazda silindi.', deletedOnServer: 'Sunucuda silindi.',
       fields: {
-        name: 'Ad', title: 'Başlık', status: 'Durum', priority: 'Öncelik', dueDate: 'Bitiş', description: 'Açıklama',
+        name: 'Ad', title: 'Başlık', status: 'Durum', priority: 'Öncelik', dueDate: 'Bitiş', date: 'Tarih', startDate: 'Başlangıç', description: 'Açıklama',
         startedAt: 'Başlangıç', endedAt: 'Bitiş', version: 'Sürüm',
       },
-      types: { Category: 'Kategoriler', Project: 'Projeler', ProjectTask: 'Görevler', TimeEntry: 'Zaman kayıtları' },
+      types: { Category: 'Kategoriler', Project: 'Projeler', ProjectTask: 'Görevler', TimeEntry: 'Zaman kayıtları', PlannerItem: 'Planlayıcı blokları', PlannerSeries: 'Tekrarlanan bloklar', PlannerOccurrence: 'Tekrar değişiklikleri' },
       operations: { Create: 'Oluşturma', Update: 'Düzenleme', Delete: 'Silme' },
       export: 'Dışa aktar', exportHint: 'Bu cihazda saklanan verileri dışa aktarır. Her şeyi dahil etmek için önce eşitle.',
       scopes: { all: 'Tüm veriler', projects: 'Projeler', tasks: 'Görevler', timeEntries: 'Zaman kayıtları', categories: 'Kategoriler', planner: 'Planlayıcı' },

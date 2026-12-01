@@ -60,7 +60,7 @@ test('presets round-trip and split keeps the total count', () => {
 
 beforeEach(async () => {
   const db = await getDatabase();
-  for (const table of ['planner_items', 'planner_series', 'planner_exceptions']) await db.runAsync(`DELETE FROM ${table}`);
+  for (const table of ['planner_items', 'planner_series', 'planner_exceptions', 'entities', 'mutations']) await db.runAsync(`DELETE FROM ${table}`);
   await clearSession();
   useSession.setState({ status: 'signedIn', ownerId: randomUUID(), tokens: null });
 });

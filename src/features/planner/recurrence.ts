@@ -139,3 +139,15 @@ export function splitRule(startDate: string, rule: RecurrenceRule, date: string)
   const tail: RecurrenceRule = rule.count ? { ...rule, count: Math.max(1, rule.count - before) } : { ...rule };
   return { head, tail, headIsEmpty: before === 0 };
 }
+
+/**
+ * Stable record id for the per-date state of one occurrence: every device derives the same id from (series, date),
+ * so changes to the same date converge on one server record. The day number is spread over the last 48 bits of the
+ * series id with an odd multiplier (a bijection), keeping the UUID version and variant bits intact.
+ */
+export function occurrenceRecordId(seriesId: string, date: string) {
+  const day = BigInt(Math.round(keyToUtc(date) / DAY) + 1);
+  const spread = (day * 0x9e3779b97f4bn) & 0xffffffffffffn;
+  const tail = BigInt('0x' + seriesId.slice(24).replace(/[^0-9a-f]/gi, '0').padEnd(12, '0').slice(0, 12)) ^ spread;
+  return seriesId.slice(0, 24) + tail.toString(16).padStart(12, '0');
+}

@@ -83,6 +83,19 @@ export class FakeApi {
     const base = Number(mutation.baseVersion);
     const existing = this.rows.get(id);
     if (mutation.operation === 'Create') {
+      const payload = mutation.payload as Record<string, unknown>;
+      if (type === 'PlannerOccurrence') {
+        // Backend: the series must exist, one live record per (series, date), and a deleted id is revived.
+        const series = this.rows.get(String(payload.seriesId));
+        if (!series || series.deleted) return { mutationId: mutation.mutationId, applied: false, data: null, errorCode: 'not_found', detail: 'missing series' };
+        if (existing?.deleted) {
+          existing.deleted = false;
+          existing.version += 1;
+          existing.view = this.view(type, id, payload, existing.version);
+          this.record(existing);
+          return { mutationId: mutation.mutationId, applied: true, data: existing.view, errorCode: null, detail: null };
+        }
+      }
       if (existing) return { mutationId: mutation.mutationId, applied: false, data: null, errorCode: 'duplicate_resource', detail: 'duplicate' };
       const row: Row = { id, type, version: 1, view: this.view(type, id, mutation.payload as Record<string, unknown>, 1), deleted: false };
       this.rows.set(id, row);
@@ -95,6 +108,15 @@ export class FakeApi {
     if (mutation.operation === 'Delete') {
       existing.deleted = true;
       this.record(existing);
+      if (type === 'PlannerSeries') {
+        for (const row of this.rows.values()) {
+          if (row.type === 'PlannerOccurrence' && !row.deleted && (row.view.data as Record<string, unknown>).seriesId === id) {
+            row.deleted = true;
+            row.version += 1;
+            this.record(row);
+          }
+        }
+      }
       return { mutationId: mutation.mutationId, applied: true, data: { id, version: existing.version }, errorCode: null, detail: null };
     }
     existing.view = this.view(type, id, mutation.payload as Record<string, unknown>, existing.version);
@@ -154,7 +176,7 @@ export class FakeApi {
       const items = rows.slice(0, size);
       return ok({ items, nextCursor: items.length ? items[items.length - 1].cursor : after, hasMore: rows.length > size });
     }
-    const resource = /^\/(categories|projects|tasks|time-entries)\/([0-9a-f-]+)$/.exec(path);
+    const resource = /^\/(categories|projects|tasks|time-entries|planner\/items|planner\/series|planner\/occurrences)\/([0-9a-f-]+)$/.exec(path);
     if (resource && method === 'GET') {
       const row = this.rows.get(resource[2]);
       return row && !row.deleted ? ok(row.view) : problem(404, 'not_found');

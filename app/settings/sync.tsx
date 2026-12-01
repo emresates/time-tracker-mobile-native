@@ -186,7 +186,7 @@ function describe(type: SyncIssue['entityType'], view: unknown): Record<string, 
   }
   const data = (record.data ?? {}) as Record<string, unknown>;
   const result: Record<string, string> = {};
-  for (const key of ['name', 'title', 'status', 'priority', 'dueDate', 'description']) {
+  for (const key of ['name', 'title', 'date', 'startDate', 'status', 'priority', 'dueDate', 'description']) {
     if (data[key] !== undefined && data[key] !== null && data[key] !== '') result[key] = String(data[key]);
   }
   result.version = String(record.version ?? '');

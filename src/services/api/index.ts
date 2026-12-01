@@ -1,5 +1,6 @@
 import type {
-  Category, CategoryInput, DeviceSession, Mutation, MutationResult, Page, Profile, ProfileUpdate, Project, ProjectInput,
+  Category, CategoryInput, DeviceSession, Mutation, MutationResult, Page, PlannerItemInput, PlannerItemView, PlannerOccurrenceInput,
+  PlannerOccurrenceView, PlannerSeriesInput, PlannerSeriesView, Profile, ProfileUpdate, Project, ProjectInput,
   ProjectSummary, Registration, SyncEntityType, SyncPage, SyncStatus, Task, TaskInput, TimeEntry, TimeEntryInput, Timer,
   TimerAction, TimerCommand, TimerStart,
 } from './contracts';
@@ -51,6 +52,9 @@ export const projectsApi = {
 };
 export const tasksApi = resource<TaskInput, Task>('/tasks');
 export const timeEntriesApi = resource<TimeEntryInput, TimeEntry>('/time-entries');
+export const plannerItemsApi = resource<PlannerItemInput, PlannerItemView>('/planner/items');
+export const plannerSeriesApi = resource<PlannerSeriesInput, PlannerSeriesView>('/planner/series');
+export const plannerOccurrencesApi = resource<PlannerOccurrenceInput, PlannerOccurrenceView>('/planner/occurrences');
 
 /** REST resource used to read the current server copy of an entity, e.g. while resolving a sync conflict. */
 export const resourceByType: Record<SyncEntityType, { get: (id: string) => Promise<{ id: string; version: number }> }> = {
@@ -58,6 +62,9 @@ export const resourceByType: Record<SyncEntityType, { get: (id: string) => Promi
   Project: projectsApi,
   ProjectTask: tasksApi,
   TimeEntry: timeEntriesApi,
+  PlannerItem: plannerItemsApi,
+  PlannerSeries: plannerSeriesApi,
+  PlannerOccurrence: plannerOccurrencesApi,
 };
 
 export const timerApi = {

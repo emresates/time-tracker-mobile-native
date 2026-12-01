@@ -9,7 +9,9 @@ const target = process.env.LIFETRACKER_SMOKE_URL;
 
 test('real API: offline queue, push/pull, conflict resolution, timer and account deletion', { skip: !target }, async () => {
   process.env.EXPO_PUBLIC_API_URL = target;
-  const { auth, projectsApi } = await import('../src/services/api/index.ts');
+  const { auth, projectsApi, plannerSeriesApi, plannerOccurrencesApi } = await import('../src/services/api/index.ts');
+  const planner = await import('../src/features/planner/repository.ts');
+  const { occurrenceRecordId } = await import('../src/features/planner/recurrence.ts');
   const session = await import('../src/services/api/session.ts');
   const { getDatabase } = await import('../src/services/database/db.ts');
   const { getEntity, listEntities } = await import('../src/services/database/entities.ts');
@@ -71,6 +73,21 @@ test('real API: offline queue, push/pull, conflict resolution, timer and account
     // Backend rule mirrored locally: a project with tasks cannot be deleted.
     await assert.rejects(service.deleteProject((await getEntity(owner, 'Project', projectId))!), /has_children/);
 
+    // Planner: a weekly series linked to the project, a per-date change and a "this and following" split.
+    const monday = '2026-12-07';
+    const seriesId = await planner.savePlannerItem({ title: 'Spor', notes: null, date: monday, startMinute: 1080, durationMinutes: 60, color: 'green', projectId, categoryId: null },
+      { freq: 'weekly', interval: 1, byWeekday: [1, 3, 5] });
+    let items = await planner.listPlannerItems(monday, '2026-12-20');
+    await planner.setPlannerCompleted(items[1], true);
+    await planner.savePlannerItem({ ...items[3], startMinute: 1140 }, items[3].rule, items[3], 'following');
+    await sync.synchronize({ force: true });
+    assert.equal(sync.useSync.getState().pending + sync.useSync.getState().failed + sync.useSync.getState().conflicts, 0, JSON.stringify(await sync.listSyncIssues(owner)));
+    const head = await plannerSeriesApi.get(seriesId);
+    assert.deepEqual(head.data.rule, { frequency: 'Weekly', interval: 1, byWeekday: [1, 3, 5], until: '2026-12-13', count: null });
+    assert.equal(head.data.projectId, projectId);
+    assert.equal((await plannerOccurrencesApi.get(occurrenceRecordId(seriesId, '2026-12-09'))).data.completed, true);
+    items = await planner.listPlannerItems(monday, '2026-12-20');
+
     // A fresh bootstrap on a "new device" rebuilds the same data.
     const db = await getDatabase();
     await db.runAsync('DELETE FROM entities WHERE owner_id = ?', owner);
@@ -79,6 +96,8 @@ test('real API: offline queue, push/pull, conflict resolution, timer and account
     assert.equal((await listEntities(owner, 'Project')).length, 1);
     assert.equal((await listEntities(owner, 'ProjectTask')).length, 1);
     assert.equal((await listEntities(owner, 'TimeEntry')).length, 2);
+    assert.deepEqual((await planner.listPlannerItems(monday, '2026-12-20')).map(item => [item.date, item.startMinute, item.completed]),
+      items.map(item => [item.date, item.startMinute, item.completed]));
 
     await account.deleteAccount(password);
     deleted = true;

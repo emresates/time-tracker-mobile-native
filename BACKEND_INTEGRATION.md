@@ -23,12 +23,12 @@ Base URL: `EXPO_PUBLIC_API_URL` (the client appends `/api/v1`; `EXPO_PUBLIC_API_
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/request-verification`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/logout-all` | auth screens, session, settings |
 | Sessions | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` | Settings → Devices |
 | Profile | `GET /users/me`, `PUT /users/me`, `POST /users/me/change-password`, `DELETE /users/me` | profile, preferences (language, time zone, week start), account |
-| Resources | `GET /{categories,projects,tasks,time-entries}/{id}` | conflict resolution (current server copy) |
+| Resources | `GET /{categories,projects,tasks,time-entries}/{id}`, `GET /planner/{items,series,occurrences}/{id}` | conflict resolution (current server copy) |
 | Project summary | `GET /projects/{id}/summary` | project overview when online |
 | Timer | `GET /timer/active`, `POST /timer/start`, `/pause`, `/resume`, `/stop`, `/cancel` | timer engine |
 | Sync | `GET /sync/bootstrap`, `GET /sync/pull?after=`, `POST /sync/push` | sync engine |
 
-All create/update/delete of categories, projects, tasks and time entries goes through `POST /sync/push`, not the REST write endpoints, so every write is offline-capable and idempotent. The REST list endpoints are not needed: lists are read from SQLite, filled by bootstrap/pull.
+All create/update/delete of categories, projects, tasks, time entries and planner records goes through `POST /sync/push`, not the REST write endpoints, so every write is offline-capable and idempotent. The REST list endpoints are not needed: lists are read from SQLite, filled by bootstrap/pull.
 
 ## Authentication flow
 
@@ -41,7 +41,7 @@ All create/update/delete of categories, projects, tasks and time entries goes th
 
 ## Synchronization protocol
 
-Local tables (`src/services/database/db.ts`): `entities` (server payload + local copy, `server_version`, `pending`, `deleted`), `mutations` (outbound queue), `sync_state` (cursor, last sync), `timer_state`, `planner_items`, `kv`.
+Local tables (`src/services/database/db.ts`): `entities` (server payload + local copy, `server_version`, `pending`, `deleted`), `mutations` (outbound queue), `sync_state` (cursor, last sync), `timer_state`, `kv`. `planner_items` / `planner_series` / `planner_exceptions` only hold blocks saved before the planner API; they are uploaded once when their account next uses the planner and then emptied.
 
 **Writing.** `saveEntity`/`deleteEntity` write the optimistic row and the queued mutation in one SQLite transaction. A queued mutation that has never been sent is rewritten in place (create+update → create, update+update → update, create+delete → nothing), because it has no server receipt yet.
 
@@ -52,6 +52,8 @@ Local tables (`src/services/database/db.ts`): `entities` (server payload + local
 | applied | adopt server view and version; rebase unsent follow-ups of the same entity on the new version |
 | `version_conflict`, or `not_found` for an update | `conflict` — kept, shown in Data & sync with a side-by-side comparison |
 | `not_found` for a delete | treated as done |
+| `PlannerOccurrence`: `not_found` (series deleted) | dropped with its local row: there is nothing left to change |
+| `PlannerOccurrence`: `duplicate_resource` (same date changed on two devices offline) | `conflict` — same record id, resolved like any conflict |
 | other errors (`validation_error`, `has_children`, `active_timer`, `duplicate_resource`, …) | `failed` — kept, user can retry or discard |
 
 Resolution: **Keep this device's version** re-reads the server copy and enqueues the local input with the server version as base and a new `mutationId` (as the backend README requires). **Use the server version** drops local mutations and adopts the server copy (or its deletion). Nothing is resolved silently.
@@ -72,6 +74,23 @@ Stopping a local timer writes, in **one SQLite transaction**: one manual time en
 
 A server timer started on another device is reported ("A timer is running on another device") and never replaced silently.
 
+## Planner (recurring activities)
+
+Backend: `Models/Planner.cs`, `DTOs/Planner.cs`, `Services/WorkService.Planner.cs`, `Controllers/PlannerController.cs`, migration `PlannerSync`. Three user-owned, versioned sync entity types, written through `POST /sync/push` and delivered by pull/bootstrap like every other entity:
+
+| Entity | Payload (`data`) | Notes |
+| --- | --- | --- |
+| `PlannerItem` | `title, date, startMinute, durationMinutes, notes?, color?, projectId?, categoryId?, completed` | one-off block |
+| `PlannerSeries` | `title, startDate, startMinute, durationMinutes, rule, notes?, color?, projectId?, categoryId?` | `rule = { frequency: Daily\|Weekly\|Monthly\|Yearly, interval 1–365, byWeekday? (0 = Sunday … 6, weekly only), until? (≥ startDate), count? 1–10000 }` — RFC 5545 RRULE subset, weeks start on Monday |
+| `PlannerOccurrence` | `seriesId, date, skipped, completed, startMinute?, durationMinutes?, title?` | per-date change of one occurrence; null fields mean "as in the series"; one live record per (series, date) |
+
+- Dates are calendar days (`YYYY-MM-DD`), minutes are local wall-clock minutes after midnight (0–1439), durations 5–1440 minutes. Planner blocks follow the user's local day, so they are not stored as instants.
+- Occurrence record ids are derived on the device from (series id, date) (`occurrenceRecordId`), so every device writes the same record. Creating an id that was deleted earlier revives it with a higher version.
+- Deleting a series also deletes its occurrence records on the server (each with a tombstone in the feed). The app deletes the ones it knows first, in the same push.
+- Linked project/category must exist (archived allowed only if unchanged). The app drops links to records that no longer exist on the device before writing.
+- REST: `GET/POST /planner/{items,series,occurrences}`, `GET/PUT/DELETE …/{id}`; list filters `from`, `to` (days, inclusive) and `seriesId` for occurrences. The app reads lists from SQLite and only uses `GET …/{id}` for conflict resolution.
+- Edit scopes on the device: *only this* → `PlannerOccurrence`; *this and following* → the series gets `until` = previous day (or a shortened `count`), a new series starts on that date and later occurrence records move to it; *all* → the series itself.
+
 ## Missing backend contracts
 
 These are needed for the remaining product scope. The app does not fake them; where a local-only fallback exists, the UI says so.
@@ -80,8 +99,7 @@ These are needed for the remaining product scope. The app does not fake them; wh
 | --- | --- | --- |
 | Client timestamps for timer commands | `clientTimestamp` on `TimerStart` / `TimerCommand`, accepted within a bounded skew | Offline sessions are recorded on the device and saved as manual entries (source `Manual`); the server session is cancelled |
 | Timer segments on entries | `segments: [{ startedAt, endedAt }]` on `TimeEntryView` for timer entries | Hour-of-day charts spread a paused entry evenly over its interval and say so; totals are exact |
-| Planner / calendar items | `PlannerItem { id, title, notes, start (DateTimeOffset), durationMinutes, projectId?, categoryId?, color?, completed, recurrenceRuleId? }` + sync entity type `PlannerItem` | Stored on device per account (`planner_items`), labelled "stored on this device". Kept on sign-out (only synced data is wiped) and removed on account deletion; still lost if the app is uninstalled or the phone changes |
-| Recurrence | `PlannerSeries { id, title, startDate, startMinute, durationMinutes, rule: { freq, interval, byWeekday, until, count } }` (RFC 5545 RRULE subset, week start Monday) + `PlannerException { seriesId, date, skipped, completed, startMinute?, durationMinutes?, title? }`, both as sync entities | Implemented on the device with exactly this model (`planner_series`, `planner_exceptions`, `src/features/planner/recurrence.ts`). When the server adopts it, its expansion must match these semantics (tests in `tests/recurrence.test.ts` describe them) |
+| Server-side occurrence expansion | `GET /planner/occurrences/expanded?from&to` (or `.ics` feed) for web/calendar clients | Not needed by the app (it expands rules itself, `src/features/planner/recurrence.ts`); a server port must keep the same semantics (`tests/recurrence.test.ts`) |
 | Time budgets | `TimeBudget { categoryId/projectId, period, targetSeconds, customRange? }` + `GET /analytics/budgets?from&to` | Not implemented |
 | Custom trackers | `Tracker`, `TrackerField` (type, unit, min/max, precision, options, schemaVersion), `TrackerEntry { values }`, templates; all as sync entity types | Not implemented |
 | Goals and streaks | `Goal { source, kind: min/max/exact/range, period, target }` + `GET /goals/{id}/periods` computed on the server | Not implemented |

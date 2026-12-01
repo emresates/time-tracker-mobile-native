@@ -14,15 +14,22 @@ Last updated: 2026-12-01. Backend contract: `emresates/time-tracker-backend` @ `
 | Entries | History by day/week/month/all with search, project/category/source filters, day totals, pagination; manual entry create/edit with midnight crossing, overlap warning, timer-entry time lock; swipe to restart/edit/delete |
 | Projects / tasks / categories | Lists with progress and tracked time, detail (overview with server summary + estimate vs actual, task tree, entries), create/edit/archive/delete with backend rules mirrored, quick add, nested subtasks, reorder, swipe actions, categories with parents |
 | Today | Greeting, week strip with activity dots, overview stats, plan progress, timer card, quick actions, merged plan/entry timeline, due tasks, time distribution; customizable (show/hide/reorder, saved per account) |
-| Planner (local) | Day timeline (tap to create, long-press drag to move, resize handle, overlap columns, now line, midnight clipping, tracked-time lane, start timer, complete), week grid, month density view, 14-day agenda with due tasks and conflict flags, edit screen |
+| Planner (synced) | Day timeline (tap to create, long-press drag to move, resize handle, overlap columns, now line, midnight clipping, tracked-time lane, start timer, complete), week grid, month density view, 14-day agenda with due tasks and conflict flags, edit screen |
 | Insights (local) | Week/month/year with paging, totals, period-to-date comparison, most active day/project, per-day bar chart with scrubbing and average line, project/category donut, weekday × hour heatmap, planned vs tracked, estimate accuracy |
 | Settings | Appearance (theme, reduce motion, haptics), preferences (language → also profile, 12/24h, week start, time zone), account & security, devices, data & sync (status, conflicts, export, storage, rebuild local copy), about |
 | Export | JSON/CSV of the local copy with progress and cancel, share sheet, CSV formula-injection guard |
-| Recurring blocks | Daily, every N days, weekdays, weekends, chosen weekdays every N weeks, monthly (skips months without the day), yearly (29 Feb only in leap years); end never / on date / after N times; readable summary ("Every Monday, Wednesday and Friday · 18:00 – 19:00"); edit or delete only this / this and following / whole series; per-date done, skip and time change; drag moves only that date. Device-only like the rest of the planner |
+| Recurring blocks | Daily, every N days, weekdays, weekends, chosen weekdays every N weeks, monthly (skips months without the day), yearly (29 Feb only in leap years); end never / on date / after N times; readable summary ("Every Monday, Wednesday and Friday · 18:00 – 19:00"); edit or delete only this / this and following / whole series; per-date done, skip and time change; drag moves only that date |
+| Planner sync (2026-12-01) | Backend `PlannerItem` / `PlannerSeries` / `PlannerOccurrence` entities (sync push/pull, REST, validation, series delete cascades occurrence records, migration `PlannerSync`, integration test). App stores planner data in the synced `entities` table (indexed `plan_date` / `series_ref` columns), deterministic occurrence ids, offline edits queue like other data, blocks saved before the API are uploaded once per account. Sign-out now removes planner data from the device like other synced data (it is on the server) |
 | Live Activity (iOS) | Running timer on the Lock Screen and Dynamic Island via expo-widgets; native SwiftUI clock keeps counting while the app is suspended; start/pause/resume/stop mirrored; leftover activities adopted or ended on launch. Development/store builds only |
 | Hardening (2026-12-01) | Planner and Today layout survive sign-out (only synced data is wiped; account deletion removes all). Undeliverable server-timer commands detach the timer to the device (real timestamps, no chained version conflicts); stop saves entries + state + server cancel atomically with deterministic ids; a lost-response stop is de-duplicated through TimerSession sync. Indexed generated columns + SQL aggregates for time entries (18k entries: week range 10 ms, totals 16 ms). SQLCipher encryption with SecureStore key and one-time plaintext migration. Heatmap marks paused entries as approximate |
 
-## Verification (2026-12-01, latest)
+## Verification (2026-12-01, planner sync)
+
+- typecheck 0 errors, lint clean. `npm test` 53/53 with `LIFETRACKER_SMOKE_URL` (live suite now also covers a weekly series linked to a project, a per-date change, a "this and following" split and a new-device bootstrap against the real backend). New `tests/planner-sync.test.ts`: contract shape, reinstall, cross-device pull, offline split ordering, series deleted elsewhere, same-date conflict + keep mine, legacy upload per account.
+- Backend `dotnet test`: 7 unit + 6 integration (Testcontainers PostgreSQL) passed; `PlannerSync` migration applied to the local Docker database.
+- Not re-checked by hand in the simulator after this change (screens are unchanged; data source moved).
+
+## Verification (2026-12-01, earlier)
 
 - typecheck 0 errors, lint clean, `npm test` 38/38 including both live suites against the local backend and the 18k-entry performance test.
 - iOS simulator development build (iPhone 17, iOS 26.5): Live Activity on the Lock Screen and in the Dynamic Island with a live clock; SQLCipher active (cipher 4.17.0), encrypted file header verified, plaintext database migrated and removed, sync working on the encrypted store (fixed: expo-sqlite's exclusive-transaction connection did not inherit the key).
@@ -38,11 +45,11 @@ Last updated: 2026-12-01. Backend contract: `emresates/time-tracker-backend` @ `
 
 ## Not started (blocked on backend contracts — see BACKEND_INTEGRATION.md)
 
-Custom tracker engine, tracker builder and templates, quick entry presets, goals and streaks, time budgets, recurring activities, chart builder and formula builder, multiple dashboards, server-side analytics, notifications and reminders, subscriptions/paywall, native widgets / Live Activities / app shortcuts.
+Custom tracker engine, tracker builder and templates, quick entry presets, goals and streaks, time budgets, chart builder and formula builder, multiple dashboards, server-side analytics, notifications and reminders, subscriptions/paywall, native widgets / Live Activities / app shortcuts.
 
 ## Next steps
 
-1. Backend: planner items as a sync entity, then move `planner_items` into the sync engine (schema already mirrors the proposal).
+1. Optional backend: server-side occurrence expansion / `.ics` feed for non-app clients.
 2. Backend: `clientTimestamp` for timer commands to make offline stop/pause exact.
 3. Add React Native Testing Library component tests and Maestro flows (sign-in, timer, manual entry, conflict) for CI on simulators.
 4. Device pass on Android and a physical iPhone: gestures, pickers, share sheet, VoiceOver/TalkBack, dynamic type at the largest sizes.
