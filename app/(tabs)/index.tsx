@@ -102,17 +102,18 @@ export default function Today() {
   const timeline = useMemo<TimelineRow[]>(() => [
     ...planItems.map(plan => ({ kind: 'plan' as const, at: plan.startMinute, plan })),
     ...(entryList ?? []).map(entry => ({ kind: 'entry' as const, at: Math.max(0, (Date.parse(entry.startedAt) - dayStart.getTime()) / 60_000), entry })),
-  ].sort((a, b) => a.at - b.at), [planItems, entryList, dayStart]);
+  ].sort((a, b) => b.at - a.at), [planItems, entryList, dayStart]);
 
-  // Collapsed: today shows the window around now (two latest rows, then what comes next); other days start at the top.
+  // Newest first. Collapsed, today starts at the latest row that has already begun (later plans are under "show all");
+  // other days start at the top.
   // Read on render (no ticking): the window only needs to be right when the screen updates.
   const nowSecond = useSecondTick(false);
   const visibleTimeline = useMemo(() => {
     if (allTimeline || timeline.length <= TIMELINE_ROWS) return timeline;
     if (!isToday) return timeline.slice(0, TIMELINE_ROWS);
     const now = (nowSecond * 1000 - dayStart.getTime()) / 60_000;
-    const upcoming = timeline.findIndex(row => row.at > now);
-    const from = Math.max(0, Math.min((upcoming === -1 ? timeline.length : upcoming) - 2, timeline.length - TIMELINE_ROWS));
+    const started = timeline.findIndex(row => row.at <= now);
+    const from = Math.min(started === -1 ? timeline.length : started, timeline.length - TIMELINE_ROWS);
     return timeline.slice(from, from + TIMELINE_ROWS);
   }, [timeline, allTimeline, isToday, dayStart, nowSecond]);
 
