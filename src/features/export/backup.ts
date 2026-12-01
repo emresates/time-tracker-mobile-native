@@ -3,6 +3,7 @@ import { listDayTemplates } from '@/features/planner/dayTemplates';
 import { listPlannerItems, listPlannerSeries } from '@/features/planner/repository';
 import type { SyncEntityType } from '@/services/api/contracts';
 import { listEntities, listTimeEntries } from '@/services/database/entities';
+import { toCsv } from './csv';
 
 export type ExportScope = 'all' | 'projects' | 'tasks' | 'timeEntries' | 'categories' | 'planner';
 
@@ -48,3 +49,21 @@ export function strip(data: Record<string, unknown[]>) {
   })]));
 }
 
+/** One collection as CSV, as written by a CSV export (and read back by csvImport.ts). */
+export function csvFor(key: string, rows: Record<string, unknown>[]) {
+  const pick = (row: Record<string, unknown>, path: string) => path.split('.').reduce<unknown>((value, part) => (value as Record<string, unknown> | undefined)?.[part], row);
+  // Columns added later go at the end, so files from older versions still line up for spreadsheets and the importer.
+  const columns: Record<string, string[]> = {
+    timeEntries: ['id', 'startedAt', 'endedAt', 'durationSeconds', 'source', 'activity.description', 'activity.projectId', 'activity.projectTaskId', 'activity.categoryId', 'activity.tags'],
+    projects: ['id', 'data.name', 'data.status', 'data.priority', 'data.categoryId', 'data.estimatedDurationSeconds', 'data.startDate', 'data.dueDate', 'createdAt',
+      'data.description', 'data.color', 'data.icon', 'data.sortOrder'],
+    tasks: ['id', 'data.title', 'data.projectId', 'data.parentTaskId', 'data.status', 'data.priority', 'data.estimatedDurationSeconds', 'data.dueDate', 'completedAt',
+      'data.description', 'data.startDate', 'data.sortOrder'],
+    categories: ['id', 'data.name', 'data.parentCategoryId', 'data.isArchived', 'createdAt', 'data.description', 'data.color', 'data.icon', 'data.sortOrder'],
+    planner: ['id', 'title', 'date', 'startMinute', 'durationMinutes', 'completed', 'projectId', 'categoryId', 'notes', 'color'],
+    // The rule and per-date changes are JSON in their cells.
+    plannerSeries: ['id', 'title', 'startDate', 'startMinute', 'durationMinutes', 'rule', 'occurrences', 'notes', 'color', 'projectId', 'categoryId'],
+  };
+  const headers = columns[key] ?? Object.keys(rows[0] ?? {});
+  return toCsv(headers.map(header => header.replace(/^(data|activity)\./, '')), rows.map(row => headers.map(header => pick(row, header))));
+}

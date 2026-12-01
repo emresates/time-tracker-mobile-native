@@ -409,14 +409,15 @@ export const helpEn: HelpContent = {
           title: 'Export and import',
           steps: [
             'In Profile > Data and sync > Export, choose “All data” and JSON, then save or share the file.',
-            'To restore, tap Import > “Choose a JSON file” on the same screen and pick the file.',
+            'To restore, tap Import > “Choose a file” on the same screen and pick the JSON file or the CSV files.',
             'Check what is in the file and tap “Import”.',
           ],
           tips: [
             'Importing does not change or delete your existing data; it adds the records from the backup.',
             'Records already in this account are skipped, so importing the same file again does not create copies.',
             'You can also import another account’s backup. Links between projects, tasks, time entries and the planner are kept.',
-            'CSV files are for viewing in a spreadsheet; use JSON to restore.',
+            'When importing CSV, choose related files together (for example projects, tasks and time entries) to keep their links. Files edited in a spreadsheet, including semicolon-separated ones, are read too.',
+            'JSON is the most complete backup; day templates are only in JSON.',
           ],
         },
       ],

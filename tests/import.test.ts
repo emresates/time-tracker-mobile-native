@@ -144,3 +144,77 @@ test('files that are not exports are refused', () => {
   // Exports from before the format marker still load.
   assert.equal(code(JSON.stringify({ exportedAt: '2026-12-01T00:00:00Z', projects: [{ id: 'x', data: { name: 'P' } }] })), 'ok');
 });
+
+test('CSV parsing: quotes, line breaks in cells, semicolons from spreadsheets, BOM and the formula guard', async () => {
+  const { parseCsv, instantOf, dayOf, secondsOf, collectionOf } = await import('../src/features/export/csvImport.ts');
+  assert.deepEqual(parseCsv('a,b\r\n"x, y","say ""hi""\nthere"\r\n\r\n'), [['a', 'b'], ['x, y', 'say "hi"\nthere']]);
+  assert.deepEqual(parseCsv('\uFEFFname;status\nİş;Active\n'), [['name', 'status'], ['İş', 'Active']]);
+  assert.deepEqual(parseCsv('a\tb\n1\t2'), [['a', 'b'], ['1', '2']]);
+  assert.equal(instantOf('2026-11-30T09:00:00.000Z'), '2026-11-30T09:00:00.000Z');
+  assert.equal(instantOf('30.11.2026 09:15'), new Date(2026, 10, 30, 9, 15).toISOString());
+  assert.equal(instantOf('2026-11-30 09:15:30'), new Date(2026, 10, 30, 9, 15, 30).toISOString());
+  assert.equal(instantOf('yesterday'), null);
+  assert.equal(dayOf('07.12.2026'), '2026-12-07');
+  assert.equal(secondsOf('1:30:00'), 5400);
+  assert.equal(secondsOf('90:00'), 5400);
+  assert.equal(collectionOf('lifetracker-plannerSeries-2026.csv', []), 'plannerSeries');
+  assert.equal(collectionOf('hours.csv', ['Start', 'Duration', 'Description']), 'timeEntries');
+  assert.equal(collectionOf('x.csv', ['name', 'parentCategoryId']), 'categories');
+  assert.equal(collectionOf('x.csv', ['foo']), null);
+  const { csvToBackup } = await import('../src/features/export/csvImport.ts');
+  const guarded = csvToBackup([{ name: 'lifetracker-planner.csv', text: "title,date,startMinute,durationMinutes,notes\n'=Toplam,2026-12-07,600,30,'-not\n" }]);
+  assert.deepEqual([guarded.backup.planner[0].title, guarded.backup.planner[0].notes], ['=Toplam', '-not']);
+});
+
+test('CSV export files import into another account with links, archived records and recurring series intact', async () => {
+  const { csvFor, strip } = await import('../src/features/export/backup.ts');
+  const { csvToBackup } = await import('../src/features/export/csvImport.ts');
+  await exportedAccount();
+  const owner = useSession.getState().ownerId!;
+  const data = strip(await collectExport(owner, { scope: 'all' }));
+  const files = Object.entries(data).filter(([key]) => key !== 'dayTemplates')
+    .map(([key, rows]) => ({ name: `lifetracker-${key}-2026-12-02.csv`, text: csvFor(key, rows as Record<string, unknown>[]) }));
+  // A file a spreadsheet saved with semicolons, and one that is not ours.
+  files.push({ name: 'notes.csv', text: 'foo,bar\n1,2\n' });
+
+  const db = await getDatabase();
+  for (const table of ['entities', 'mutations', 'sync_state']) await db.runAsync(`DELETE FROM ${table}`);
+  api = new FakeApi();
+  await signIn(api);
+  const other = useSession.getState().ownerId!;
+  const { backup, ignored } = csvToBackup(files);
+  assert.deepEqual(ignored, ['notes.csv']);
+  const result = await importBackup(backup);
+  assert.deepEqual(result.added, { categories: 2, projects: 1, tasks: 2, timeEntries: 1, planner: 1, plannerSeries: 1, dayTemplates: 0 });
+  assert.deepEqual(result.invalid, { categories: 0, projects: 0, tasks: 0, timeEntries: 0, planner: 0, plannerSeries: 0, dayTemplates: 0 });
+
+  const [project] = await listEntities(other, 'Project') as Project[];
+  const old = (await listEntities(other, 'Category') as Category[]).find(c => c.data.name === 'Eski')!;
+  assert.equal(project.isArchived, true);
+  assert.equal(project.data.categoryId, old.id);
+  assert.equal(old.data.isArchived, true);
+  const [entry] = await listEntities(other, 'TimeEntry') as TimeEntry[];
+  assert.equal(entry.activity.projectId, project.id);
+  assert.deepEqual(entry.activity.tags, ['derin']);
+  assert.equal(entry.durationSeconds, 5400);
+  const spor = (await listPlannerItems(monday, '2026-12-13')).filter(i => i.title === 'Spor');
+  assert.deepEqual(spor.map(i => [i.date, i.completed]), [[monday, false], ['2026-12-09', true]]);
+  await synchronize({ force: true });
+  assert.deepEqual(await listSyncIssues(other), []);
+
+  // The same files again add nothing.
+  assert.equal(Object.values((await importBackup(csvToBackup(files).backup)).added).reduce((a, b) => a + b, 0), 0);
+});
+
+test('a hand-made CSV with local dates, semicolons and start plus duration imports as time entries', async () => {
+  const { csvToBackup } = await import('../src/features/export/csvImport.ts');
+  const { backup } = csvToBackup([{ name: 'saatler.csv', text: 'Start;Duration;Description;Tags\n30.11.2026 09:00;1:30:00;Rapor yazımı;iş; derin\n' }]);
+  // "iş; derin" splits across columns with a semicolon delimiter, so only the first tag survives: as a spreadsheet would show it.
+  const result = await importBackup(backup);
+  assert.equal(result.added.timeEntries, 1);
+  const [entry] = await listEntities(useSession.getState().ownerId!, 'TimeEntry') as TimeEntry[];
+  assert.equal(entry.startedAt, new Date(2026, 10, 30, 9, 0).toISOString());
+  assert.equal(entry.durationSeconds, 5400);
+  assert.equal(entry.activity.description, 'Rapor yazımı');
+  assert.deepEqual(entry.activity.tags, ['iş']);
+});

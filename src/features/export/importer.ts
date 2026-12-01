@@ -15,7 +15,8 @@ import { synchronize } from '@/services/sync/engine';
 import { backupFormat, backupVersion } from './backup';
 
 /**
- * Imports a JSON export (the "Export" action in Data & sync) into the signed-in account.
+ * Imports an export (the "Export" action in Data & sync) into the signed-in account: a JSON export, or CSV files
+ * already turned into the same Backup shape by csvImport.ts.
  *
  * - Merges: nothing already in the account is changed or deleted.
  * - Ids: record ids are unique on the server across all accounts, so records are written with new ids and every

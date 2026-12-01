@@ -429,14 +429,15 @@ export const helpTr: HelpContent = {
           title: 'Dışa ve içeri aktarma',
           steps: [
             'Profil > Veri ve eşitleme > Dışa aktar bölümünde “Tüm veriler” ve JSON’u seçip dosyayı kaydet ya da paylaş.',
-            'Geri yüklemek için aynı ekranda İçeri aktar > “JSON dosyası seç”e dokun ve dosyayı seç.',
+            'Geri yüklemek için aynı ekranda İçeri aktar > “Dosya seç”e dokun ve JSON dosyasını ya da CSV dosyalarını seç.',
             'Dosyada neler olduğunu gör ve “İçeri aktar”a dokun.',
           ],
           tips: [
             'İçeri aktarma mevcut verilerini değiştirmez ya da silmez; yedekteki kayıtları ekler.',
             'Bu hesapta zaten olanlar atlanır; aynı dosyayı tekrar aktarmak kopya oluşturmaz.',
             'Başka bir hesabın yedeğini de aktarabilirsin. Projeler, görevler, zaman kayıtları ve planlayıcı arasındaki bağlantılar korunur.',
-            'CSV dosyaları tablo programlarında incelemek içindir; geri yükleme için JSON kullan.',
+            'CSV’den aktarırken ilgili dosyaları (örneğin projeler, görevler ve zaman kayıtları) birlikte seç ki bağlantılar korunsun. Tablo programında düzenlenmiş, noktalı virgülle ayrılmış dosyalar da okunur.',
+            'En eksiksiz yedek JSON’dur; gün şablonları yalnızca JSON’da bulunur.',
           ],
         },
       ],

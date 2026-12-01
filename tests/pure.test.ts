@@ -86,6 +86,7 @@ test('CSV escapes quotes, separators and spreadsheet formulas', () => {
   assert.equal(csvCell('a,"b"'), '"a,""b"""');
   assert.equal(csvCell('=SUM(A1)'), "'=SUM(A1)");
   assert.equal(csvCell(['x', 'y']), 'x; y');
+  assert.equal(csvCell([{ date: '2026-12-09' }]), '"[{""date"":""2026-12-09""}]"');
   assert.equal(toCsv(['h'], [[null], [1]]), 'h\r\n\r\n1\r\n');
 });
 

@@ -1,8 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useSession } from '@/services/api/session';
-import { backupDocument, collectExport, strip, type ExportScope } from './backup';
-import { toCsv } from './csv';
+import { backupDocument, collectExport, csvFor, strip, type ExportScope } from './backup';
 
 export type { ExportScope } from './backup';
 
@@ -58,17 +57,4 @@ export async function exportData(options: {
   }
   options.onProgress(1);
   return files.length;
-}
-
-function csvFor(key: string, rows: Record<string, unknown>[]) {
-  const pick = (row: Record<string, unknown>, path: string) => path.split('.').reduce<unknown>((value, part) => (value as Record<string, unknown> | undefined)?.[part], row);
-  const columns: Record<string, string[]> = {
-    timeEntries: ['id', 'startedAt', 'endedAt', 'durationSeconds', 'source', 'activity.description', 'activity.projectId', 'activity.projectTaskId', 'activity.categoryId', 'activity.tags'],
-    projects: ['id', 'data.name', 'data.status', 'data.priority', 'data.categoryId', 'data.estimatedDurationSeconds', 'data.startDate', 'data.dueDate', 'createdAt'],
-    tasks: ['id', 'data.title', 'data.projectId', 'data.parentTaskId', 'data.status', 'data.priority', 'data.estimatedDurationSeconds', 'data.dueDate', 'completedAt'],
-    categories: ['id', 'data.name', 'data.parentCategoryId', 'data.isArchived', 'createdAt'],
-    planner: ['id', 'title', 'date', 'startMinute', 'durationMinutes', 'completed', 'projectId', 'categoryId', 'notes'],
-  };
-  const headers = columns[key] ?? Object.keys(rows[0] ?? {});
-  return toCsv(headers.map(header => header.replace(/^(data|activity)\./, '')), rows.map(row => headers.map(header => pick(row, header))));
 }

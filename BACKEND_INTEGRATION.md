@@ -112,6 +112,7 @@ No backend contract is involved. Export (`src/features/export/exporter.ts`, `bac
 - Record ids are unique on the server across accounts, so imported records get new ids and every link (category parent, project category, task project/parent, entry activity, planner links, series → per-date changes, template blocks) is rewritten. Links to records missing from the file and the account are dropped.
 - Backup id → written id is kept per account on the device (`kv` `user:<id>:importedIds`) and saved in the same transaction as each chunk, so importing the same file again or retrying a cancelled import skips what is there.
 - The server refuses new links to archived projects and categories, so they are created unarchived and archived at the end with a separate queued `Update` (`writeEntity(..., { separate: true })` keeps it from being folded into the unsent create).
+- CSV (`src/features/export/csvImport.ts`): one or more files, one collection each (recognised by file name or columns), read into the same backup shape and imported the same way. Comma, semicolon and tab delimiters, BOM, the export's formula guard, local date formats and start + duration are handled. Series rules and per-date changes are JSON cells; day templates exist only in JSON.
 - Time entries follow the client rules (positive, not in the future, at most 31 days); templates stop at the per-account limit. Skipped records are counted and shown.
 
 ## Pomodoro and Focus mode

@@ -12,16 +12,25 @@ import { haptics } from '@/utils/haptics';
 import {
   ImportFileError, importBackup, importKinds, parseBackup, summarizeBackup, type Backup, type ImportFileErrorCode, type ImportResult,
 } from './importer';
+import { csvToBackup, type CsvBackup, type CsvFile } from './csvImport';
 
 const maxBytes = 50 * 1024 * 1024;
 
+/** Where the backup came from: one JSON export, or CSV files (with the collection each was recognised as). */
+type Source = { kind: 'json' } | { kind: 'csv'; files: CsvBackup['files']; ignored: string[] };
+
 type State =
   | { step: 'idle' }
-  | { step: 'preview'; backup: Backup }
-  | { step: 'running'; backup: Backup; progress: number }
+  | { step: 'preview'; backup: Backup; source: Source }
+  | { step: 'running'; backup: Backup; source: Source; progress: number }
   | { step: 'done'; result: ImportResult };
 
-/** "Import" in Data & sync: pick a JSON export, preview what is in it, import it with progress, show the outcome. */
+const isJson = (name: string, text: string) => /\.json$/i.test(name) || text.trimStart().startsWith('{');
+
+/**
+ * "Import" in Data & sync: pick a JSON export or one or more CSV files, preview what is in them, import with progress,
+ * show the outcome.
+ */
 export function ImportSection() {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -30,23 +39,32 @@ export function ImportSection() {
   const [picking, setPicking] = useState(false);
   const signal = useRef<{ cancelled: boolean } | null>(null);
 
-  const fileError = (code: ImportFileErrorCode | 'too_large' | 'unreadable') => t(`settings.sync.importErrors.${code}`);
+  const fileError = (code: ImportFileErrorCode | 'too_large' | 'unreadable' | 'mixed') => t(`settings.sync.importErrors.${code}`);
 
   const pick = async () => {
     setError(null);
     setPicking(true);
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        // Android often labels .json files as octet-stream; the content is checked after reading either way.
-        type: Platform.OS === 'ios' ? ['public.json', 'public.plain-text'] : ['application/json', 'text/plain', 'application/octet-stream'],
-        copyToCacheDirectory: true, multiple: false,
+        // Android labels .json/.csv files inconsistently (octet-stream, vnd.ms-excel…); the content is checked after reading.
+        type: Platform.OS === 'ios'
+          ? ['public.json', 'public.comma-separated-values-text', 'public.plain-text']
+          : ['application/json', 'text/*', 'application/vnd.ms-excel', 'application/octet-stream'],
+        copyToCacheDirectory: true, multiple: true,
       });
-      if (picked.canceled || !picked.assets[0]) return;
-      const asset = picked.assets[0];
-      if ((asset.size ?? 0) > maxBytes) { setError(fileError('too_large')); return; }
-      let text: string;
-      try { text = await new File(asset.uri).text(); } catch { setError(fileError('unreadable')); return; }
-      setState({ step: 'preview', backup: parseBackup(text) });
+      if (picked.canceled || !picked.assets.length) return;
+      if (picked.assets.reduce((sum, asset) => sum + (asset.size ?? 0), 0) > maxBytes) { setError(fileError('too_large')); return; }
+      const files: CsvFile[] = [];
+      try {
+        for (const asset of picked.assets) files.push({ name: asset.name, text: await new File(asset.uri).text() });
+      } catch { setError(fileError('unreadable')); return; }
+      const json = files.filter(file => isJson(file.name, file.text));
+      if (json.length && files.length > 1) { setError(fileError('mixed')); return; }
+      if (json.length) setState({ step: 'preview', backup: parseBackup(json[0].text), source: { kind: 'json' } });
+      else {
+        const { backup, files: recognized, ignored } = csvToBackup(files);
+        setState({ step: 'preview', backup, source: { kind: 'csv', files: recognized, ignored } });
+      }
     } catch (err) {
       setError(err instanceof ImportFileError ? fileError(err.code) : errorMessage(err, t));
     } finally {
@@ -54,10 +72,10 @@ export function ImportSection() {
     }
   };
 
-  const run = async (backup: Backup) => {
+  const run = async (backup: Backup, source: Source) => {
     const current = { cancelled: false };
     signal.current = current;
-    setState({ step: 'running', backup, progress: 0 });
+    setState({ step: 'running', backup, source, progress: 0 });
     try {
       const result = await importBackup(backup, {
         signal: current, onProgress: progress => setState(prev => prev.step === 'running' ? { ...prev, progress } : prev),
@@ -65,7 +83,7 @@ export function ImportSection() {
       if (!result.cancelled) haptics.success();
       setState({ step: 'done', result });
     } catch (err) {
-      setState({ step: 'preview', backup });
+      setState({ step: 'preview', backup, source });
       setError(errorMessage(err, t));
     } finally {
       signal.current = null;
@@ -87,18 +105,30 @@ export function ImportSection() {
 
       <AppBottomSheet visible={state.step !== 'idle'} onClose={close}
         title={state.step === 'done' && !state.result.cancelled ? t('settings.sync.importDone') : t('settings.sync.importTitle')}
-        footer={<Footer state={state} onStart={backup => void run(backup)} onCancel={() => { if (signal.current) signal.current.cancelled = true; }} onClose={close} />}>
+        footer={<Footer state={state} onStart={(backup, source) => void run(backup, source)} onCancel={() => { if (signal.current) signal.current.cancelled = true; }} onClose={close} />}>
         {state.step === 'preview' || state.step === 'running' ? (
           <>
             {state.backup.exportedAt ? (
               <AppText variant="subhead" tone="secondary">{t('settings.sync.importFrom', { date: formatDateTime(state.backup.exportedAt) })}</AppText>
             ) : null}
-            <AppListGroup header={t('settings.sync.importContents')}>
-              {importKinds.filter(kind => summarizeBackup(state.backup)[kind] > 0).map(kind => (
-                <AppListItem key={kind} title={t(`settings.sync.importKinds.${kind}`)} value={formatNumber(summarizeBackup(state.backup)[kind])} />
-              ))}
-            </AppListGroup>
+            {state.source.kind === 'csv' ? (
+              <AppListGroup header={t('settings.sync.importFiles')}>
+                {state.source.files.map(file => (
+                  <AppListItem key={file.name} title={file.name} titleLines={2} subtitle={t(`settings.sync.importKinds.${file.kind}`)} value={formatNumber(file.rows)} />
+                ))}
+                {state.source.ignored.map(name => (
+                  <AppListItem key={name} title={name} titleLines={2} subtitle={t('settings.sync.importIgnored')} />
+                ))}
+              </AppListGroup>
+            ) : (
+              <AppListGroup header={t('settings.sync.importContents')}>
+                {importKinds.filter(kind => summarizeBackup(state.backup)[kind] > 0).map(kind => (
+                  <AppListItem key={kind} title={t(`settings.sync.importKinds.${kind}`)} value={formatNumber(summarizeBackup(state.backup)[kind])} />
+                ))}
+              </AppListGroup>
+            )}
             <AppText variant="footnote" tone="secondary">{t('settings.sync.importNotes')}</AppText>
+            {state.source.kind === 'csv' ? <AppText variant="footnote" tone="secondary">{t('settings.sync.importCsvNote')}</AppText> : null}
             {state.step === 'running' ? <AppProgressBar progress={state.progress} label={t('settings.sync.importing')} /> : null}
             {error ? <AppText variant="footnote" tone="error">{error}</AppText> : null}
           </>
@@ -110,14 +140,14 @@ export function ImportSection() {
 }
 
 function Footer({ state, onStart, onCancel, onClose }: {
-  state: State; onStart: (backup: Backup) => void; onCancel: () => void; onClose: () => void;
+  state: State; onStart: (backup: Backup, source: Source) => void; onCancel: () => void; onClose: () => void;
 }) {
   const { t } = useTranslation();
   if (state.step === 'preview') {
     return (
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <AppButton label={t('common.cancel')} variant="secondary" style={{ flex: 1 }} onPress={onClose} />
-        <AppButton label={t('settings.sync.importStart')} style={{ flex: 1 }} onPress={() => onStart(state.backup)} />
+        <AppButton label={t('settings.sync.importStart')} style={{ flex: 1 }} onPress={() => onStart(state.backup, state.source)} />
       </View>
     );
   }
