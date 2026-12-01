@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui';
+import { SpotlightTarget } from '@/features/help/spotlight';
 import { MiniPomodoro } from '@/features/focus/components';
 import { MiniTimer } from '@/features/timer/components';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -32,8 +33,8 @@ function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
           const Icon = icons[route.name] ?? House;
           const label = typeof options.title === 'string' ? options.title : route.name;
           return (
+            <SpotlightTarget key={route.key} id={`tab.${route.name}`} style={{ flex: 1 }}>
             <Pressable
-              key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
@@ -44,6 +45,7 @@ function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
                 {label}
               </AppText>
             </Pressable>
+            </SpotlightTarget>
           );
         })}
       </View>

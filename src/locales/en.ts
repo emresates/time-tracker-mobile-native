@@ -150,6 +150,20 @@ export const en = {
   help: {
     menu: 'Help', title: 'Help center', search: 'Search help', noResults: 'No results', noResultsBody: 'Try different words.',
     tryIt: 'Try it now', related: 'Related topics',
+    spotlight: { counter: '{{current}} / {{total}}', next: 'Next', finish: 'Got it', skip: 'Skip tour' },
+    walkthrough: {
+      tapHere: 'Tap here.', start: 'Tour the Today screen', startHint: 'Everything on Today, highlighted and explained one by one.',
+      week: { title: 'Days', body: 'Tap a day to see its entries and plans. Dots mark days with something in them.' },
+      summary: { title: 'Your day', body: 'Time tracked today and how your plans and tasks are going, in one line.' },
+      timer: { title: 'Timer', body: 'Tap here when you start something. Pick a category and go; project and tags are optional.' },
+      pomodoro: { title: 'Pomodoro', body: 'Tap here for focus rounds with breaks. Focus time is saved, breaks are not counted.' },
+      add: { title: 'Quick add', body: 'Add a new task, a planned block, or time you forgot to track.' },
+      timeline: { title: 'Timeline', body: 'Today’s entries and plans, newest first. Tap a row to edit it.' },
+      planner: { title: 'Planner', body: 'Plan your day and week. Recurring activities live here too.' },
+      track: { title: 'Track', body: 'Your projects, full history and categories.' },
+      insights: { title: 'Insights', body: 'See where your time goes with charts.' },
+      profile: { title: 'Profile and help', body: 'Settings, notifications and the help center. You can replay this tour from there.' },
+    },
     tour: {
       title: 'Getting started tour', subtitle: 'Get to know LifeTracker on its real screens, step by step. Each step ticks itself off when you do it.',
       progress: '{{done}}/{{total}} steps', show: 'Show me', done: 'Done', restart: 'Restart the tour', hideOnToday: 'Hide on Today',

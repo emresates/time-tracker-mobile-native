@@ -1,15 +1,25 @@
 import { useRouter, type Href } from 'expo-router';
-import { Check, PartyPopper } from 'lucide-react-native';
+import { Check, MousePointerClick, PartyPopper } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { AppButton, AppProgressBar, AppScreen, AppText } from '@/components/ui';
 import { helpContent } from '@/features/help/articles';
+import { startSpotlight } from '@/features/help/spotlight';
+import { startTodayWalkthrough } from '@/features/help/walkthrough';
 import { markTourStep, restartTour, setActiveTourStep, setTourDismissed, tourTargets, useTour, useTourProgress, type TourStepId } from '@/features/help/tour';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** Tabs are switched to, other screens are opened on top. */
 const tabTargets = new Set<TourStepId>(['plan', 'insights']);
+
+/** Steps whose control is highlighted on its screen: [screen, target, what tapping it opens]. */
+const spotlit: Partial<Record<TourStepId, [screen: Href, target: string, opens: Href]>> = {
+  timer: ['/', 'today.timer', '/timer/start'],
+  pomodoro: ['/', 'today.pomodoro', '/pomodoro'],
+  plan: ['/planner', 'planner.add', '/planner/edit'],
+  project: ['/projects', 'projects.add', '/projects/edit'],
+};
 
 /** Interactive getting started checklist: each step opens the real screen with a hint and ticks itself off. */
 export default function Tour() {
@@ -24,6 +34,14 @@ export default function Tour() {
   const show = (step: TourStepId) => {
     if (step === 'widget') { setWidgetHelp(open => !open); return; }
     setActiveTourStep(step);
+    const spot = spotlit[step];
+    if (spot) {
+      // Go to the screen that has the control, point at it; tapping it continues into the step with its hint.
+      const [screen, target, opens] = spot;
+      if (screen === '/' || tabTargets.has(step)) router.navigate(screen); else router.push(screen);
+      startSpotlight([{ target, title: t(`help.tour.steps.${step}.title`), body: `${t(`help.tour.steps.${step}.body`)} ${t('help.walkthrough.tapHere')}`, action: () => router.push(opens) }]);
+      return;
+    }
     const href = tourTargets[step] as Href;
     if (tabTargets.has(step)) router.navigate(href); else router.push(href);
   };
@@ -82,6 +100,8 @@ export default function Tour() {
         })}
       </View>
 
+      <AppButton label={t('help.walkthrough.start')} icon={MousePointerClick} variant="secondary" fullWidth
+        onPress={() => { router.navigate('/'); startTodayWalkthrough(t); }} />
       <View style={{ gap: 4 }}>
         <AppButton label={dismissed ? t('help.tour.showOnToday') : t('help.tour.hideOnToday')} variant="ghost" onPress={() => setTourDismissed(!dismissed)} />
         <AppButton label={t('help.tour.restart')} variant="ghost" onPress={restartTour} />

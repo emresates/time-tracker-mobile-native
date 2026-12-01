@@ -1,7 +1,7 @@
 import { addDays, isSameDay, startOfDay } from 'date-fns';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { CalendarPlus, CircleCheck, ClipboardList, Clock, ListPlus, Play, Plus } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { DistributionBar, foldSlices } from '@/components/charts/Distribution';
@@ -17,6 +17,9 @@ import { useProfile, useTasks, useTimeEntries, useTrackedTotals } from '@/featur
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { TourCard } from '@/features/help/components';
+import { isSpotlightActive, SpotlightTarget } from '@/features/help/spotlight';
+import { useTour } from '@/features/help/tour';
+import { startTodayWalkthrough } from '@/features/help/walkthrough';
 import { OfflineBanner, SyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { TaskRow } from '@/features/tasks/TaskRow';
 import { useSecondTick, useStartTimer } from '@/features/timer/components';
@@ -118,6 +121,15 @@ export default function Today() {
     return timeline.slice(from, from + TIMELINE_ROWS);
   }, [timeline, allTimeline, isToday, dayStart, nowSecond]);
 
+  // The Today walkthrough starts by itself once, the first time this screen is shown after the tour state loads.
+  const tourLoaded = useTour(state => state.loaded);
+  const walkthroughSeen = useTour(state => state.walkthrough);
+  useFocusEffect(useCallback(() => {
+    if (!tourLoaded || walkthroughSeen) return;
+    const timer = setTimeout(() => { if (!isSpotlightActive()) startTodayWalkthrough(t); }, 900);
+    return () => clearTimeout(timer);
+  }, [tourLoaded, walkthroughSeen, t]));
+
   const refresh = async () => {
     setRefreshing(true);
     await synchronize({ force: true }).finally(() => setRefreshing(false));
@@ -126,6 +138,7 @@ export default function Today() {
   const name = profile.data?.displayName?.split(' ')[0];
   const sections: Record<TodayWidget, ReactNode> = {
     overview: (
+      <SpotlightTarget id="today.summary">
       <View style={{ gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
         accessible accessibilityLabel={[`${formatDuration(tracked)} ${t('today.trackedToday')}`, planItems.length ? t('today.plansSummary', { done: plansDone, total: planItems.length }) : null, t('today.tasksSummary', { count: completedToday })].filter(Boolean).join(', ')}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
@@ -137,9 +150,11 @@ export default function Today() {
         </View>
         {planItems.length ? <AppProgressBar progress={plansDone / planItems.length} label={t('today.planProgress')} color={colors.success} height={4} /> : null}
       </View>
+      </SpotlightTarget>
     ),
     timer: isToday ? <TimerCard /> : null,
     timeline: (
+      <SpotlightTarget id="today.timeline">
       <ScreenSection title={t('today.timeline')} action={<AppText variant="footnote" tone="accent" weight="semibold" onPress={() => router.push({ pathname: '/planner', params: { date: key } })} accessibilityRole="link">{t('today.openPlanner')}</AppText>}>
         {entries.isPending || plans.isPending ? <SkeletonList rows={3} /> : timeline.length === 0 ? (
           <AppEmptyState compact icon={CalendarPlus} title={t('today.emptyTimelineTitle')} message={t('today.emptyTimelineBody')} />
@@ -164,6 +179,7 @@ export default function Today() {
         )}
         <MoreToggle total={timeline.length} limit={TIMELINE_ROWS} expanded={allTimeline} onToggle={() => setAllTimeline(value => !value)} />
       </ScreenSection>
+      </SpotlightTarget>
     ),
     tasks: (
       <ScreenSection title={t('today.dueTasks')} action={<AppText variant="footnote" tone="accent" weight="semibold" onPress={() => router.push('/projects')} accessibilityRole="link">{t('today.allProjects')}</AppText>}>
@@ -195,7 +211,7 @@ export default function Today() {
       headerLeft={<SyncIndicator />}
       headerRight={(
         <>
-          <AppIconButton icon={Plus} label={t('today.add')} onPress={() => setAdding(true)} />
+          <SpotlightTarget id="today.add"><AppIconButton icon={Plus} label={t('today.add')} onPress={() => setAdding(true)} /></SpotlightTarget>
           <Pressable accessibilityRole="button" accessibilityLabel={t('tabs.profile')} onPress={() => router.navigate('/profile')} hitSlop={6}>
             <AppAvatar name={profile.data?.displayName ?? ''} size={34} />
           </Pressable>
@@ -204,7 +220,9 @@ export default function Today() {
       onRefresh={refresh}
       refreshing={refreshing}>
       <OfflineBanner />
-      <WeekStrip date={date} onChange={next => setDate(startOfDay(next))} weekStartsOn={weekStartsOn} marked={marked} />
+      <SpotlightTarget id="today.week">
+        <WeekStrip date={date} onChange={next => setDate(startOfDay(next))} weekStartsOn={weekStartsOn} marked={marked} />
+      </SpotlightTarget>
       {!isToday ? (
         <AppText variant="footnote" tone="accent" weight="semibold" accessibilityRole="button" onPress={() => setDate(startOfDay(new Date()))}>
           {t('calendar.backToToday')}

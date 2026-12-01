@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Compass, SearchX } from 'lucide-react-native';
+import { Compass, MousePointerClick, SearchX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppEmptyState, AppListGroup, AppListItem, AppScreen, AppSearchBar } from '@/components/ui';
 import { helpContent, helpGroups, helpIcons, searchArticles } from '@/features/help/articles';
 import { useTourProgress } from '@/features/help/tour';
+import { startTodayWalkthrough } from '@/features/help/walkthrough';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** Help center: the getting started tour, then how-to articles grouped by topic, searchable. */
@@ -36,6 +37,8 @@ export default function HelpCenter() {
             <AppListItem icon={Compass} iconColor={colors.primary} title={t('help.tour.title')}
               subtitle={tour.complete ? t('help.tour.complete') : t('help.tour.progress', { done: tour.done, total: tour.total })}
               onPress={() => router.push('/help/tour')} />
+            <AppListItem icon={MousePointerClick} iconColor={colors.primary} title={t('help.walkthrough.start')} subtitle={t('help.walkthrough.startHint')}
+              onPress={() => { router.navigate('/'); startTodayWalkthrough(t); }} />
           </AppListGroup>
           {helpGroups.map(group => {
             const articles = content.articles.filter(article => article.group === group);

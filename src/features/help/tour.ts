@@ -10,26 +10,28 @@ import { tourStatus, type TourFacts, type TourFlags, type TourStepId } from './t
 
 export * from './tourModel';
 
-type Stored = { flags: TourFlags; dismissed: boolean };
-type TourState = Stored & {
+/** `walkthrough`: the Today coach marks were shown (they start by themselves once). */
+type Stored = { flags: TourFlags; dismissed: boolean; walkthrough?: boolean };
+type TourState = Omit<Stored, 'walkthrough'> & {
+  walkthrough: boolean;
   ownerId: string | null;
   loaded: boolean;
   /** Step the user asked to be shown; its screen displays a hint until it is done. */
   active: TourStepId | null;
 };
 
-export const useTour = create<TourState>(() => ({ ownerId: null, loaded: false, flags: {}, dismissed: false, active: null }));
+export const useTour = create<TourState>(() => ({ ownerId: null, loaded: false, flags: {}, dismissed: false, walkthrough: false, active: null }));
 
 const KEY = 'tour';
 
 export async function loadTour(ownerId: string) {
   const stored = await kvGetJson<Stored>(userKey(ownerId, KEY)).catch(() => null);
-  useTour.setState({ ownerId, loaded: true, flags: stored?.flags ?? {}, dismissed: stored?.dismissed ?? false, active: null });
+  useTour.setState({ ownerId, loaded: true, flags: stored?.flags ?? {}, dismissed: stored?.dismissed ?? false, walkthrough: stored?.walkthrough ?? false, active: null });
 }
 
 async function persist() {
-  const { ownerId, flags, dismissed } = useTour.getState();
-  if (ownerId) await kvSetJson(userKey(ownerId, KEY), { flags, dismissed } satisfies Stored);
+  const { ownerId, flags, dismissed, walkthrough } = useTour.getState();
+  if (ownerId) await kvSetJson(userKey(ownerId, KEY), { flags, dismissed, walkthrough } satisfies Stored);
 }
 
 export function markTourStep(step: TourStepId) {
@@ -47,6 +49,12 @@ export function setTourDismissed(dismissed: boolean) {
 /** Starts over: only the manual ticks are cleared; steps backed by data stay done. */
 export function restartTour() {
   useTour.setState({ flags: {}, dismissed: false, active: null });
+  void persist();
+}
+
+export function markWalkthroughSeen() {
+  if (useTour.getState().walkthrough) return;
+  useTour.setState({ walkthrough: true });
   void persist();
 }
 

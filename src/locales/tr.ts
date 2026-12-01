@@ -152,6 +152,20 @@ export const tr: Translations = {
   help: {
     menu: 'Yardım', title: 'Yardım merkezi', search: 'Yardımda ara', noResults: 'Sonuç bulunamadı', noResultsBody: 'Başka kelimelerle aramayı dene.',
     tryIt: 'Şimdi dene', related: 'İlgili konular',
+    spotlight: { counter: '{{current}} / {{total}}', next: 'İleri', finish: 'Anladım', skip: 'Turu atla' },
+    walkthrough: {
+      tapHere: 'Buraya dokun.', start: 'Ana ekranı tanı', startHint: 'Bugün ekranındaki her şey, sırayla vurgulanarak anlatılır.',
+      week: { title: 'Günler', body: 'Bir güne dokunarak o günün kayıtlarını ve planlarını gör. Noktalar dolu günleri gösterir.' },
+      summary: { title: 'Günün özeti', body: 'Bugün ne kadar takip ettiğin, planlarının ve görevlerinin durumu tek satırda.' },
+      timer: { title: 'Kronometre', body: 'Bir işe başlarken buraya dokun. Kategori seç ve başlat; proje ve etiket isteğe bağlı.' },
+      pomodoro: { title: 'Pomodoro', body: 'Molalı odak turları için buraya dokun. Odak süreleri kaydedilir, molalar sayılmaz.' },
+      add: { title: 'Hızlı ekle', body: 'Yeni görev, plan bloğu ya da kaydetmeyi unuttuğun bir süreyi buradan ekle.' },
+      timeline: { title: 'Zaman çizelgesi', body: 'Bugünkü kayıtların ve planların, en yenisi üstte. Bir satıra dokunarak düzenlersin.' },
+      planner: { title: 'Planlayıcı', body: 'Gününü ve haftanı planla. Tekrarlanan aktiviteler de burada.' },
+      track: { title: 'Takip', body: 'Projelerin, tüm kayıt geçmişin ve kategorilerin.' },
+      insights: { title: 'Analiz', body: 'Zamanının nereye gittiğini grafiklerle gör.' },
+      profile: { title: 'Profil ve yardım', body: 'Ayarlar, bildirimler ve yardım merkezi burada. Bu turu oradan tekrar izleyebilirsin.' },
+    },
     tour: {
       title: 'Başlangıç turu', subtitle: 'LifeTracker’ı kendi ekranlarında, adım adım tanı. Her adımı yaptığında kendiliğinden işaretlenir.',
       progress: '{{done}}/{{total}} adım', show: 'Göster', done: 'Tamamlandı', restart: 'Turu yeniden başlat', hideOnToday: 'Bugün ekranında gösterme',

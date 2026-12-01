@@ -7,6 +7,7 @@ import {
   AppButton, AppEmptyState, AppErrorState, AppIconButton, AppListGroup, AppScreen, AppSearchBar, AppSegmentedControl, SkeletonList,
 } from '@/components/ui';
 import { TourHint } from '@/features/help/components';
+import { SpotlightTarget } from '@/features/help/spotlight';
 import { ProjectRow } from '@/features/projects/ProjectRow';
 import { emptyStats, useProjectStats } from '@/features/projects/stats';
 import { OfflineBanner } from '@/features/synchronization/SyncIndicator';
@@ -30,7 +31,7 @@ export default function ProjectsScreen() {
       headerRight={(
         <>
           <AppIconButton icon={Tags} label={t('categories.title')} onPress={() => router.push('/categories')} />
-          <AppIconButton icon={Plus} label={t('projects.new')} onPress={() => router.push('/projects/edit')} />
+          <SpotlightTarget id="projects.add"><AppIconButton icon={Plus} label={t('projects.new')} onPress={() => router.push('/projects/edit')} /></SpotlightTarget>
         </>
       )}>
       <OfflineBanner />

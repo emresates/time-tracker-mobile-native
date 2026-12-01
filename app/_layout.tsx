@@ -15,6 +15,7 @@ import { PomodoroDriver } from '@/features/focus/PomodoroDriver';
 import { NotificationDriver } from '@/features/notifications/NotificationDriver';
 import { WidgetBridge } from '@/features/widgets/WidgetBridge';
 import { TourWatcher } from '@/features/help/components';
+import { SpotlightOverlay } from '@/features/help/spotlight';
 import { applyLanguage } from '@/locales/i18n';
 import { bootLocal, prepareAccount } from '@/providers/boot';
 import { useSession } from '@/services/api/session';
@@ -132,6 +133,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
       {signedIn && onboarded ? <NotificationDriver /> : null}
       {signedIn && onboarded ? <WidgetBridge /> : null}
       {signedIn && onboarded ? <TourWatcher /> : null}
+      {signedIn && onboarded ? <SpotlightOverlay /> : null}
     </QueryClientProvider>
   );
 }

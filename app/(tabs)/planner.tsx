@@ -11,6 +11,7 @@ import { useTasks, useTimeEntries } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { AgendaView, MonthView, WeekView } from '@/features/planner/CalendarViews';
 import { TourHint } from '@/features/help/components';
+import { SpotlightTarget } from '@/features/help/spotlight';
 import { DayTimeline } from '@/features/planner/DayTimeline';
 import { movePlannerItem, setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
@@ -83,7 +84,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
               {t('calendar.today')}
             </AppText>
           ) : null}
-          <AppIconButton icon={Plus} label={t('planner.add')} variant="tinted" onPress={() => create(anchor, Math.min(1380, Math.ceil((new Date().getHours() * 60 + new Date().getMinutes()) / 15) * 15))} />
+          <SpotlightTarget id="planner.add"><AppIconButton icon={Plus} label={t('planner.add')} variant="tinted" onPress={() => create(anchor, Math.min(1380, Math.ceil((new Date().getHours() * 60 + new Date().getMinutes()) / 15) * 15))} /></SpotlightTarget>
         </>
       )}
       toolbar={(

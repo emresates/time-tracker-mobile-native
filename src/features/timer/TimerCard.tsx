@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { AppBadge, AppBanner, AppButton, AppIconButton, AppText } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatTime } from '@/utils/format';
+import { SpotlightTarget } from '@/features/help/spotlight';
 import { PomodoroCard } from '@/features/focus/components';
 import { usePomodoro } from '@/features/focus/pomodoro';
 import { TimerClock, useActivityInfo, useTimerCommand } from './components';
@@ -41,6 +42,7 @@ export function TimerCard() {
       <View style={{ gap: 10 }}>
         {foreignBanner}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <SpotlightTarget id="today.timer" style={{ flex: 1 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('timer.startNew')} onPress={() => router.push('/timer/start')}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg,
               borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfacePressed : colors.surface })}>
@@ -49,11 +51,14 @@ export function TimerCard() {
             </View>
             <AppText variant="headline" style={{ flex: 1 }} numberOfLines={1}>{t('timer.startNew')}</AppText>
           </Pressable>
+          </SpotlightTarget>
+          <SpotlightTarget id="today.pomodoro" style={{ alignSelf: 'stretch' }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('focus.startPomodoro')} accessibilityHint={t('focus.cardHint')} onPress={() => router.push('/pomodoro')}
-            style={({ pressed }) => ({ width: 54, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg,
+            style={({ pressed }) => ({ width: 54, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg,
               borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfacePressed : colors.surface })}>
             <TimerIcon size={20} color={colors.primary} />
           </Pressable>
+          </SpotlightTarget>
         </View>
       </View>
     );
