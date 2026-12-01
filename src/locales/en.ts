@@ -198,6 +198,9 @@ export const en = {
     estimate: 'Estimate', startDate: 'Start date', dueDate: 'Due date', date: 'Date', start: 'Start', end: 'End', duration: 'Duration',
     parentTask: 'Parent task', parentCategory: 'Parent category',
     noProject: 'No project', noTask: 'No task', noCategory: 'No category', noParent: 'None',
+    addProject: 'Add project', addTask: 'Add task', addTags: 'Add tags', optional: 'Optional',
+    removeProject: 'Remove project', removeTask: 'Remove task', moreCategories: 'More ({{count}})', fewerCategories: 'Fewer',
+    createCategory: 'Add category',
   },
   entries: {
     title: 'Time entries', add: 'Log time', edit: 'Edit entry', delete: 'Delete entry', untitled: 'Time entry',

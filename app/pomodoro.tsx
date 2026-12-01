@@ -9,8 +9,8 @@ import {
 import { useTimeEntries } from '@/features/data/hooks';
 import { useStartPomodoro } from '@/features/focus/components';
 import { POMODORO_TAG, savePomodoroConfig, usePomodoro, type PomodoroConfig } from '@/features/focus/pomodoro';
-import { ActivityFields, parseTags } from '@/features/time-tracking/ActivityFields';
-import type { Activity } from '@/services/api/contracts';
+import { parseTags } from '@/features/time-tracking/ActivityFields';
+import { QuickActivityFields, useQuickActivity } from '@/features/time-tracking/QuickActivityFields';
 import { formatDuration } from '@/utils/format';
 
 type Preset = 'classic' | 'long' | 'deep' | 'custom';
@@ -31,7 +31,7 @@ export default function PomodoroSetup() {
   const active = usePomodoro(state => state.session);
   const [config, setConfig] = useState(stored);
   const [custom, setCustom] = useState(presetOf(stored) === 'custom');
-  const [activity, setActivity] = useState<Activity>({ projectId: null, projectTaskId: null, categoryId: null, description: '' });
+  const [activity, setActivity] = useQuickActivity();
   const [tagsText, setTagsText] = useState('');
   const [starting, setStarting] = useState(false);
   const start = useStartPomodoro();
@@ -100,7 +100,7 @@ export default function PomodoroSetup() {
           trailing={<AppSwitch label={t('focus.autoStartFocus')} value={config.autoStartFocus} onValueChange={autoStartFocus => set({ autoStartFocus })} />} />
       </AppListGroup>
       <ScreenSection title={t('focus.what')}>
-        <ActivityFields value={activity} onChange={setActivity} tagsText={tagsText} onTagsText={setTagsText} />
+        <QuickActivityFields value={activity} onChange={setActivity} tagsText={tagsText} onTagsText={setTagsText} />
       </ScreenSection>
       <AppListGroup footer={t('focus.savedAsEntries')}>
         <AppListItem title={t('focus.focusToday')} value={formatDuration(focusToday)} chevron={false} />

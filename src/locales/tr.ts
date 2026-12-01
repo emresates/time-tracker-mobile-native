@@ -200,6 +200,9 @@ export const tr: Translations = {
     estimate: 'Tahmini süre', startDate: 'Başlangıç tarihi', dueDate: 'Bitiş tarihi', date: 'Tarih', start: 'Başlangıç', end: 'Bitiş', duration: 'Süre',
     parentTask: 'Üst görev', parentCategory: 'Üst kategori',
     noProject: 'Projesiz', noTask: 'Görevsiz', noCategory: 'Kategorisiz', noParent: 'Yok',
+    addProject: 'Proje ekle', addTask: 'Görev ekle', addTags: 'Etiket ekle', optional: 'İsteğe bağlı',
+    removeProject: 'Projeyi kaldır', removeTask: 'Görevi kaldır', moreCategories: 'Diğer ({{count}})', fewerCategories: 'Daha az',
+    createCategory: 'Kategori ekle',
   },
   entries: {
     title: 'Zaman kayıtları', add: 'Süre ekle', edit: 'Kaydı düzenle', delete: 'Kaydı sil', untitled: 'Zaman kaydı',

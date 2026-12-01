@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { AppButton, AppListGroup, AppListItem, AppScreen, ColorDot } from '@/components/ui';
 import { useTimeEntries } from '@/features/data/hooks';
 import { useLookups } from '@/features/data/lookups';
-import { ActivityFields, parseTags } from '@/features/time-tracking/ActivityFields';
+import { parseTags } from '@/features/time-tracking/ActivityFields';
+import { QuickActivityFields, useQuickActivity } from '@/features/time-tracking/QuickActivityFields';
 import { useStartTimer } from '@/features/timer/components';
 import { useTimerStore } from '@/features/timer/engine';
 import type { Activity } from '@/services/api/contracts';
@@ -15,8 +16,8 @@ export default function StartTimer() {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ projectId?: string; taskId?: string; categoryId?: string; description?: string }>();
-  const [activity, setActivity] = useState<Activity>({
-    projectId: params.projectId ?? null, projectTaskId: params.taskId ?? null, categoryId: params.categoryId ?? null, description: params.description ?? '',
+  const [activity, setActivity] = useQuickActivity({
+    projectId: params.projectId, projectTaskId: params.taskId, categoryId: params.categoryId, description: params.description,
   });
   const [tagsText, setTagsText] = useState('');
   const busy = useTimerStore(state => state.busy);
@@ -48,7 +49,7 @@ export default function StartTimer() {
     <AppScreen back="close" title={t('timer.startNew')}
       footer={<AppButton label={t('timer.start')} icon={Play} size="lg" loading={busy} fullWidth
         onPress={() => void go({ ...activity, description: activity.description?.trim() || null, tags: parseTags(tagsText) })} />}>
-      <ActivityFields value={activity} onChange={setActivity} tagsText={tagsText} onTagsText={setTagsText} />
+      <QuickActivityFields value={activity} onChange={setActivity} tagsText={tagsText} onTagsText={setTagsText} />
       {recent.length ? (
         <AppListGroup header={t('timer.recent')}>
           {recent.map(item => (

@@ -37,9 +37,11 @@ export function AppBottomSheet({ visible, onClose, title, children, footer }: Pr
 export type SelectOption<T extends string> = { value: T; label: string; description?: string; color?: string };
 
 /** Field that opens a searchable option sheet. `null` value represents "none" when `noneLabel` is provided. */
-export function AppSelect<T extends string>({ label, value, options, onChange, placeholder, noneLabel, searchable, disabled }: {
+export function AppSelect<T extends string>({ label, value, options, onChange, placeholder, noneLabel, searchable, disabled, renderTrigger }: {
   label: string; value: T | null; options: SelectOption<T>[]; onChange: (value: T | null) => void;
   placeholder?: string; noneLabel?: string; searchable?: boolean; disabled?: boolean;
+  /** Replaces the labelled field with a custom control that opens the same option sheet. */
+  renderTrigger?: (open: () => void) => ReactNode;
 }) {
   const { colors, radius } = useTheme();
   const [open, setOpen] = useState(false);
@@ -49,6 +51,7 @@ export function AppSelect<T extends string>({ label, value, options, onChange, p
   const choose = (next: T | null) => { onChange(next); setOpen(false); setSearch(''); };
   return (
     <View style={{ gap: 6 }}>
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : <>
       <AppText variant="footnote" weight="semibold" tone="secondary">{label}</AppText>
       <Pressable
         accessibilityRole="button"
@@ -64,6 +67,7 @@ export function AppSelect<T extends string>({ label, value, options, onChange, p
         <AppText style={{ flex: 1 }} tone={selected ? 'primary' : 'tertiary'} numberOfLines={1}>{selected?.label ?? noneLabel ?? placeholder ?? ''}</AppText>
         <ChevronDown size={18} color={colors.textSecondary} />
       </Pressable>
+      </>}
       <AppBottomSheet visible={open} onClose={() => { setOpen(false); setSearch(''); }} title={label}>
         {searchable && options.length > 8 ? <AppSearchBar value={search} onChangeText={setSearch} /> : null}
         <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
