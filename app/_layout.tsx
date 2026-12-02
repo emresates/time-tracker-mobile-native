@@ -119,6 +119,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="settings/sync" />
           <Stack.Screen name="settings/notifications" />
           <Stack.Screen name="settings/about" />
+          <Stack.Screen name="analytics/index" />
           <Stack.Screen name="help/index" />
           <Stack.Screen name="help/[id]" />
           <Stack.Screen name="help/tour" />

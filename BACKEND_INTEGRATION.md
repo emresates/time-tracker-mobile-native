@@ -23,8 +23,9 @@ Base URL: `EXPO_PUBLIC_API_URL` (the client appends `/api/v1`; `EXPO_PUBLIC_API_
 | Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/request-verification`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/logout`, `/auth/logout-all` | auth screens, session, settings |
 | Sessions | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` | Settings → Devices |
 | Profile | `GET /users/me`, `PUT /users/me`, `POST /users/me/change-password`, `DELETE /users/me` | profile, preferences (language, time zone, week start), account |
-| Resources | `GET /{categories,projects,tasks,time-entries}/{id}`, `GET /planner/{items,series,occurrences,templates}/{id}` | conflict resolution (current server copy) |
+| Resources | `GET /{categories,projects,tasks,time-entries}/{id}`, `GET /planner/{items,series,occurrences,templates}/{id}`, `GET /pomodoro/sessions/{id}` | conflict resolution (current server copy) |
 | Project summary | `GET /projects/{id}/summary` | project overview when online |
+| Analytics | `GET /analytics/report?from&to&timeZone&bucket&weekStartsOn&projectIds&categoryIds&tags` | Insights → Advanced analytics when online with nothing pending |
 | Timer | `GET /timer/active`, `POST /timer/start`, `/pause`, `/resume`, `/stop`, `/cancel` | timer engine |
 | Sync | `GET /sync/bootstrap`, `GET /sync/pull?after=`, `POST /sync/push` | sync engine |
 
@@ -117,7 +118,15 @@ No backend contract is involved. Export (`src/features/export/exporter.ts`, `bac
 
 ## Pomodoro and Focus mode
 
-No new backend contract is needed. Focus time is stored as ordinary manual `TimeEntry` records (tag `pomodoro`) through `POST /sync/push`, so it syncs, appears in insights and works offline. Breaks are not recorded. The running session and the pomodoro settings stay on the device (per account) because they are device-timed: the timer API stamps commands with server receipt time, which cannot represent phases that end while the phone is offline or asleep. If cross-device pomodoro sessions are wanted later, a `FocusSession { activity, config, phase, segments[] }` sync entity would be the contract.
+Focus time is stored as ordinary manual `TimeEntry` records (tag `pomodoro`) through `POST /sync/push`, so it syncs, appears in insights and works offline. Breaks are not recorded as entries. The running session and the pomodoro settings stay on the device (per account).
+
+When a session ends, the app also writes one `PomodoroSession` (sync entity type `PomodoroSession`, REST `api/v1/pomodoro/sessions`, id = the session id so retries are no-ops) with its activity, start/end, saved focus seconds, break seconds taken, completed and interrupted rounds and the rhythm (focus/short/long minutes). A round is *interrupted* when a focus phase ends early (skip or stop) after at least a minute. Sessions that ended before this version have no record; their focus entries still count.
+
+## Advanced analytics
+
+`GET /analytics/report` returns one report (totals with previous-period change, trend buckets, category and project comparison, pomodoro statistics, all-time records and streaks, averages, weekday × hour matrix, hour profile and parts of day). The app computes the identical report offline in `src/features/analytics/report.ts`; the definitions (proportional splitting of paused entries, local days and hours in the requested IANA zone, DST handling, rounding to whole seconds with halves away from zero, ratios from unrounded values to 4 decimals, ties by rounded seconds with the earliest/lowest winning, sort order of comparisons) match the server's `AnalyticsCalculator`. `tests/live-analytics.test.ts` checks field-by-field equality against a running backend (`LIFETRACKER_SMOKE_URL=http://localhost:8080 npm test`).
+
+The screen shows the server's report when online with no pending local changes and falls back to the device report otherwise (and while the request runs); the footnote says which one is shown.
 
 ## Notifications and widgets
 

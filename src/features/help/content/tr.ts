@@ -326,7 +326,7 @@ export const helpTr: HelpContent = {
     },
     {
       id: 'insights', group: 'insights', title: 'Analiz ekranı',
-      summary: 'Grafikler, dağılımlar ve önceki dönemle karşılaştırma.',
+      summary: 'Grafikler, dönem karşılaştırmaları, Pomodoro istatistikleri, rekorlar ve saatler.',
       sections: [
         {
           tips: [
@@ -338,8 +338,21 @@ export const helpTr: HelpContent = {
             '“Planlanan ve gerçekleşen”, planladığın bloklarla takip ettiğin süreyi karşılaştırır.',
           ],
         },
+        {
+          title: 'Gelişmiş analiz',
+          body: 'Analiz ekranının üstündeki “Gelişmiş analiz”e dokun. Üstten tarih aralığını (son 4 hafta, 3, 6 ya da 12 ay, bu yıl ya da özel aralık) ve filtreleri (kategori, proje, etiket) seçersin; bütün bölümler bu seçime göre hesaplanır.',
+          tips: [
+            'Uzun vadeli trend: süren gün, hafta ya da aya göre; zamanın artıyor mu azalıyor mu, tek cümleyle.',
+            'Dönem karşılaştırması: her kategori ya da proje için bu aralık ile hemen önceki aynı uzunluktaki dönem.',
+            'Pomodoro: odak süresi, oturumlar, tamamlanan ve yarıda kalan turlar, mola süresi, seriler ve saatlere göre odak.',
+            'Kişisel rekorlar: en iyi gün, hafta ve ay, en uzun kayıt, en uzun ve şu anki seri (tüm zamanlar).',
+            'Ortalamalar: günlük ve kayıt başına ortalama, güne ortalama başlama ve bitirme saatin, haftanın günlerine göre ortalama.',
+            'Saat bazlı aktivite: ısı haritası, saatlere göre süre ve gün içi (gece, sabah, öğleden sonra, akşam) dağılım.',
+            'İnternet varsa rapor sunucuda hesabının tüm verilerinden, yoksa bu cihazdaki verilerden hesaplanır; ekranın altında hangisi olduğu yazar.',
+          ],
+        },
       ],
-      action: { label: 'Analizi aç', href: '/insights' },
+      action: { label: 'Gelişmiş analizi aç', href: '/analytics' },
       related: ['categories'],
     },
     {

@@ -1,6 +1,6 @@
 import { addDays, addMonths, startOfDay } from 'date-fns';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { BarChart3, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -8,7 +8,7 @@ import { BarChart } from '@/components/charts/BarChart';
 import { DonutChart, foldSlices } from '@/components/charts/Distribution';
 import { HourHeatmap } from '@/components/charts/Heatmap';
 import {
-  AppButton, AppEmptyState, AppIconButton, AppListGroup, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
+  AppButton, AppEmptyState, AppIconButton, AppListGroup, AppListItem, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
   SkeletonList, StatCard, StatRow, TrendIndicator,
 } from '@/components/ui';
 import { markTourStep } from '@/features/help/tour';
@@ -123,6 +123,10 @@ export default function Insights() {
         <AppText variant="headline" align="center" style={{ flex: 1 }}>{label}</AppText>
         <AppIconButton icon={ChevronRight} label={t('calendar.next')} hitSlop={8} disabled={range.end > now} onPress={() => setAnchor(shiftPeriod(period, anchor, 1))} />
       </View>
+      <AppListGroup>
+        <AppListItem icon={Sparkles} iconColor={theme.colors.primary} title={t('analytics.title')} subtitle={t('analytics.entryHint')}
+          onPress={() => router.push('/analytics')} />
+      </AppListGroup>
 
       {entries.isPending ? <SkeletonList rows={4} /> : total === 0 && previousTotal === 0 ? (
         <AppEmptyState icon={BarChart3} title={t('insights.emptyTitle')} message={t('insights.emptyBody')}

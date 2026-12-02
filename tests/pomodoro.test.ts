@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
-  advance, advancePomodoro, createSession, defaultPomodoroConfig, hydratePomodoro, partialRecords, pause, pausePomodoro, phaseEndsAt,
+  advance, advancePomodoro, createSession, defaultPomodoroConfig, finish, hydratePomodoro, partialRecords, pause, pausePomodoro, phaseEndsAt,
   phaseRemainingMs, POMODORO_TAG, resume, skip, startPomodoro, stopPomodoro, usePomodoro, type PomodoroConfig,
 } from '../src/features/focus/pomodoro.ts';
 import { schedulePomodoroAlarms } from '../src/features/focus/alarms.ts';
@@ -119,10 +119,17 @@ test('phases that ended while the app was closed are saved once, tagged, and syn
     assert.equal(usePomodoro.getState().session, null);
     entries = await listEntities(owner, 'TimeEntry');
     assert.equal(entries.length, 6, 'the interrupted round (10 min) is saved too');
+    const [summary] = await listEntities(owner, 'PomodoroSession');
+    assert.equal(summary.data.completedRounds, 5);
+    assert.equal(summary.data.interruptedRounds, 1);
+    // 5 rounds and 35 min of breaks end at 2:40; the sixth round has run 20 min when it is stopped.
+    assert.equal(summary.data.focusSeconds, 5 * 25 * 60 + 20 * 60);
+    assert.equal(summary.data.breakSeconds, 35 * 60);
 
     await synchronize({ force: true });
     const server = [...api.rows.values()].filter(row => row.type === 'TimeEntry');
     assert.equal(server.length, entries.length);
+    assert.equal([...api.rows.values()].filter(row => row.type === 'PomodoroSession').length, 1, 'the session summary syncs too');
     assert.equal(useSync.getState().pending, 0);
   } finally {
     Date.now = realNow;
@@ -190,4 +197,37 @@ test('a late timer pause/stop from the widget is recorded at the press time', as
   } finally {
     Date.now = realNow;
   }
+});
+
+test('session totals: completed and interrupted rounds, saved focus and break time, summary record', () => {
+  const t0 = Date.parse('2026-12-02T09:00:00Z');
+  const activity = { projectId: 'p', projectTaskId: null, categoryId: 'c', description: ' Yazılım ', tags: [] };
+  const config = { ...defaultPomodoroConfig, autoStartBreaks: true, autoStartFocus: true };
+  let session = createSession(activity, config, t0, 'session-1');
+  // 25 min focus + 5 min break complete on their own; the second focus is skipped after 10 min.
+  session = advance(session, t0 + 30 * MIN).session;
+  assert.equal(session.phase, 'focus');
+  assert.deepEqual(session.stats, { focusMs: 25 * MIN, breakMs: 5 * MIN, interrupted: 0 });
+  session = skip(session, t0 + 40 * MIN).session;
+  assert.deepEqual(session.stats, { focusMs: 35 * MIN, breakMs: 5 * MIN, interrupted: 1 });
+  // The break after the skip runs its 5 minutes, then a focus phase stopped after 30 s: too short to keep or count.
+  session = advance(session, t0 + 45 * MIN).session;
+  const { records, summary } = finish(session, t0 + 45 * MIN + 30_000, true);
+  assert.equal(records.length, 0);
+  assert.ok(summary);
+  assert.equal(summary.startedAt, new Date(t0).toISOString());
+  assert.equal(summary.focusSeconds, 35 * 60);
+  assert.equal(summary.breakSeconds, 5 * 60 + 5 * 60, 'the auto-started break after the skip ran its full 5 minutes');
+  assert.equal(summary.completedRounds, 1);
+  assert.equal(summary.interruptedRounds, 1);
+  assert.equal(summary.description, 'Yazılım');
+  assert.equal(summary.categoryId, 'c');
+  assert.equal(summary.focusMinutes, 25);
+  // Nothing happened: no record.
+  assert.equal(finish(createSession(activity, config, t0, 's2'), t0 + 20_000, true).summary, null);
+  // Discarding the last focus phase still counts it as interrupted, but its time is not saved.
+  const stopped = finish(createSession(activity, config, t0, 's3'), t0 + 10 * MIN, false);
+  assert.equal(stopped.records.length, 0);
+  assert.equal(stopped.summary?.focusSeconds, 0);
+  assert.equal(stopped.summary?.interruptedRounds, 1);
 });

@@ -17,19 +17,24 @@ type Measurable = { measureInWindow: (callback: (x: number, y: number, width: nu
 const targets = new Map<string, Measurable>();
 
 /** `direction`: which way the user last moved, so a missing target is skipped the same way. */
-type SpotlightState = { steps: SpotlightStep[]; index: number; direction: 1 | -1; onClose?: (finished: boolean) => void };
+type SpotlightState = { steps: SpotlightStep[]; index: number; direction: 1 | -1; tag?: string; onClose?: (finished: boolean) => void };
 const useSpotlight = create<SpotlightState>(() => ({ steps: [], index: 0, direction: 1 }));
 
 /** Shows the steps one by one. `onClose(finished)` runs when the user finishes or skips. */
-export function startSpotlight(steps: SpotlightStep[], onClose?: (finished: boolean) => void) {
-  useSpotlight.setState({ steps, index: 0, direction: 1, onClose });
+export function startSpotlight(steps: SpotlightStep[], onClose?: (finished: boolean) => void, tag?: string) {
+  useSpotlight.setState({ steps, index: 0, direction: 1, onClose, tag });
+}
+
+/** Ends a run started with `tag` without calling its onClose, e.g. when its screen is left mid-way (it can start again). */
+export function stopSpotlight(tag: string) {
+  if (useSpotlight.getState().tag === tag) useSpotlight.setState({ steps: [], index: 0, onClose: undefined, tag: undefined });
 }
 
 export const isSpotlightActive = () => useSpotlight.getState().steps.length > 0;
 
 function close(finished: boolean) {
   const { onClose } = useSpotlight.getState();
-  useSpotlight.setState({ steps: [], index: 0, onClose: undefined });
+  useSpotlight.setState({ steps: [], index: 0, onClose: undefined, tag: undefined });
   onClose?.(finished);
 }
 

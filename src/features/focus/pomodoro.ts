@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { create } from 'zustand';
-import type { Activity } from '@/services/api/contracts';
+import type { Activity, PomodoroSessionInput, PomodoroSessionView, SyncEntityType } from '@/services/api/contracts';
 import { useSession } from '@/services/api/session';
 import { getDatabase, userKey, writeTransaction } from '@/services/database/db';
 import { createEntitiesAtomically, type NewEntity } from '@/services/database/entities';
@@ -49,7 +49,24 @@ export type PomodoroSession = {
   segments: PomodoroSegment[];
   completedFocus: number;
   startedAt: number;
+  /** Session totals for its PomodoroSession record (absent in sessions saved by older versions: counted from then on). */
+  stats?: SessionStats;
 };
+
+/** Focus time saved, break time taken and focus phases ended early, over the whole session. */
+export type SessionStats = { focusMs: number; breakMs: number; interrupted: number };
+const emptyStats: SessionStats = { focusMs: 0, breakMs: 0, interrupted: 0 };
+const recordsMs = (records: FocusRecord[]) => records.reduce((sum, record) => sum + record.end - record.start, 0);
+
+/** Adds the current phase, ending at `at`, to the session totals. `saved`: focus records that will be kept. */
+function countPhase(session: PomodoroSession, at: number, saved: FocusRecord[], early: boolean): SessionStats {
+  const stats = session.stats ?? emptyStats;
+  if (session.phase !== 'focus') return { ...stats, breakMs: stats.breakMs + phaseElapsedMs(session, at) };
+  return {
+    ...stats, focusMs: stats.focusMs + recordsMs(saved),
+    interrupted: stats.interrupted + (early && phaseElapsedMs(session, at) >= MINUTE ? 1 : 0),
+  };
+}
 
 /** A focus stretch to save as a time entry. */
 export type FocusRecord = { id: string; start: number; end: number };
@@ -123,7 +140,9 @@ export function advance(input: PomodoroSession, now = Date.now()): Advance {
     if (endsAt === null || endsAt > now) break;
     const segments = session.segments.map((segment, index) => index === session.segments.length - 1 ? { ...segment, end: endsAt } : segment);
     session = { ...session, segments };
-    records.push(...focusRecords(session, endsAt));
+    const phaseRecords = focusRecords(session, endsAt);
+    records.push(...phaseRecords);
+    session = { ...session, stats: countPhase(session, endsAt, phaseRecords, false) };
     completed.push(session.phase);
     const completedFocus = session.completedFocus + (session.phase === 'focus' ? 1 : 0);
     const next = phaseAfter(session.phase, completedFocus, session.config);
@@ -154,7 +173,29 @@ export function resume(session: PomodoroSession, now = Date.now()): PomodoroSess
 export function skip(session: PomodoroSession, now = Date.now()): Advance {
   const records = partialRecords(session, now);
   const next: PomodoroPhase = session.phase === 'focus' ? 'shortBreak' : 'focus';
-  return { session: enter(session, next, now, autoStarts(next, session.config)), records, completed: [] };
+  const counted = { ...session, stats: countPhase(session, now, records, true) };
+  return { session: enter(counted, next, now, autoStarts(next, session.config)), records, completed: [] };
+}
+
+/**
+ * Ends the session at `now`: the focus time of the current phase (kept when `save` and at least a minute) and the
+ * session's summary record, or null when nothing happened in it.
+ */
+export function finish(session: PomodoroSession, now: number, save: boolean) {
+  const records = save ? partialRecords(session, now) : [];
+  const stats = countPhase(session, now, records, true);
+  const end = Math.max(now, session.startedAt + 1000);
+  const span = Math.floor((end - session.startedAt) / 1000);
+  const focusSeconds = Math.min(span, Math.round(stats.focusMs / 1000));
+  const summary: PomodoroSessionInput | null = focusSeconds > 0 || session.completedFocus > 0 || stats.interrupted > 0 ? {
+    projectId: session.activity.projectId ?? null, projectTaskId: session.activity.projectTaskId ?? null,
+    categoryId: session.activity.categoryId ?? null, description: session.activity.description?.trim() || null,
+    startedAt: new Date(session.startedAt).toISOString(), endedAt: new Date(end).toISOString(),
+    focusSeconds, breakSeconds: Math.min(span - focusSeconds, Math.round(stats.breakMs / 1000)),
+    completedRounds: session.completedFocus, interruptedRounds: stats.interrupted,
+    focusMinutes: session.config.focusMinutes, shortBreakMinutes: session.config.shortBreakMinutes, longBreakMinutes: session.config.longBreakMinutes,
+  } : null;
+  return { records, summary };
 }
 
 /** Focus time of an interrupted phase: kept only when it adds up to at least a minute. */
@@ -206,6 +247,12 @@ function toEntry(session: PomodoroSession, record: FocusRecord): NewEntity<'Time
   return localEntry(record.id, { ...session.activity, tags }, record.start, record.end);
 }
 
+/** The finished session's summary, synced as a PomodoroSession (its id is the session id, so a retry is a no-op). */
+function sessionRecord(id: string, input: PomodoroSessionInput): NewEntity<'PomodoroSession'> {
+  const view: PomodoroSessionView = { id, data: input, version: 0, createdAt: input.endedAt, updatedAt: input.endedAt };
+  return { type: 'PomodoroSession', id, input, view };
+}
+
 // The timer and the pomodoro never record at the same time.
 registerExclusiveClock(() => !!usePomodoro.getState().session);
 
@@ -219,11 +266,13 @@ export function onPomodoroChange(listener: Listener) {
 
 /** Saves focus records and the next state in one transaction (records first: ids are deterministic). */
 let chain: Promise<unknown> = Promise.resolve();
-function commit(next: PomodoroSession | null, records: FocusRecord[], basis: PomodoroSession | null, completed: PomodoroPhase[] = []) {
+function commit(next: PomodoroSession | null, records: FocusRecord[], basis: PomodoroSession | null, completed: PomodoroPhase[] = [],
+  summary: PomodoroSessionInput | null = null) {
   const run = chain.then(async () => {
     const ownerId = owner();
     if (!ownerId) return;
-    const entries = basis ? records.map(record => toEntry(basis, record)) : [];
+    const entries: NewEntity<SyncEntityType>[] = basis ? records.map(record => toEntry(basis, record)) : [];
+    if (basis && summary) entries.push(sessionRecord(basis.id, summary));
     if (entries.length) await createEntitiesAtomically(ownerId, entries, tx => writeKv(tx, sessionKey(ownerId), next));
     else await writeTransaction(tx => writeKv(tx, sessionKey(ownerId), next));
     usePomodoro.setState({ session: next });
@@ -295,7 +344,8 @@ export async function stopPomodoro(save = true, at?: number) {
   await advancePomodoro(when);
   const { session } = usePomodoro.getState();
   if (!session) return;
-  await commit(null, save ? partialRecords(session, when) : [], session);
+  const { records, summary } = finish(session, when, save);
+  await commit(null, records, session, [], summary);
 }
 
 export async function savePomodoroConfig(config: PomodoroConfig) {

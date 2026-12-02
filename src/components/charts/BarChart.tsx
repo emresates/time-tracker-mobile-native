@@ -115,7 +115,8 @@ export function BarChart({ labels, series, formatValue, formatAxis, height = 168
                         opacity={active === null || active === index ? 1 : 0.45} />
                     );
                   })}
-                  {index % every === 0 || index === count - 1 ? (
+                  {/* The last label is added only when it is far enough from the previous one not to overlap it. */}
+                  {index % every === 0 || (index === count - 1 && index % every > every / 2) ? (
                     <SvgText x={index * step + step / 2} y={height - 6} fontSize={typography.caption.fontSize}
                       fill={active === index ? colors.text : colors.textTertiary} textAnchor="middle">{label}</SvgText>
                   ) : null}

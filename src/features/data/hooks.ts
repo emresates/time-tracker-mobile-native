@@ -12,7 +12,9 @@ export const localKey = (type: SyncEntityType, ...rest: unknown[]) => ['local', 
 export function bindLocalInvalidation(client: QueryClient) {
   return onEntitiesChanged(types => {
     for (const type of types) void client.invalidateQueries({ queryKey: ['local', type] });
-    if (types.includes('TimeEntry') || types.includes('ProjectTask')) void client.invalidateQueries({ queryKey: ['local', 'derived'] });
+    if (types.includes('TimeEntry') || types.includes('ProjectTask') || types.includes('PomodoroSession')) void client.invalidateQueries({ queryKey: ['local', 'derived'] });
+    // Server analytics are recomputed once local changes have synced (see useAnalyticsReport).
+    if (types.includes('TimeEntry') || types.includes('PomodoroSession')) void client.invalidateQueries({ queryKey: ['analytics'] });
     if (types.some(type => type.startsWith('Planner'))) void client.invalidateQueries({ queryKey: ['planner'] });
     // Getting started tour progress counts entries, projects and planner blocks.
     if (types.some(type => type === 'TimeEntry' || type === 'Project' || type.startsWith('Planner'))) void client.invalidateQueries({ queryKey: ['tour'] });

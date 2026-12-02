@@ -156,21 +156,29 @@ export type DayTemplateBlockDto = {
 export type DayTemplateInput = { name: string; blocks: DayTemplateBlockDto[] };
 export type DayTemplateView = PlannerResource<DayTemplateInput>;
 
+/** A finished pomodoro session (api/v1/pomodoro/sessions). Focus time itself is saved as time entries tagged "pomodoro". */
+export type PomodoroSessionInput = {
+  projectId: string | null; projectTaskId: string | null; categoryId: string | null; description: string | null;
+  startedAt: string; endedAt: string; focusSeconds: number; breakSeconds: number; completedRounds: number; interruptedRounds: number;
+  focusMinutes: number; shortBreakMinutes: number; longBreakMinutes: number;
+};
+export type PomodoroSessionView = PlannerResource<PomodoroSessionInput>;
+
 /** Entity types written through POST /sync/push. TimerSession only arrives through pull. */
-export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType | 'DayTemplate';
+export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType | 'DayTemplate' | 'PomodoroSession';
 export type PlannerEntityType = 'PlannerItem' | 'PlannerSeries' | 'PlannerOccurrence';
 export const plannerEntityTypes: PlannerEntityType[] = ['PlannerItem', 'PlannerSeries', 'PlannerOccurrence'];
-export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes, 'DayTemplate'];
+export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes, 'DayTemplate', 'PomodoroSession'];
 export type PulledEntityType = SyncEntityType | 'TimerSession';
 export type EntityByType = {
   Category: Category; Project: Project; ProjectTask: Task; TimeEntry: TimeEntry;
   PlannerItem: PlannerItemView; PlannerSeries: PlannerSeriesView; PlannerOccurrence: PlannerOccurrenceView;
-  DayTemplate: DayTemplateView;
+  DayTemplate: DayTemplateView; PomodoroSession: PomodoroSessionView;
 };
 export type InputByType = {
   Category: CategoryInput; Project: ProjectInput; ProjectTask: TaskInput; TimeEntry: TimeEntryInput;
   PlannerItem: PlannerItemInput; PlannerSeries: PlannerSeriesInput; PlannerOccurrence: PlannerOccurrenceInput;
-  DayTemplate: DayTemplateInput;
+  DayTemplate: DayTemplateInput; PomodoroSession: PomodoroSessionInput;
 };
 
 export type SyncItem = {

@@ -20,7 +20,7 @@ import { setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerI
 import { TourCard } from '@/features/help/components';
 import { isSpotlightActive, SpotlightTarget } from '@/features/help/spotlight';
 import { useTour } from '@/features/help/tour';
-import { startTodayWalkthrough } from '@/features/help/walkthrough';
+import { startTodayWalkthrough, stopTodayWalkthrough } from '@/features/help/walkthrough';
 import { OfflineBanner, SyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { TaskRow } from '@/features/tasks/TaskRow';
 import { useSecondTick, useStartTimer } from '@/features/timer/components';
@@ -129,10 +129,10 @@ export default function Today() {
   // The Today walkthrough starts by itself once, the first time this screen is shown after the tour state loads.
   const tourLoaded = useTour(state => state.loaded);
   const walkthroughSeen = useTour(state => state.walkthrough);
+  // Leaving Today (another screen on top) stops a running walkthrough, also one replayed from Help.
   useFocusEffect(useCallback(() => {
-    if (!tourLoaded || walkthroughSeen) return;
-    const timer = setTimeout(() => { if (!isSpotlightActive()) startTodayWalkthrough(t); }, 900);
-    return () => clearTimeout(timer);
+    const timer = tourLoaded && !walkthroughSeen ? setTimeout(() => { if (!isSpotlightActive()) startTodayWalkthrough(t); }, 900) : undefined;
+    return () => { if (timer) clearTimeout(timer); stopTodayWalkthrough(); };
   }, [tourLoaded, walkthroughSeen, t]));
 
   const refresh = async () => {

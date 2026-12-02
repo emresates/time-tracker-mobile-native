@@ -1,9 +1,10 @@
 import type {
   Category, CategoryInput, DayTemplateInput, DayTemplateView, DeviceSession, Mutation, MutationResult, Page, PlannerItemInput, PlannerItemView, PlannerOccurrenceInput,
-  PlannerOccurrenceView, PlannerSeriesInput, PlannerSeriesView, Profile, ProfileUpdate, Project, ProjectInput,
+  PlannerOccurrenceView, PlannerSeriesInput, PomodoroSessionInput, PomodoroSessionView, PlannerSeriesView, Profile, ProfileUpdate, Project, ProjectInput,
   ProjectSummary, Registration, SyncEntityType, SyncPage, SyncStatus, Task, TaskInput, TimeEntry, TimeEntryInput, Timer,
   TimerAction, TimerCommand, TimerStart,
 } from './contracts';
+import type { AnalyticsReport, ReportQuery } from '../../features/analytics/report';
 import { authenticatedRequest as send, publicRequest } from './session';
 
 type Filters = Record<string, string | boolean | number | null | undefined>;
@@ -56,6 +57,7 @@ export const plannerItemsApi = resource<PlannerItemInput, PlannerItemView>('/pla
 export const plannerSeriesApi = resource<PlannerSeriesInput, PlannerSeriesView>('/planner/series');
 export const plannerOccurrencesApi = resource<PlannerOccurrenceInput, PlannerOccurrenceView>('/planner/occurrences');
 export const dayTemplatesApi = resource<DayTemplateInput, DayTemplateView>('/planner/templates');
+export const pomodoroSessionsApi = resource<PomodoroSessionInput, PomodoroSessionView>('/pomodoro/sessions');
 
 /** REST resource used to read the current server copy of an entity, e.g. while resolving a sync conflict. */
 export const resourceByType: Record<SyncEntityType, { get: (id: string) => Promise<{ id: string; version: number }> }> = {
@@ -67,6 +69,19 @@ export const resourceByType: Record<SyncEntityType, { get: (id: string) => Promi
   PlannerSeries: plannerSeriesApi,
   PlannerOccurrence: plannerOccurrencesApi,
   DayTemplate: dayTemplatesApi,
+  PomodoroSession: pomodoroSessionsApi,
+};
+
+/** Advanced analytics computed by the server (same report as src/features/analytics/report.ts computes offline). */
+export const analyticsApi = {
+  report: (query: ReportQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ from: query.from, to: query.to, timeZone: query.timeZone, weekStartsOn: String(query.weekStartsOn) });
+    if (query.bucket) params.set('bucket', query.bucket);
+    for (const id of query.projectIds ?? []) params.append('projectIds', id);
+    for (const id of query.categoryIds ?? []) params.append('categoryIds', id);
+    for (const tag of query.tags ?? []) params.append('tags', tag);
+    return send<AnalyticsReport>('/analytics/report?' + params.toString(), { signal });
+  },
 };
 
 export const timerApi = {

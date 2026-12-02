@@ -310,7 +310,7 @@ export const helpEn: HelpContent = {
     },
     {
       id: 'insights', group: 'insights', title: 'Insights',
-      summary: 'Charts, breakdowns and comparisons with the previous period.',
+      summary: 'Charts, period comparisons, Pomodoro statistics, records and hours.',
       sections: [
         {
           tips: [
@@ -322,8 +322,21 @@ export const helpEn: HelpContent = {
             '“Planned vs tracked” compares your planned blocks with what you tracked.',
           ],
         },
+        {
+          title: 'Advanced analytics',
+          body: 'Tap “Advanced analytics” at the top of Insights. Choose a date range (last 4 weeks, 3, 6 or 12 months, this year or a custom range) and filters (category, project, tag) at the top; every section follows them.',
+          tips: [
+            'Long-term trend: your time by day, week or month, and in one sentence whether it is rising or falling.',
+            'Period comparison: each category or project in this range against the period of the same length right before it.',
+            'Pomodoro: focus time, sessions, completed and interrupted rounds, break time, streaks and focus by hour.',
+            'Personal records: best day, week and month, longest entry, longest and current streak (all time).',
+            'Averages: per day and per entry, when you usually start and finish your day, and per weekday.',
+            'Activity by hour: heatmap, time per hour and time of day (night, morning, afternoon, evening).',
+            'Online, the report is computed on the server from all of your account’s data; offline, from this device. The bottom of the screen says which.',
+          ],
+        },
       ],
-      action: { label: 'Open Insights', href: '/insights' },
+      action: { label: 'Open advanced analytics', href: '/analytics' },
       related: ['categories'],
     },
     {
