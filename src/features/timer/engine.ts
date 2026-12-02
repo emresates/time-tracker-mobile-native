@@ -326,6 +326,13 @@ export async function startTimer(activity: Activity) {
   haptics.impact();
 }
 
+/** Id of the active timer session, or null. */
+export function activeTimerId() {
+  const { snapshot } = useTimerStore.getState();
+  if (!snapshot || !isActive(snapshot)) return null;
+  return snapshot.kind === 'local' ? snapshot.id : snapshot.timer.id;
+}
+
 export async function timerCommand(action: TimerAction) {
   const { snapshot } = useTimerStore.getState();
   if (!snapshot || !isActive(snapshot)) return;

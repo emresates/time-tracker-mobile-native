@@ -121,6 +121,8 @@ export const en = {
     week: 'This week', startTimer: 'Start timer', planned: 'Planned', openPlanner: 'Open planner', signedOut: 'Sign in to see your day',
   },
   notifications: {
+    staleTimer: 'This reminder was for an earlier timer, so nothing was stopped.',
+    noTimer: 'No timer is running.',
     title: 'Notifications', master: 'Allow notifications',
     masterHint: 'Everything is scheduled on this device from your planner and timer, so reminders also arrive offline.',
     permissionDenied: 'Notifications for LifeTracker are turned off in system settings.', openSettings: 'Open settings',

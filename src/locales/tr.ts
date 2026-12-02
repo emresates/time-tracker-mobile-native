@@ -123,6 +123,8 @@ export const tr: Translations = {
     week: 'Bu hafta', startTimer: 'Kronometre başlat', planned: 'Planlanan', openPlanner: 'Planlayıcıyı aç', signedOut: 'Gününü görmek için giriş yap',
   },
   notifications: {
+    staleTimer: 'Bu hatırlatma önceki bir kronometreye aitti, bir şey durdurulmadı.',
+    noTimer: 'Çalışan bir kronometre yok.',
     title: 'Bildirimler', master: 'Bildirimlere izin ver',
     masterHint: 'Her şey planlayıcın ve kronometrenden bu cihazda kurulur; hatırlatmalar internetsizken de gelir.',
     permissionDenied: 'LifeTracker bildirimleri sistem ayarlarında kapalı.', openSettings: 'Ayarları aç',

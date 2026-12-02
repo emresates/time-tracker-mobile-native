@@ -55,7 +55,7 @@ export async function gatherPlanInput(ownerId: string, settings: NotificationSet
 
   return {
     now, settings, timeZone, planner,
-    timer: active ? { title: timerTitle, running: timerStatus(active) === 'Running', elapsedSeconds: elapsedSeconds(active, now) } : null,
+    timer: active ? { id: active.kind === 'local' ? active.id : active.timer.id, title: timerTitle, running: timerStatus(active) === 'Running', elapsedSeconds: elapsedSeconds(active, now) } : null,
     trackedTodaySeconds: sum(dayStart, now),
     week: { totalSeconds: sum(weekStart, now), previousSeconds: sum(previousStart, weekStart), top },
     t: (key, options) => (i18n.t as unknown as (key: string, options?: Record<string, unknown>) => string)(key, options),

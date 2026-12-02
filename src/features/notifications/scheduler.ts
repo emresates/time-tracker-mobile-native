@@ -5,7 +5,9 @@ import type { PlannedNotification } from './plan';
 /** Identifiers of notifications owned by this scheduler (pomodoro alarms use their own prefix). */
 export const PLAN_PREFIX = 'lt-';
 
-const signature = (item: PlannedNotification) => `${item.at}|${item.title}|${item.body}|${item.silent ? 1 : 0}`;
+// Data (timer session, activity) is part of the signature: a reminder made for an earlier timer session is replaced
+// even when its time and text happen to match the new one.
+const signature = (item: PlannedNotification) => `${item.at}|${item.title}|${item.body}|${item.silent ? 1 : 0}|${JSON.stringify(item.data ?? null)}`;
 
 const channelFor = (item: PlannedNotification) => item.silent ? channels.quiet
   : item.kind === 'timerReminder' ? channels.timer

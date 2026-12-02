@@ -7,7 +7,7 @@ import { AppState } from 'react-native';
 import { showToast } from '@/components/ui';
 import { schedulePomodoroAlarms } from '@/features/focus/alarms';
 import { onPomodoroChange, usePomodoro } from '@/features/focus/pomodoro';
-import { startTimer, timerCommand, useTimerStore } from '@/features/timer/engine';
+import { activeTimerId, startTimer, timerCommand, useTimerStore } from '@/features/timer/engine';
 import type { Activity } from '@/services/api/contracts';
 import { useSession } from '@/services/api/session';
 import { onEntitiesChanged } from '@/services/database/entities';
@@ -79,6 +79,13 @@ export function NotificationDriver() {
         return;
       }
       if (action === 'stop-timer') {
+        // A reminder from an earlier timer session (still in the notification centre) must not stop a newer timer.
+        const current = activeTimerId();
+        if (!current || typeof data.timerId !== 'string' || data.timerId !== current) {
+          showToast(t(current ? 'notifications.staleTimer' : 'notifications.noTimer'), { tone: 'neutral' });
+          router.push('/timer');
+          return;
+        }
         void timerCommand('stop').then(() => showToast(t('timer.saved'), { tone: 'success' }), error => showToast(errorMessage(error, t), { tone: 'error' }));
         return;
       }

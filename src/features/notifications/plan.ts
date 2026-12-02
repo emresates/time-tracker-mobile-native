@@ -32,7 +32,8 @@ export type PlanInput = {
   /** Planner items (singles and expanded occurrences) from today to at least 7 days ahead, as day keys in `timeZone`. */
   planner: PlannerItem[];
   /** Running or paused timer, with its elapsed seconds at `now`. */
-  timer: { title: string; running: boolean; elapsedSeconds: number } | null;
+  /** `id` identifies the timer session, so a notification's Stop button only ever acts on the session it was made for. */
+  timer: { id: string; title: string; running: boolean; elapsedSeconds: number } | null;
   /** Seconds of saved time entries in today's window (excluding a running timer). */
   trackedTodaySeconds: number;
   /** Current week so far and the previous full week, plus the top projects of this week. */
@@ -103,7 +104,7 @@ export function buildNotificationPlan(input: PlanInput): PlannedNotification[] {
       if (at <= now) continue;
       const hours = step * settings.timerReminderHours;
       result.push({
-        id: `lt-timer-${step}`, kind: 'timerReminder', at, url: 'lifetracker://timer', category: 'timer',
+        id: `lt-timer-${step}`, kind: 'timerReminder', at, url: 'lifetracker://timer', category: 'timer', data: { timerId: input.timer.id },
         title: t('notifications.content.timerTitle', { count: hours }),
         body: t('notifications.content.timerBody', { title: input.timer.title }),
       });

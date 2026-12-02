@@ -194,15 +194,26 @@ async function applyWidgetCommands(live: Widget<TodayWidgetProps>, owner: string
 }
 
 let updating: Promise<void> | null = null;
+/**
+ * Bumped by clearWidget. A refresh that started before the widget was cleared (sign-out, session expiry) must not
+ * write the previous account's timeline back onto the home screen when it finishes.
+ */
+let epoch = 0;
+
 /** Applies pending widget controls, then pushes a fresh timeline (no-op where widgets are unavailable). */
 export function refreshWidget() {
   const live = getWidget();
   const owner = useSession.getState().ownerId;
   if (!live || !owner || updating) return updating ?? Promise.resolve();
+  const started = epoch;
+  const current = () => started === epoch && useSession.getState().ownerId === owner;
   updating = applyWidgetCommands(live, owner)
     .catch(() => false)
     .then(() => gatherWidgetInput(owner))
-    .then(input => { live.updateTimeline(buildWidgetTimeline(input).map(entry => ({ date: entry.date, props: withoutNulls(entry.props) }))); })
+    .then(input => {
+      if (!current()) return;
+      live.updateTimeline(buildWidgetTimeline(input).map(entry => ({ date: entry.date, props: withoutNulls(entry.props) })));
+    })
     .catch(() => undefined)
     .finally(() => { updating = null; });
   return updating;
@@ -210,6 +221,7 @@ export function refreshWidget() {
 
 /** Clears the widget after sign-out so no account data stays on the home screen. */
 export function clearWidget(labels: TodayWidgetProps['labels'] = widgetLabels()) {
+  epoch++;
   const live = getWidget();
   if (!live) return;
   try {

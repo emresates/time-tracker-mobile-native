@@ -78,10 +78,12 @@ test('recurring switch, completed and past items, the 48 h horizon and the zero-
 
 test('timer warnings at N, 2N, 3N hours of running time; none while paused', () => {
   const base = settings({ timerReminderHours: 2, dailyPlan: false, dailySummary: false, weeklySummary: false });
-  const plan = buildNotificationPlan(input({ settings: base, timer: { title: 'Yazılım', running: true, elapsedSeconds: 90 * 60 } }));
+  const plan = buildNotificationPlan(input({ settings: base, timer: { id: 'timer-1', title: 'Yazılım', running: true, elapsedSeconds: 90 * 60 } }));
   assert.deepEqual(plan.map(entry => (entry.at - NOW) / MIN), [30, 150, 270]);
   assert.equal(plan[0].url, 'lifetracker://timer');
-  assert.equal(buildNotificationPlan(input({ settings: base, timer: { title: 'x', running: false, elapsedSeconds: 3 * 3600 } })).length, 0);
+  // The Stop button checks this against the running session, so an old reminder cannot stop a newer timer.
+  assert.ok(plan.every(entry => entry.data?.timerId === 'timer-1'));
+  assert.equal(buildNotificationPlan(input({ settings: base, timer: { id: 'timer-1', title: 'x', running: false, elapsedSeconds: 3 * 3600 } })).length, 0);
 });
 
 test('morning plan for the next 7 days lists that day only; empty days are skipped', () => {
@@ -97,7 +99,7 @@ test('morning plan for the next 7 days lists that day only; empty days are skipp
 test('daily summary projects a running timer; tomorrow is generic; weekly compares with last week', () => {
   const base = settings({ activityReminder: false, activityStart: false, dailyPlan: false, dailySummaryMinute: 21 * 60, weeklySummaryDay: 1, weeklySummaryMinute: 20 * 60 });
   const plan = buildNotificationPlan(input({
-    trackedTodaySeconds: 3600, timer: { title: 'x', running: true, elapsedSeconds: 600 },
+    trackedTodaySeconds: 3600, timer: { id: 'timer-1', title: 'x', running: true, elapsedSeconds: 600 },
     week: { totalSeconds: 10 * 3600, previousSeconds: 8 * 3600, top: [{ name: 'Backend', seconds: 4 * 3600 }] },
     settings: { ...base, timerReminder: false },
   }));
