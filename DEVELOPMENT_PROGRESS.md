@@ -70,3 +70,14 @@ Custom tracker engine, tracker builder and templates, quick entry presets, goals
 4. Device pass on Android and a physical iPhone: gestures, pickers, share sheet, VoiceOver/TalkBack, dynamic type at the largest sizes.
 5. Trackers + goals once the backend exposes the contracts; the dynamic form engine can reuse `AppInput`, pickers and Zod schemas.
 6. Production: real bundle ids/EAS project, Universal Links for email actions, SQLite encryption decision, privacy policy URL.
+
+## Premium
+
+- Paywall (`app/premium.tsx`): monthly / yearly plans from the RevenueCat offering, free trial, restore, manage subscription.
+  Development builds without store keys show sample prices and a switch that simulates Premium (also on the server).
+- Premium: advanced analytics beyond the 7-day summary, Pomodoro statistics, goals beyond the first, hourly rates and
+  earnings, widget and Live Activity, split/merge, tags, CSV export, Today customization, custom Pomodoro rhythms,
+  Insights older than 30 days and the yearly view, unlimited projects / categories / day templates.
+- Always free: timer, manual entries, activity switching, planner, tasks, classic Pomodoro, sync, JSON backup, import.
+- New: Goals and streaks (Today card, Insights, `app/goals`), hourly rate on projects with earnings in analytics and on the project.
+- Tests: `tests/premium.test.ts` (entitlement, limits, savings, rates, earnings, goal progress and streaks).

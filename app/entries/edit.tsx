@@ -9,6 +9,7 @@ import {
 } from '@/components/ui';
 import { useEntity, useTimeEntries } from '@/features/data/hooks';
 import { findOverlaps, mergeTimeEntries, saveTimeEntry } from '@/features/data/service';
+import { usePremiumGate } from '@/features/premium/gate';
 import { useLookups } from '@/features/data/lookups';
 import { NotFoundState } from '@/features/forms/NotFound';
 import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
@@ -37,6 +38,7 @@ export default function EditEntry() {
 
 function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
   const { t } = useTranslation();
+  const gate = usePremiumGate();
   const router = useRouter();
   const isTimer = entry?.source === 'Timer';
   const [day, setDay] = useState(() => (entry ? startOfDay(new Date(entry.startedAt)) : date ? fromDayKey(date) : startOfDay(new Date())));
@@ -75,7 +77,7 @@ function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
   const tracked = sameTimes && entry ? entry.durationSeconds : seconds;
 
   const merge = (other: TimeEntry) => {
-    if (!entry) return;
+    if (!entry || !gate('splitMerge')) return;
     const [first, second] = Date.parse(entry.startedAt) <= Date.parse(other.startedAt) ? [entry, other] : [other, entry];
     const from = Date.parse(first.startedAt);
     const to = Math.max(Date.parse(first.endedAt), Date.parse(second.endedAt));
@@ -145,7 +147,7 @@ function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
           {dirty ? <AppText variant="footnote" tone="secondary">{t('entries.saveFirst')}</AppText> : null}
           {splitBounds(entry) ? (
             <AppButton label={t('entries.split')} icon={Scissors} variant="secondary" disabled={dirty}
-              onPress={() => router.push({ pathname: '/entries/split', params: { id: entry.id } })} />
+              onPress={() => { if (gate('splitMerge')) router.push({ pathname: '/entries/split', params: { id: entry.id } }); }} />
           ) : null}
           {candidates.length ? (
             <AppListGroup header={t('entries.mergeable')} footer={t('entries.mergeHint')}>

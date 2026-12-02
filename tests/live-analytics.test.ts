@@ -21,6 +21,8 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
 
 await call('/auth/register', { method: 'POST', body: { email, password, username: `parity_${stamp}`, displayName: 'Parity' } });
 token = (await call('/auth/login', { method: 'POST', body: { email, password, deviceId: crypto.randomUUID(), deviceName: 'parity' } })).data.accessToken;
+// The report is premium-only; the Development backend can grant premium without a store.
+await call('/billing/dev/premium', { method: 'POST', body: { active: true } });
 let ok = false;
 try {
   const work = (await call('/categories', { method: 'POST', body: { data: { name: 'Work' } } })).data.id;

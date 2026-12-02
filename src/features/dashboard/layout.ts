@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/services/api/session';
 import { kvGetJson, kvSetJson, userKey } from '@/services/database/db';
 
-export const todayWidgets = ['overview', 'timer', 'timeline', 'tasks', 'distribution'] as const;
+export const todayWidgets = ['overview', 'timer', 'goals', 'timeline', 'tasks', 'distribution'] as const;
 export type TodayWidget = (typeof todayWidgets)[number];
 export type WidgetConfig = { id: TodayWidget; visible: boolean };
 
@@ -21,11 +21,18 @@ export function readStoredLayout(stored: StoredLayout | null): WidgetConfig[] {
   return normalizeWidgets(stored.widgets);
 }
 
-/** Keeps saved order, drops unknown ids and appends widgets added in newer versions. */
+/**
+ * Keeps saved order and drops unknown ids. Widgets added in newer versions go in after the widget that precedes them
+ * by default (Goals after the timer), or first when none of those is saved.
+ */
 export function normalizeWidgets(saved: WidgetConfig[] | null): WidgetConfig[] {
-  const known = (saved ?? []).filter(item => (todayWidgets as readonly string[]).includes(item.id));
-  const missing = defaults.filter(item => !known.some(existing => existing.id === item.id));
-  return [...known, ...missing];
+  const result = (saved ?? []).filter(item => (todayWidgets as readonly string[]).includes(item.id));
+  defaults.forEach((item, index) => {
+    if (result.some(existing => existing.id === item.id)) return;
+    const before = defaults.slice(0, index).reverse().find(previous => result.some(existing => existing.id === previous.id));
+    result.splice(before ? result.findIndex(existing => existing.id === before.id) + 1 : 0, 0, item);
+  });
+  return result;
 }
 
 /**

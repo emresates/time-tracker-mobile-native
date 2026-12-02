@@ -1,6 +1,6 @@
 import type {
-  Category, CategoryInput, DayTemplateInput, DayTemplateView, DeviceSession, Mutation, MutationResult, Page, PlannerItemInput, PlannerItemView, PlannerOccurrenceInput,
-  PlannerOccurrenceView, PlannerSeriesInput, PomodoroSessionInput, PomodoroSessionView, PlannerSeriesView, Profile, ProfileUpdate, Project, ProjectInput,
+  Category, CategoryInput, DayTemplateInput, DayTemplateView, DeviceSession, GoalInput, GoalView, Mutation, MutationResult, Page, PlannerItemInput, PlannerItemView, PlannerOccurrenceInput,
+  PlannerOccurrenceView, PlannerSeriesInput, PomodoroSessionInput, PomodoroSessionView, PlannerSeriesView, PremiumStatus, Profile, ProfileUpdate, Project, ProjectInput,
   ProjectSummary, Registration, SyncEntityType, SyncPage, SyncStatus, Task, TaskInput, TimeEntry, TimeEntryInput, Timer,
   TimerAction, TimerCommand, TimerSwitch, TimerStart,
 } from './contracts';
@@ -58,6 +58,14 @@ export const plannerSeriesApi = resource<PlannerSeriesInput, PlannerSeriesView>(
 export const plannerOccurrencesApi = resource<PlannerOccurrenceInput, PlannerOccurrenceView>('/planner/occurrences');
 export const dayTemplatesApi = resource<DayTemplateInput, DayTemplateView>('/planner/templates');
 export const pomodoroSessionsApi = resource<PomodoroSessionInput, PomodoroSessionView>('/pomodoro/sessions');
+export const goalsApi = resource<GoalInput, GoalView>('/goals');
+
+/** Premium status. `refresh` asks the server to re-read the store (after a purchase or restore). */
+export const billingApi = {
+  refresh: () => send<PremiumStatus>('/billing/refresh', { method: 'POST' }),
+  /** Development servers only: grant or revoke premium without a store purchase. */
+  devPremium: (active: boolean) => send<PremiumStatus>('/billing/dev/premium', { method: 'POST', body: { active } }),
+};
 
 /** REST resource used to read the current server copy of an entity, e.g. while resolving a sync conflict. */
 export const resourceByType: Record<SyncEntityType, { get: (id: string) => Promise<{ id: string; version: number }> }> = {
@@ -70,6 +78,7 @@ export const resourceByType: Record<SyncEntityType, { get: (id: string) => Promi
   PlannerOccurrence: plannerOccurrencesApi,
   DayTemplate: dayTemplatesApi,
   PomodoroSession: pomodoroSessionsApi,
+  Goal: goalsApi,
 };
 
 /** Advanced analytics computed by the server (same report as src/features/analytics/report.ts computes offline). */

@@ -1,4 +1,5 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { setServerPremium } from '@/features/premium/state';
 import { users } from '@/services/api';
 import type { Profile, SyncEntityType } from '@/services/api/contracts';
 import { ApiError } from '@/services/api/http';
@@ -12,7 +13,7 @@ export const localKey = (type: SyncEntityType, ...rest: unknown[]) => ['local', 
 export function bindLocalInvalidation(client: QueryClient) {
   return onEntitiesChanged(types => {
     for (const type of types) void client.invalidateQueries({ queryKey: ['local', type] });
-    if (types.includes('TimeEntry') || types.includes('ProjectTask') || types.includes('PomodoroSession')) void client.invalidateQueries({ queryKey: ['local', 'derived'] });
+    if (types.includes('TimeEntry') || types.includes('ProjectTask') || types.includes('PomodoroSession') || types.includes('Goal')) void client.invalidateQueries({ queryKey: ['local', 'derived'] });
     // Server analytics are recomputed once local changes have synced (see useAnalyticsReport).
     if (types.includes('TimeEntry') || types.includes('PomodoroSession')) void client.invalidateQueries({ queryKey: ['analytics'] });
     if (types.some(type => type.startsWith('Planner'))) void client.invalidateQueries({ queryKey: ['planner'] });
@@ -92,6 +93,7 @@ export function useProfile() {
       try {
         const profile = await users.me(signal);
         await kvSetJson(key, profile);
+        setServerPremium(profile.premium);
         return profile;
       } catch (error) {
         const cached = await kvGetJson<Profile>(key);

@@ -7,6 +7,9 @@ import { AppChip, AppIconButton, AppInput, AppSelect, AppText, ColorDot } from '
 import { useCategories, useProjects, useTasks, useTimeEntries } from '@/features/data/hooks';
 import type { Activity } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
+import { ProBadge } from '@/features/premium/components';
+import { usePremiumGate } from '@/features/premium/gate';
+import { usePremium } from '@/features/premium/state';
 
 /** Categories shown as chips before "More": the most used first. */
 const VISIBLE_CATEGORIES = 8;
@@ -53,6 +56,8 @@ export function QuickActivityFields({ value, onChange, tagsText, onTagsText }: {
   const entries = useRecentEntries();
   const [allCategories, setAllCategories] = useState(false);
   const [showTags, setShowTags] = useState(!!tagsText);
+  const gate = usePremiumGate();
+  const premium = usePremium();
   // "Add category": the category created on the edit screen is selected once it shows up here.
   const knownBeforeAdd = useRef<Set<string> | null>(null);
   const addCategory = () => {
@@ -137,16 +142,16 @@ export function QuickActivityFields({ value, onChange, tagsText, onTagsText }: {
             <AppInput label={t('fields.tags')} hint={t('fields.tagsHint')} value={tagsText} onChangeText={onTagsText} autoCapitalize="none" autoFocus={!tagsText} />
           </View>
         ) : (
-          <OptionalRow onPress={() => setShowTags(true)} addLabel={t('fields.addTags')} hint={t('fields.optional')} icon="tag" divider />
+          <OptionalRow onPress={() => { if (gate('tags')) setShowTags(true); }} addLabel={t('fields.addTags')} hint={t('fields.optional')} icon="tag" divider pro={!premium} />
         )}
       </View>
     </View>
   );
 }
 
-function OptionalRow({ onPress, addLabel, hint, selected, color, removeLabel, onRemove, divider, icon }: {
+function OptionalRow({ onPress, addLabel, hint, selected, color, removeLabel, onRemove, divider, icon, pro }: {
   onPress: () => void; addLabel: string; hint: string; selected?: string; color?: string; removeLabel?: string; onRemove?: () => void;
-  divider?: boolean; icon?: 'tag';
+  divider?: boolean; icon?: 'tag'; pro?: boolean;
 }) {
   const { colors } = useTheme();
   const Icon = icon === 'tag' ? Tag : Plus;
@@ -164,7 +169,7 @@ function OptionalRow({ onPress, addLabel, hint, selected, color, removeLabel, on
           <>
             <Icon size={17} color={colors.primary} />
             <AppText style={{ flex: 1 }} tone="accent" weight="semibold" numberOfLines={1}>{addLabel}</AppText>
-            <AppText variant="footnote" tone="tertiary">{hint}</AppText>
+            {pro ? <ProBadge /> : <AppText variant="footnote" tone="tertiary">{hint}</AppText>}
           </>
         )}
       </Pressable>

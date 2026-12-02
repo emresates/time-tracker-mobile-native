@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { usePremium } from '@/features/premium/state';
 import { analyticsApi } from '@/services/api';
 import { useSession } from '@/services/api/session';
 import { listEntities } from '@/services/database/entities';
@@ -25,7 +26,9 @@ export function useAnalyticsReport(query: ReportQuery): { report: AnalyticsRepor
       return buildReport(entries, sessions.map(session => session.data), query);
     },
   });
-  const serverAllowed = !!owner && online === true && pending === 0;
+  // The server's report is a Premium endpoint; the free plan's 7-day summary is always computed on the device.
+  const premium = usePremium();
+  const serverAllowed = premium && !!owner && online === true && pending === 0;
   const server = useQuery({
     queryKey: ['analytics', owner, query], enabled: serverAllowed, retry: false, staleTime: 60_000,
     queryFn: ({ signal }) => analyticsApi.report(query, signal),

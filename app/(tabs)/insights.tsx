@@ -11,7 +11,11 @@ import {
   AppButton, AppEmptyState, AppIconButton, AppListGroup, AppListItem, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
   SkeletonList, StatCard, StatRow, TrendIndicator,
 } from '@/components/ui';
+import { GoalsSummary } from '@/features/goals/components';
 import { markTourStep } from '@/features/help/tour';
+import { FREE_LIMITS } from '@/features/premium/plan';
+import { usePremiumGate } from '@/features/premium/gate';
+import { usePremium } from '@/features/premium/state';
 import { breakdown, change, hourlyMatrix, totalIn } from '@/features/analytics/metrics';
 import { useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
@@ -32,6 +36,8 @@ export default function Insights() {
   const [period, setPeriod] = useState<InsightPeriod>('week');
   const [anchor, setAnchor] = useState(() => new Date());
   const [groupBy, setGroupBy] = useState<GroupBy>('project');
+  const premium = usePremium();
+  const gate = usePremiumGate();
   const range = useMemo(() => periodRange(period, anchor, weekStartsOn), [period, anchor, weekStartsOn]);
   const previous = useMemo(() => periodRange(period, shiftPeriod(period, anchor, -1), weekStartsOn), [period, anchor, weekStartsOn]);
   const entries = useTimeEntries({ from: previous.start, until: range.end });
@@ -43,6 +49,7 @@ export default function Insights() {
   const taskList = tasks.data;
   const taskSecondsMap = taskTotals.data;
   const now = new Date();
+  const freeHistoryStart = addDays(startOfDay(now), -(FREE_LIMITS.insightDays - 1));
   const total = totalIn(data, range.start, range.end);
   const previousTotal = totalIn(data, previous.start, previous.end);
   const elapsedEnd = now < range.end ? addDays(startOfDay(now), 1) : range.end;
@@ -115,11 +122,19 @@ export default function Insights() {
 
   return (
     <AppScreen large title={t('tabs.insights')}>
-      <AppSegmentedControl value={period} onChange={value => { setPeriod(value); setAnchor(new Date()); }} options={[
+      <AppSegmentedControl value={period} onChange={value => {
+        // Free plan: the last 30 days, so the yearly view is Premium.
+        if (value === 'year' && !gate('history')) return;
+        setPeriod(value);
+        setAnchor(new Date());
+      }} options={[
         { value: 'week', label: t('periods.week') }, { value: 'month', label: t('periods.month') }, { value: 'year', label: t('periods.year') },
       ]} />
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} hitSlop={8} onPress={() => setAnchor(shiftPeriod(period, anchor, -1))} />
+        <AppIconButton icon={ChevronLeft} label={t('calendar.previous')} hitSlop={8} onPress={() => {
+          if (!premium && previous.end <= freeHistoryStart && !gate('history')) return;
+          setAnchor(shiftPeriod(period, anchor, -1));
+        }} />
         <AppText variant="headline" align="center" style={{ flex: 1 }}>{label}</AppText>
         <AppIconButton icon={ChevronRight} label={t('calendar.next')} hitSlop={8} disabled={range.end > now} onPress={() => setAnchor(shiftPeriod(period, anchor, 1))} />
       </View>
@@ -127,6 +142,8 @@ export default function Insights() {
         <AppListItem icon={Sparkles} iconColor={theme.colors.primary} title={t('analytics.title')} subtitle={t('analytics.entryHint')}
           onPress={() => router.push('/analytics')} />
       </AppListGroup>
+
+      <GoalsSummary />
 
       {entries.isPending ? <SkeletonList rows={4} /> : total === 0 && previousTotal === 0 ? (
         <AppEmptyState icon={BarChart3} title={t('insights.emptyTitle')} message={t('insights.emptyBody')}

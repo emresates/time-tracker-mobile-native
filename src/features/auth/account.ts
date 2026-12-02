@@ -8,6 +8,8 @@ import { schedulePomodoroAlarms } from '@/features/focus/alarms';
 import { resetPomodoroStore, stopPomodoro } from '@/features/focus/pomodoro';
 import { cancelPlannedNotifications, dismissDeliveredNotifications } from '@/features/notifications/scheduler';
 import { resetNotificationSettings } from '@/features/notifications/settings';
+import { resetPremium } from '@/features/premium/state';
+import { disconnectStore } from '@/features/premium/purchases';
 import { sweepExportFiles } from '@/features/export/files';
 import { clearWidget, widgetLabels } from '@/features/widgets/WidgetBridge';
 import i18n from '@/locales/i18n';
@@ -29,6 +31,7 @@ export async function pendingChangeCount() {
 export async function clearDeviceSurfaces() {
   resetTimerStore();
   resetPomodoroStore();
+  resetPremium();
   clearWidget({ ...widgetLabels(), nothingPlanned: i18n.t('widget.signedOut'), allDone: '' });
   await Promise.allSettled([
     schedulePomodoroAlarms(null),
@@ -36,6 +39,7 @@ export async function clearDeviceSurfaces() {
     cancelPlannedNotifications(),
     dismissDeliveredNotifications(),
     Promise.resolve().then(sweepExportFiles),
+    disconnectStore(),
   ]);
 }
 

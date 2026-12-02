@@ -17,6 +17,7 @@ import {
   blocksOfDay, blocksToAdd, maxTemplateBlocks, maxTemplateName, maxTemplates, useCopiedDay, useDayClipboard, useDayTemplateActions, useDayTemplates,
   type DayBlock, type DayTemplate,
 } from './dayTemplates';
+import { usePremiumGate } from '@/features/premium/gate';
 import { addPlannerBlocks, deletePlannerBlocks, type PlannerItem } from './repository';
 
 /**
@@ -42,6 +43,7 @@ export function DayActionsSheet({ visible, onClose, day, items }: {
   const blocks = blocksOfDay(items, date);
   const saved = templates.data ?? [];
   const close = () => { setNaming(false); onClose(); };
+  const gate = usePremiumGate();
 
   const copyDay = () => {
     if (!ownerId) return;
@@ -81,6 +83,8 @@ export function DayActionsSheet({ visible, onClose, day, items }: {
   };
 
   const startNaming = () => {
+    // Free plan: one template. The sheet closes first so the paywall isn't opened underneath it.
+    if (!gate({ resource: 'dayTemplates', count: saved.length })) { onClose(); return; }
     setName(t('dayPlan.defaultName', { day: formatDate(day, 'weekday') }));
     setNaming(true);
   };

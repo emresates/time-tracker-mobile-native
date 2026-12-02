@@ -7,6 +7,9 @@ import {
   AppButton, AppColorPicker, AppIconPicker, AppInput, AppScreen, AppSelect, AppText, AppTextArea, confirmAction, InlineError, showToast, SkeletonList,
 } from '@/components/ui';
 import { useCategories, useEntity } from '@/features/data/hooks';
+import { LimitReachedScreen } from '@/features/premium/components';
+import { FREE_LIMITS } from '@/features/premium/plan';
+import { usePremium } from '@/features/premium/state';
 import { deleteCategory, saveCategory } from '@/features/data/service';
 import { NotFoundState } from '@/features/forms/NotFound';
 import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
@@ -19,6 +22,11 @@ export default function EditCategory() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useEntity('Category', id);
+  const categories = useCategories();
+  const premium = usePremium();
+  if (!id && !premium && categories.data && categories.data.filter(item => !item.data.isArchived).length >= FREE_LIMITS.categories) {
+    return <LimitReachedScreen title={t('categories.new')} resource="categories" />;
+  }
   if (id && !existing.data) {
     return <AppScreen back="close" title={t('categories.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }

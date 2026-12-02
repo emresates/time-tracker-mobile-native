@@ -8,6 +8,7 @@ import { hydrateTimer } from '@/features/timer/engine';
 import { hydratePomodoro } from '@/features/focus/pomodoro';
 import { loadOnboarding, useOnboarding } from '@/features/onboarding/state';
 import { clearDeviceSurfaces } from '@/features/auth/account';
+import { hydratePremium } from '@/features/premium/state';
 
 const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
   Promise.race([promise, new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms))]);
@@ -41,6 +42,7 @@ export async function prepareAccount() {
     wipeOtherOwners(owner),
     hydrateTimer(),
     hydratePomodoro(),
+    hydratePremium(),
     loadOnboarding(owner),
     refreshSyncCounts(owner),
   ]), 4000);

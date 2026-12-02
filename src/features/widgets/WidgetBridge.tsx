@@ -259,3 +259,11 @@ export function WidgetBridge() {
   }, []);
   return null;
 }
+
+/** Free plan: the widget stays installed but shows that it is a Premium feature instead of the day. */
+export function LockedWidget() {
+  useEffect(() => {
+    clearWidget({ ...widgetLabels(), nothingPlanned: i18n.t('widget.premium'), allDone: '' });
+  }, []);
+  return null;
+}

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, Compass, Info, LifeBuoy, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
+import { Bell, ChevronRight, Compass, Crown, Info, LifeBuoy, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View, Pressable } from 'react-native';
@@ -9,6 +9,8 @@ import {
 import { logout, pendingChangeCount } from '@/features/auth/account';
 import { useEntryTotals, useProfile, useProjects } from '@/features/data/hooks';
 import { useTourProgress } from '@/features/help/tour';
+import { PremiumGradient, premiumGold } from '@/features/premium/components';
+import { usePremium } from '@/features/premium/state';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSync } from '@/services/sync/engine';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -67,6 +69,8 @@ export default function Profile() {
         </View>
       )}
 
+      <PremiumCard />
+
       <StatRow>
         <StatCard label={t('profile.totalTracked')} value={formatDuration(totalTracked, { compact: true })} />
         <StatCard label={t('profile.projects')} value={String(projects.data?.length ?? 0)} />
@@ -95,5 +99,27 @@ export default function Profile() {
       </AppListGroup>
       <AppButton label={t('profile.signOut')} icon={LogOut} variant="destructive" loading={signingOut} onPress={() => void signOut()} fullWidth />
     </AppScreen>
+  );
+}
+
+/** Entry to the paywall (free) or to the plan's details (premium). */
+function PremiumCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { radius } = useTheme();
+  const premium = usePremium();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/premium')}
+      style={({ pressed }) => ({ borderRadius: radius.lg, overflow: 'hidden', padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.9 : 1 })}>
+      <PremiumGradient />
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFFFFF26', alignItems: 'center', justifyContent: 'center' }}>
+        <Crown size={24} color={premiumGold} fill={premiumGold} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="headline" color="#FFFFFF">{t('premium.menuTitle')}</AppText>
+        <AppText variant="footnote" color="#FFFFFFD9">{premium ? t('premium.menuActive') : t('premium.menuFree')}</AppText>
+      </View>
+      <ChevronRight size={20} color="#FFFFFF" />
+    </Pressable>
   );
 }

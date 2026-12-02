@@ -57,6 +57,17 @@ export function formatNumber(value: number, options: Intl.NumberFormatOptions = 
   return new Intl.NumberFormat(currentLocale(), options).format(value);
 }
 
+/** Money in its ISO 4217 currency, e.g. "₺1.250,50" (whole amounts without decimals). */
+export function formatMoney(amount: number, currency: string) {
+  try {
+    return new Intl.NumberFormat(currentLocale(), {
+      style: 'currency', currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${formatNumber(amount, { maximumFractionDigits: 2 })} ${currency}`;
+  }
+}
+
 export function formatPercent(ratio: number, digits = 0) {
   return new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: digits }).format(ratio);
 }

@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
-import { AppInput, AppSelect } from '@/components/ui';
+import { Pressable, View } from 'react-native';
+import { Tag } from 'lucide-react-native';
+import { AppInput, AppSelect, AppText } from '@/components/ui';
+import { ProBadge } from '@/features/premium/components';
+import { usePremiumGate } from '@/features/premium/gate';
+import { usePremium } from '@/features/premium/state';
 import { useCategories, useProjects, useTasks } from '@/features/data/hooks';
 import type { Activity } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,6 +24,8 @@ export function ActivityFields({ value, onChange, tagsText, onTagsText, allowArc
   const projects = useProjects();
   const tasks = useTasks();
   const categories = useCategories();
+  const premium = usePremium();
+  const gate = usePremiumGate();
   const projectOptions = (projects.data ?? [])
     .filter(project => allowArchived || !project.isArchived || project.id === value.projectId)
     .map(project => ({ value: project.id, label: project.data.name, color: theme.entityColor(project.data.color) }));
@@ -42,7 +48,18 @@ export function ActivityFields({ value, onChange, tagsText, onTagsText, allowArc
       ) : null}
       <AppSelect label={t('fields.category')} value={value.categoryId ?? null} options={categoryOptions} noneLabel={t('fields.noCategory')} searchable
         onChange={categoryId => onChange({ ...value, categoryId })} />
-      <AppInput label={t('fields.tags')} hint={t('fields.tagsHint')} value={tagsText} onChangeText={onTagsText} autoCapitalize="none" />
+      {/* Tags are Premium; tags already on an entry stay editable (and removable) on the free plan. */}
+      {premium || tagsText ? (
+        <AppInput label={t('fields.tags')} hint={t('fields.tagsHint')} value={tagsText} onChangeText={onTagsText} autoCapitalize="none" />
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => gate('tags')}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: theme.radius.md, borderWidth: 1,
+            borderColor: theme.colors.border, backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface })}>
+          <Tag size={17} color={theme.colors.textSecondary} />
+          <AppText tone="secondary" style={{ flex: 1 }}>{t('fields.addTags')}</AppText>
+          <ProBadge />
+        </Pressable>
+      )}
     </View>
   );
 }

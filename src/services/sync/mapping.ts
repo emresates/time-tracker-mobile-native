@@ -25,6 +25,7 @@ export function entityLabel(type: SyncEntityType, view: unknown): string {
   if (type === 'ProjectTask' || type === 'PlannerItem' || type === 'PlannerSeries' || type === 'PlannerOccurrence') {
     return (view as { data?: { title?: string | null } }).data?.title ?? '';
   }
+  if (type === 'Goal') return (view as EntityByType['Goal']).data?.title ?? '';
   if (type === 'PomodoroSession') return (view as EntityByType['PomodoroSession']).data?.description ?? '';
   return (view as EntityByType['Category' | 'Project' | 'DayTemplate']).data?.name ?? '';
 }

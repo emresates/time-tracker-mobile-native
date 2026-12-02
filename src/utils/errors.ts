@@ -35,6 +35,8 @@ export function errorMessage(error: unknown, t: TFunction): string {
       case 'invalid_timer_transition': return t('errors.invalid_timer_transition');
       case 'validation_error': return t('errors.validation');
       case 'quota_exceeded': return t('errors.quota_exceeded');
+      case 'premium_required': return t('errors.premium_required');
+      case 'billing_unavailable': return t('errors.billing_unavailable');
       case 'internal_error': return t('errors.server');
       default: return error.status >= 500 ? t('errors.server') : t('errors.unknown');
     }

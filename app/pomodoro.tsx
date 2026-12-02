@@ -13,6 +13,9 @@ import { POMODORO_TAG, savePomodoroConfig, usePomodoro, type PomodoroConfig } fr
 import { parseTags } from '@/features/time-tracking/ActivityFields';
 import { QuickActivityFields, useQuickActivity } from '@/features/time-tracking/QuickActivityFields';
 import { formatDuration } from '@/utils/format';
+import { ProBadge } from '@/features/premium/components';
+import { usePremiumGate } from '@/features/premium/gate';
+import { usePremium } from '@/features/premium/state';
 
 type Preset = 'classic' | 'long' | 'deep' | 'custom';
 const presets: Record<Exclude<Preset, 'custom'>, Pick<PomodoroConfig, 'focusMinutes' | 'shortBreakMinutes' | 'longBreakMinutes'>> = {
@@ -37,6 +40,8 @@ export default function PomodoroSetup() {
   const [starting, setStarting] = useState(false);
   const start = useStartPomodoro();
   const set = (patch: Partial<PomodoroConfig>) => setConfig(current => ({ ...current, ...patch }));
+  const premium = usePremium();
+  const gate = usePremiumGate();
 
   const [todayStart] = useState(() => { const day = new Date(); day.setHours(0, 0, 0, 0); return day; });
   const entries = useTimeEntries({ from: todayStart });
@@ -44,12 +49,14 @@ export default function PomodoroSetup() {
     .filter(entry => entry.activity.tags?.includes(POMODORO_TAG))
     .reduce((sum, entry) => sum + entry.durationSeconds, 0), [entries.data]);
 
-  const preset = custom ? 'custom' : presetOf(config);
+  // Free plan: the classic 25/5 rhythm (a rhythm saved while Premium falls back to it).
+  const preset = !premium ? 'classic' : custom ? 'custom' : presetOf(config);
+  const effective = premium ? config : { ...config, ...presets.classic };
   const go = async () => {
     setStarting(true);
     try {
-      await savePomodoroConfig(config);
-      const ok = await start({ ...activity, description: activity.description?.trim() || null, tags: parseTags(tagsText) }, config);
+      await savePomodoroConfig(effective);
+      const ok = await start({ ...activity, description: activity.description?.trim() || null, tags: parseTags(tagsText) }, effective);
       if (ok) router.replace('/focus');
     } finally {
       setStarting(false);
@@ -72,6 +79,7 @@ export default function PomodoroSetup() {
       <AppText tone="secondary">{t('focus.intro')}</AppText>
       <ScreenSection title={t('focus.rhythm')}>
         <AppSegmentedControl<Preset> value={preset} onChange={value => {
+          if (value !== 'classic' && !gate('pomodoroCustom')) return;
           setCustom(value === 'custom');
           if (value !== 'custom') set(presets[value]);
         }} options={[
@@ -89,8 +97,14 @@ export default function PomodoroSetup() {
           </View>
         ) : (
           <AppText variant="footnote" tone="secondary">
-            {t('focus.rhythmSummary', { focus: config.focusMinutes, short: config.shortBreakMinutes, long: config.longBreakMinutes })}
+            {t('focus.rhythmSummary', { focus: effective.focusMinutes, short: effective.shortBreakMinutes, long: effective.longBreakMinutes })}
           </AppText>
+        )}
+        {premium ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ProBadge />
+            <AppText variant="footnote" tone="tertiary" style={{ flex: 1 }}>{t('premium.features.pomodoroCustom.body')}</AppText>
+          </View>
         )}
         <AppNumberStepper label={t('focus.longBreakEvery')} value={config.longBreakEvery} min={1} max={12}
           onChange={longBreakEvery => set({ longBreakEvery })} format={value => t('focus.everyNth', { count: value })} />

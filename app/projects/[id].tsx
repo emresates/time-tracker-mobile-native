@@ -10,6 +10,7 @@ import {
 } from '@/components/ui';
 import { useEntity, useTasks, useTimeEntries, useTrackedTotals } from '@/features/data/hooks';
 import { useLookups } from '@/features/data/lookups';
+import { usePremium } from '@/features/premium/state';
 import { reorderTasks, saveTask } from '@/features/data/service';
 import { TaskRow } from '@/features/tasks/TaskRow';
 import { flattenTasks } from '@/features/tasks/tree';
@@ -21,7 +22,7 @@ import { useNetwork } from '@/services/network';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLeaveWhenDeleted } from '@/features/forms/useLeaveWhenDeleted';
 import { errorMessage } from '@/utils/errors';
-import { formatDate, formatDuration, formatPercent } from '@/utils/format';
+import { formatDate, formatDuration, formatMoney, formatPercent } from '@/utils/format';
 import { fromDayKey } from '@/utils/dates';
 
 type Tab = 'overview' | 'tasks' | 'entries';
@@ -42,6 +43,7 @@ export default function ProjectDetail() {
   const [title, setTitle] = useState('');
   const [showDone, setShowDone] = useState(false);
   const [reordering, setReordering] = useState(false);
+  const premium = usePremium();
 
   // Server-calculated summary when reachable; local figures are the offline fallback.
   const summary = useQuery({
@@ -122,6 +124,12 @@ export default function ProjectDetail() {
             <StatCard label={t('projects.tracked')} value={formatDuration(tracked, { compact: true })} />
             <StatCard label={t('projects.progress')} value={formatPercent(progress)} detail={t('projects.tasksProgress', { done, total: live.length })} />
           </StatRow>
+          {premium && data.data.hourlyRate && data.data.currency ? (
+            <StatRow>
+              <StatCard label={t('earnings.projectEarned')} value={formatMoney(Math.round(tracked / 3600 * data.data.hourlyRate * 100) / 100, data.data.currency)}
+                detail={t('earnings.perHour', { rate: formatMoney(data.data.hourlyRate, data.data.currency) })} />
+            </StatRow>
+          ) : null}
           <AppProgressBar progress={progress} color={color} label={t('projects.progress')} />
           {estimate ? (
             <ScreenSection title={t('projects.estimateVsActual')}>

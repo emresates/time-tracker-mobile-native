@@ -13,7 +13,9 @@ import { handleTimerSessions, refreshTimer } from '@/features/timer/engine';
 import { TimerLiveActivity } from '@/features/timer/TimerLiveActivity';
 import { PomodoroDriver } from '@/features/focus/PomodoroDriver';
 import { NotificationDriver } from '@/features/notifications/NotificationDriver';
-import { WidgetBridge } from '@/features/widgets/WidgetBridge';
+import { LockedWidget, WidgetBridge } from '@/features/widgets/WidgetBridge';
+import { PremiumDriver } from '@/features/premium/components';
+import { usePremium, usePremiumStore } from '@/features/premium/state';
 import { TourWatcher } from '@/features/help/components';
 import { SpotlightOverlay } from '@/features/help/spotlight';
 import { applyLanguage } from '@/locales/i18n';
@@ -86,6 +88,8 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
   }, [ownerId, client]);
 
   const signedIn = !!ownerId;
+  const premium = usePremium();
+  const premiumReady = usePremiumStore(state => state.ready);
   return (
     <QueryClientProvider client={client}>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
@@ -124,16 +128,21 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="help/index" />
           <Stack.Screen name="help/[id]" />
           <Stack.Screen name="help/tour" />
+          <Stack.Screen name="premium" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="goals/index" />
+          <Stack.Screen name="goals/edit" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         {/* Email links must open whether or not the user is signed in. */}
         <Stack.Screen name="verify-email" />
         <Stack.Screen name="reset-password" />
       </Stack>
       <ToastHost />
-      {signedIn ? <TimerLiveActivity /> : null}
+      {signedIn ? <PremiumDriver /> : null}
+      {/* Widget and Live Activity are Premium; they wait for the cached plan so a restart doesn't flicker them off. */}
+      {signedIn && premiumReady && premium ? <TimerLiveActivity /> : null}
       {signedIn && onboarded ? <PomodoroDriver /> : null}
       {signedIn && onboarded ? <NotificationDriver /> : null}
-      {signedIn && onboarded ? <WidgetBridge /> : null}
+      {signedIn && onboarded && premiumReady ? (premium ? <WidgetBridge /> : <LockedWidget />) : null}
       {signedIn && onboarded ? <TourWatcher /> : null}
       {signedIn && onboarded ? <SpotlightOverlay /> : null}
     </QueryClientProvider>

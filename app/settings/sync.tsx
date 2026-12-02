@@ -8,6 +8,8 @@ import {
   AppText, ChipRow, confirmAction, InlineError, ScreenSection, showToast,
 } from '@/components/ui';
 import { ExportCancelled, exportData, type ExportFormat, type ExportScope } from '@/features/export/exporter';
+import { ProBadge } from '@/features/premium/components';
+import { usePremiumGate } from '@/features/premium/gate';
 import { ImportSection } from '@/features/export/ImportSheet';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSession } from '@/services/api/session';
@@ -36,6 +38,7 @@ export default function SyncSettings() {
   const [selected, setSelected] = useState<SyncIssue | null>(null);
   const [scope, setScope] = useState<ExportScope>('all');
   const [format, setFormat] = useState<ExportFormat>('json');
+  const gate = usePremiumGate();
   const [progress, setProgress] = useState<number | null>(null);
   const exportSignal = useRef<{ cancelled: boolean } | null>(null);
   const [exportError, setExportError] = useState<unknown>(null);
@@ -98,7 +101,14 @@ export default function SyncSettings() {
             <AppChip key={value} label={t(`settings.sync.scopes.${value}`)} selected={scope === value} onPress={() => setScope(value)} />
           ))}
         </ChipRow>
-        <AppSegmentedControl value={format} onChange={setFormat} options={[{ value: 'json', label: 'JSON' }, { value: 'csv', label: 'CSV' }]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            {/* JSON backup is always free; CSV export is Premium. */}
+            <AppSegmentedControl value={format} onChange={value => { if (value === 'json' || gate('export')) setFormat(value); }}
+              options={[{ value: 'json', label: 'JSON' }, { value: 'csv', label: 'CSV' }]} />
+          </View>
+          <ProBadge />
+        </View>
         {format === 'csv' && scope === 'all' ? <AppText variant="footnote" tone="secondary">{t('settings.sync.csvAllHint')}</AppText> : null}
         {progress !== null ? (
           <View style={{ gap: 8 }}>

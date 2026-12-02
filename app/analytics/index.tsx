@@ -13,6 +13,10 @@ import {
 } from '@/components/ui';
 import { daysInclusive, type AnalyticsReport, type Comparison, type ReportBucket, type ReportQuery } from '@/features/analytics/report';
 import { useAnalyticsReport } from '@/features/analytics/useReport';
+import { EarningsSection } from '@/features/earnings/components';
+import { PremiumLockCard, ProBadge } from '@/features/premium/components';
+import { usePremiumGate } from '@/features/premium/gate';
+import { usePremium } from '@/features/premium/state';
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { addDaysToDayKey, deviceTimeZone, zonedParts } from '@/features/notifications/zone';
 import { useSession } from '@/services/api/session';
@@ -21,14 +25,15 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, fromDayKey } from '@/utils/dates';
 import { formatDate, formatDuration, formatHourLabel, formatHours, formatMinuteOfDay, formatPercent } from '@/utils/format';
 
-type Preset = 'last4w' | 'last3m' | 'last6m' | 'last12m' | 'thisYear' | 'custom';
+type Preset = 'last7d' | 'last4w' | 'last3m' | 'last6m' | 'last12m' | 'thisYear' | 'custom';
 type Range = { preset: Preset; from: string; to: string };
 type Filters = { projectIds: string[]; categoryIds: string[]; tags: string[] };
 
 const MAX_DAYS = 1100;
+const noFilters: Filters = { projectIds: [], categoryIds: [], tags: [] };
 
 function presetRange(preset: Exclude<Preset, 'custom'>, today: string): Range {
-  const back = { last4w: 27, last3m: 90, last6m: 181, last12m: 364 } as const;
+  const back = { last7d: 6, last4w: 27, last3m: 90, last6m: 181, last12m: 364 } as const;
   if (preset === 'thisYear') return { preset, from: `${today.slice(0, 4)}-01-01`, to: today };
   return { preset, from: addDaysToDayKey(today, -back[preset]), to: today };
 }
@@ -72,9 +77,15 @@ export default function AdvancedAnalytics() {
   const tags = useTags();
   const [timeZone] = useState(deviceTimeZone);
   const [today] = useState(() => zonedParts(Date.now(), timeZone).dayKey);
-  const [range, setRange] = useState<Range>(() => presetRange('last3m', today));
+  const premium = usePremium();
+  const gate = usePremiumGate();
+  const [chosenRange, setRange] = useState<Range>(() => presetRange('last3m', today));
+  // Free plan: the summary and trend of the last 7 days; ranges and filters open the paywall.
+  const freeRange = useMemo(() => presetRange('last7d', today), [today]);
+  const range = premium ? chosenRange : freeRange;
   const [bucket, setBucket] = useState<ReportBucket | null>(null);
-  const [filters, setFilters] = useState<Filters>({ projectIds: [], categoryIds: [], tags: [] });
+  const [chosenFilters, setFilters] = useState<Filters>({ projectIds: [], categoryIds: [], tags: [] });
+  const filters = premium ? chosenFilters : noFilters;
   const [rangeOpen, setRangeOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [draft, setDraft] = useState(range);
@@ -104,9 +115,11 @@ export default function AdvancedAnalytics() {
       toolbar={(
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 8 }}>
           <AppChip label={rangeLabel} icon={<CalendarRange size={14} color={colors.primary} />} selected
-            onPress={() => { setDraft(range); setRangeOpen(true); }} />
+            onPress={() => { if (!gate('analytics')) return; setDraft(range); setRangeOpen(true); }} />
           <AppChip label={filterCount ? t('analytics.filtersCount', { count: filterCount }) : t('analytics.filters')} selected={filterCount > 0}
-            icon={<SlidersHorizontal size={14} color={filterCount ? colors.primary : colors.textSecondary} />} onPress={() => setFiltersOpen(true)} />
+            icon={<SlidersHorizontal size={14} color={filterCount ? colors.primary : colors.textSecondary} />}
+            onPress={() => { if (gate('analytics')) setFiltersOpen(true); }} />
+          <ProBadge />
         </View>
       )}>
       {loading || !report ? <SkeletonList rows={6} /> : report.totals.seconds === 0 && report.totals.previousSeconds === 0 && report.records.totalEntries === 0 ? (
@@ -116,6 +129,14 @@ export default function AdvancedAnalytics() {
         <>
           <Summary report={report} />
           <Trend report={report} bucket={bucket ?? report.bucket} onBucket={setBucket} />
+          {premium ? null : (
+            <>
+              <PremiumLockCard feature="analytics" message={t('analytics.lockedBody')} />
+              <PremiumLockCard feature="pomodoroStats" compact />
+              <PremiumLockCard feature="earnings" compact />
+            </>
+          )}
+          {premium ? (<>
           <ScreenSection title={t('analytics.compare.title')}>
             <AppText variant="footnote" tone="secondary">{t('analytics.compare.hint')}</AppText>
             <AppSegmentedControl value={compareBy} onChange={setCompareBy} options={[
@@ -127,6 +148,8 @@ export default function AdvancedAnalytics() {
           <Records report={report} />
           <Averages report={report} weekStartsOn={weekStartsOn} />
           <Hours report={report} weekStartsOn={weekStartsOn} />
+          <EarningsSection from={range.from} to={range.to} timeZone={timeZone} filters={filters} />
+          </>) : null}
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             {source === 'server' ? <Cloud size={14} color={colors.textTertiary} /> : <Smartphone size={14} color={colors.textTertiary} />}
             <AppText variant="caption" tone="tertiary" style={{ flex: 1 }}>{t(`analytics.source.${source}`)}</AppText>

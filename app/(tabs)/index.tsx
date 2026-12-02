@@ -17,7 +17,9 @@ import { useProfile, useTasks, useTimeEntries, useTrackedTotals } from '@/featur
 import { useLookups, useWeekStart } from '@/features/data/lookups';
 import { useToday } from '@/features/data/useToday';
 import { setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
+import { GoalsSummary } from '@/features/goals/components';
 import { TourCard } from '@/features/help/components';
+import { usePremiumGate } from '@/features/premium/gate';
 import { isSpotlightActive, SpotlightTarget } from '@/features/help/spotlight';
 import { useTour } from '@/features/help/tour';
 import { startTodayWalkthrough, stopTodayWalkthrough } from '@/features/help/walkthrough';
@@ -73,6 +75,7 @@ export default function Today() {
   const tasks = useTasks();
   const lookups = useLookups();
   const layout = useTodayLayout();
+  const gate = usePremiumGate();
   const start = useStartTimer();
   const togglePlan = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item, !item.completed));
 
@@ -158,6 +161,8 @@ export default function Today() {
       </SpotlightTarget>
     ),
     timer: isToday ? <TimerCard /> : null,
+    // Shown once the account has goals (the Goals screen and Insights invite to create the first one).
+    goals: <GoalsSummary limit={2} hideWhenEmpty />,
     timeline: (
       <SpotlightTarget id="today.timeline">
       <ScreenSection title={t('today.timeline')} action={<AppLink label={t('today.openPlanner')} onPress={() => router.push({ pathname: '/planner', params: { date: key } })} />}>
@@ -239,7 +244,7 @@ export default function Today() {
         <AppEmptyState icon={ClipboardList} title={t('today.allHidden')} message={t('today.allHiddenBody')} />
       ) : null}
       {layout.widgets.some(widget => widget.visible) ? (
-        <AppLink label={t('today.customize')} role="button" align="center" onPress={() => setCustomizing(true)} />
+        <AppLink label={t('today.customize')} role="button" align="center" onPress={() => { if (gate('customize')) setCustomizing(true); }} />
       ) : null}
       <AppBottomSheet visible={adding} onClose={() => setAdding(false)} title={t('today.add')}>
         <AppListGroup>

@@ -155,3 +155,22 @@ These are needed for the remaining product scope. The app does not fake them; wh
 | Subscriptions | `GET /subscription` (entitlements validated server-side, RevenueCat webhook) | Not implemented; no premium UI is shown |
 | Export | Optional `POST /exports` job for server-side full exports | Device-side JSON/CSV export of the synced copy |
 | OpenAPI | Swagger is served only in Development; publishing `swagger.json` per release would allow generated types | Types maintained by hand from the DTO sources |
+
+## Premium (RevenueCat), goals and hourly rates
+
+- **Entitlement:** `GET /users/me` returns `premium: { active, expiresAt, productId, willRenew }` (lifetime = `9999-12-31…`).
+  The app combines it with the store receipt on the device (RevenueCat SDK, app user id = account id) and caches it, so
+  Premium holds offline until `expiresAt`. `POST /billing/refresh` re-reads RevenueCat after a purchase or restore
+  (`billing_unavailable` when RevenueCat can't be reached). Development servers only: `POST /billing/dev/premium { active }`.
+- **Webhook:** `POST /billing/revenuecat/webhook`, authorized by `RevenueCat:WebhookAuthorization`; idempotent per event id,
+  out-of-order events ignored. Config: `RevenueCat:WebhookAuthorization`, `RevenueCat:SecretApiKey`, `RevenueCat:EntitlementId` (`premium`).
+- **Gated on the server:** `GET /analytics/report` → 403 `premium_required` (free accounts get the 7-day summary computed on the device).
+  Free-plan limits (3 active projects, 8 categories, 1 day template, 1 goal, 30 days of Insights) are enforced on the device only,
+  so the offline queue is never rejected because of a plan; an expired plan keeps everything already created.
+- **Goals:** synced entity `Goal` (`/goals`): `{ title, period: 'Daily'|'Weekly', targetMinutes, categoryId|null, projectId|null, color, isArchived }`.
+  Progress and streaks are computed on the device (`src/features/goals/progress.ts`).
+- **Hourly rates:** `ProjectInput.hourlyRate` (≤ 2 decimals) and `currency` (ISO 4217, required with a rate).
+  Earnings = tracked time × rate, per currency (`src/features/earnings/earnings.ts`).
+- **App configuration:** `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK keys),
+  optional `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`. The offering needs a
+  monthly and an annual package. `react-native-purchases` is native: rebuild the development client after installing.

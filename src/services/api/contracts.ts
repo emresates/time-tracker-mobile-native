@@ -23,7 +23,11 @@ export type Profile = {
   weekStartDay: WeekDay;
   createdAt: string;
   updatedAt: string;
+  /** LifeTracker Premium, kept up to date by the store webhook (absent on older servers). */
+  premium?: PremiumStatus;
 };
+
+export type PremiumStatus = { active: boolean; expiresAt: string | null; productId: string | null; willRenew: boolean };
 
 export type ProfileUpdate = Pick<Profile, 'displayName' | 'avatarUrl' | 'timeZone' | 'language' | 'weekStartDay'>;
 export type DeviceSession = { id: string; deviceId: string; deviceName: string; createdAt: string; expiresAt: string };
@@ -60,6 +64,9 @@ export type ProjectInput = {
   startDate?: string | null;
   dueDate?: string | null;
   sortOrder?: number;
+  /** Earnings: hourly rate (2 decimals) and its ISO 4217 currency, which is required when a rate is set. */
+  hourlyRate?: number | null;
+  currency?: string | null;
 };
 
 export type TaskInput = {
@@ -171,21 +178,29 @@ export type PomodoroSessionInput = {
 };
 export type PomodoroSessionView = PlannerResource<PomodoroSessionInput>;
 
+/** A time goal (api/v1/goals): reach `targetMinutes` per day or week, for all time or one category or project. */
+export type GoalPeriod = 'Daily' | 'Weekly';
+export type GoalInput = {
+  title: string; period: GoalPeriod; targetMinutes: number; categoryId: string | null; projectId: string | null;
+  color: string | null; isArchived: boolean;
+};
+export type GoalView = PlannerResource<GoalInput>;
+
 /** Entity types written through POST /sync/push. TimerSession only arrives through pull. */
-export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType | 'DayTemplate' | 'PomodoroSession';
+export type SyncEntityType = 'Category' | 'Project' | 'ProjectTask' | 'TimeEntry' | PlannerEntityType | 'DayTemplate' | 'PomodoroSession' | 'Goal';
 export type PlannerEntityType = 'PlannerItem' | 'PlannerSeries' | 'PlannerOccurrence';
 export const plannerEntityTypes: PlannerEntityType[] = ['PlannerItem', 'PlannerSeries', 'PlannerOccurrence'];
-export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes, 'DayTemplate', 'PomodoroSession'];
+export const syncEntityTypes: SyncEntityType[] = ['Category', 'Project', 'ProjectTask', 'TimeEntry', ...plannerEntityTypes, 'DayTemplate', 'PomodoroSession', 'Goal'];
 export type PulledEntityType = SyncEntityType | 'TimerSession';
 export type EntityByType = {
   Category: Category; Project: Project; ProjectTask: Task; TimeEntry: TimeEntry;
   PlannerItem: PlannerItemView; PlannerSeries: PlannerSeriesView; PlannerOccurrence: PlannerOccurrenceView;
-  DayTemplate: DayTemplateView; PomodoroSession: PomodoroSessionView;
+  DayTemplate: DayTemplateView; PomodoroSession: PomodoroSessionView; Goal: GoalView;
 };
 export type InputByType = {
   Category: CategoryInput; Project: ProjectInput; ProjectTask: TaskInput; TimeEntry: TimeEntryInput;
   PlannerItem: PlannerItemInput; PlannerSeries: PlannerSeriesInput; PlannerOccurrence: PlannerOccurrenceInput;
-  DayTemplate: DayTemplateInput; PomodoroSession: PomodoroSessionInput;
+  DayTemplate: DayTemplateInput; PomodoroSession: PomodoroSessionInput; Goal: GoalInput;
 };
 
 export type SyncItem = {
