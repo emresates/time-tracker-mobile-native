@@ -51,7 +51,9 @@ export default function StartTimer() {
       try {
         await switchActivity(next);
         showToast(t('timer.switched', { previous, next: lookups.nameOf(next, t('entries.untitled')) }), { tone: 'success' });
-        router.replace('/timer');
+        // Back to where the switch was opened (Today's timer card or the full-screen timer, which now shows the new
+        // activity); opening /timer again would stack a second timer screen on top of the first.
+        router.back();
       } catch (error) {
         showToast(errorMessage(error, t), { tone: 'error' });
       }
