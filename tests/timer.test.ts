@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import {
-  elapsedSeconds, handleTimerSessions, hydrateTimer, refreshTimer, resetTimerStore, segmentEntryId, startTimer, TimerActiveError,
+  elapsedSeconds, handleTimerSessions, hydrateTimer, refreshTimer, resetTimerStore, segmentEntryId, startTimer, switchActivity, TimerActiveError,
   timerCommand, timerStatus, useTimerStore, type TimerSnapshot,
 } from '../src/features/timer/engine.ts';
 import type { Timer } from '../src/services/api/contracts.ts';
@@ -172,4 +172,38 @@ test('a superseded server session that was stopped after all has its duplicate e
     payload: { id: sessionId, status: 'Stopped', timeEntryId: entryId } }]);
   assert.equal(await getEntity(owner, 'TimeEntry', entryId), null);
   assert.deepEqual(useTimerStore.getState().superseded, []);
+});
+
+test('switching activity: one server request online; the same instant on the device offline; stop + start on older servers', async () => {
+  await startTimer({ description: 'Yazılım' });
+  const first = (useTimerStore.getState().snapshot as Extract<TimerSnapshot, { kind: 'server' }>).timer.id;
+  await switchActivity({ description: 'Toplantı' });
+  const now = useTimerStore.getState().snapshot as Extract<TimerSnapshot, { kind: 'server' }>;
+  assert.equal(api.switchRequests, 1);
+  assert.equal(now.timer.activity.description, 'Toplantı');
+  assert.notEqual(now.timer.id, first);
+  assert.equal(api.stoppedTimers.length, 1, 'the previous session was stopped by the switch itself');
+
+  // Offline: the running stretch is saved and the new local timer starts exactly where it ended.
+  // (Pretend "Toplantı" has been running for 10 minutes; stretches under a second are not saved.)
+  const tenMinutesAgo = new Date(Date.now() - 600_000).toISOString();
+  useTimerStore.setState({ snapshot: { ...now, timer: { ...now.timer, startedAt: tenMinutesAgo, runningSince: tenMinutesAgo, serverTime: new Date().toISOString() }, receivedAt: Date.now() } });
+  api.offline = true;
+  await switchActivity({ description: 'E-posta' });
+  const local = useTimerStore.getState().snapshot as Extract<TimerSnapshot, { kind: 'local' }>;
+  assert.equal(local.kind, 'local');
+  assert.equal(local.activity.description, 'E-posta');
+  const saved = (await listEntities(owner, 'TimeEntry')).filter(entry => entry.activity.description === 'Toplantı');
+  assert.equal(saved.length, 1);
+  assert.equal(Date.parse(saved[0].endedAt), local.startedAt, 'no gap between the two');
+
+  // A server without the endpoint: stop + start.
+  api.offline = false;
+  await timerCommand('stop');
+  await startTimer({ description: 'A' });
+  api.noTimerSwitch = true;
+  await switchActivity({ description: 'B' });
+  const after = useTimerStore.getState().snapshot as Extract<TimerSnapshot, { kind: 'server' }>;
+  assert.equal(after.timer.activity.description, 'B');
+  assert.equal(api.switchRequests, 1, 'fell back without the switch endpoint');
 });

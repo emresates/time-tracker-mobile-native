@@ -83,7 +83,12 @@ export type Activity = {
   tags?: string[] | null;
 };
 
-export type TimeEntryInput = { startedAt: string; endedAt: string; activity: Activity };
+/**
+ * `durationSeconds` (optional): tracked seconds when they are less than the interval — a merged entry without its gaps,
+ * or a split part of a paused timer entry. Manual: 1 ≤ d ≤ span. Timer entries may only be narrowed, never extended,
+ * and their duration never grows. Omitted: manual entries count the whole interval.
+ */
+export type TimeEntryInput = { startedAt: string; endedAt: string; activity: Activity; durationSeconds?: number | null };
 
 type RecordInfo = { id: string; version: number; createdAt: string; updatedAt: string };
 export type Category = RecordInfo & { data: CategoryInput };
@@ -124,6 +129,8 @@ export type Timer = {
 export type TimerStart = { id: string; mutationId: string; activity: Activity };
 export type TimerCommand = { id: string; mutationId: string; version: number };
 export type TimerAction = 'pause' | 'resume' | 'stop' | 'cancel';
+/** POST /timer/switch: stops the active session and starts `newId` with `activity` at the same server instant. */
+export type TimerSwitch = TimerCommand & { newId: string; activity: Activity };
 
 // Planner (api/v1/planner/items|series|occurrences). Dates are calendar days "YYYY-MM-DD"; minutes are local
 // wall-clock minutes after midnight. Clients expand series occurrences from the rule.

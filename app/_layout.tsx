@@ -107,6 +107,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="categories/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="entries/index" />
           <Stack.Screen name="entries/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="entries/split" options={{ presentation: 'modal' }} />
           <Stack.Screen name="timer/index" options={{ presentation: 'modal' }} />
           <Stack.Screen name="timer/start" options={{ presentation: 'modal' }} />
           <Stack.Screen name="pomodoro" options={{ presentation: 'modal' }} />

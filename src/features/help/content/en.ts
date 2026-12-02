@@ -91,6 +91,7 @@ export const helpEn: HelpContent = {
           tips: [
             'Pause and Resume: paused time is not counted.',
             'Stop: the time is saved as an entry. On the full-screen timer this button is “Stop and save”.',
+            'Moving on to something else? Tap ⇄ (Switch activity): the current entry is saved and the new activity starts at the same moment, no stopping and restarting.',
             'The expand icon on the card opens the timer full screen; you can switch to Focus mode from there.',
             'On iPhone the timer shows on the Lock Screen and in the Dynamic Island.',
           ],
@@ -128,6 +129,19 @@ export const helpEn: HelpContent = {
             'Swipe an entry right to restart the timer with the same activity.',
             'Swipe it left for edit and delete.',
             'In the history on the Track tab you can search and filter by project, category and source.',
+          ],
+        },
+        {
+          title: 'Splitting and merging entries',
+          steps: [
+            'Tap an entry to open it and tap “Split entry”.',
+            'Pick the split time (e.g. make a 3 h entry 2 h + 1 h) and the activity of the second part.',
+            'Tap “Split”: the first part keeps the old activity, the second becomes a new entry.',
+          ],
+          tips: [
+            'Entries of the same activity that don’t overlap and are at most 4 hours apart show under “Entries you can merge” on the edit screen; “Merge” makes them one.',
+            'A merged entry doesn’t count the gap in between; a split entry shares its pauses between the parts. The total stays the same.',
+            'Timer entries can be split too; their times can only be narrowed, never extended.',
           ],
         },
       ],

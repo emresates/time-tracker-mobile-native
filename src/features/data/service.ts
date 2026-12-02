@@ -1,9 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 import type {
-  Category, CategoryInput, Project, ProjectInput, Task, TaskInput, TimeEntry, TimeEntryInput,
+  Activity, Category, CategoryInput, Project, ProjectInput, Task, TaskInput, TimeEntry, TimeEntryInput,
 } from '@/services/api/contracts';
+import { planMerge, planSplit } from '@/features/time-tracking/splitMerge';
 import { useSession } from '@/services/api/session';
-import { deleteEntity, listEntities, saveEntity } from '@/services/database/entities';
+import { writeTransaction } from '@/services/database/db';
+import { deleteEntity, deleteEntityInTransaction, listEntities, notifyEntitiesChanged, saveEntity, writeEntity } from '@/services/database/entities';
+import { trackedDuration } from '@/services/sync/mapping';
 
 /**
  * Feature service for synced work data. Every write is optimistic: it lands in SQLite with a queued mutation and the
@@ -98,16 +101,45 @@ export async function saveTimeEntry(input: TimeEntryInput, existing?: TimeEntry)
     description: clean(input.activity.description),
     tags: (input.activity.tags ?? []).map(tag => tag.trim()).filter(Boolean),
   };
-  // Timer entries must resend their original timestamps verbatim.
+  // Timer entries must resend their original timestamps verbatim. A manual entry whose times are unchanged keeps its
+  // tracked duration (a merged entry does not count its gaps); new times count the whole interval.
+  const sameTimes = !!existing && input.startedAt === existing.startedAt && input.endedAt === existing.endedAt;
   const data: TimeEntryInput = existing?.source === 'Timer'
-    ? { startedAt: existing.startedAt, endedAt: existing.endedAt, activity }
-    : { startedAt: input.startedAt, endedAt: input.endedAt, activity };
+    ? { startedAt: existing.startedAt, endedAt: existing.endedAt, activity, ...trackedDuration(existing) }
+    : { startedAt: input.startedAt, endedAt: input.endedAt, activity, ...(sameTimes ? trackedDuration(existing) : {}) };
   const view: TimeEntry = {
     id, activity, startedAt: data.startedAt, endedAt: data.endedAt,
-    durationSeconds: existing?.source === 'Timer' ? existing.durationSeconds : Math.floor((end - start) / 1000),
+    durationSeconds: existing?.source === 'Timer' || sameTimes ? existing!.durationSeconds : Math.floor((end - start) / 1000),
     source: existing?.source ?? 'Manual', version: existing?.version ?? 0, createdAt: existing?.createdAt ?? now(), updatedAt: now(),
   };
   await saveEntity(owner(), 'TimeEntry', id, existing ? 'Update' : 'Create', data, view);
+  return id;
+}
+
+/** Splits an entry at `at`; the new second part gets `nextActivity`. Both changes are queued together. Returns its id. */
+export async function splitTimeEntry(entry: TimeEntry, at: number, nextActivity: Activity) {
+  const id = randomUUID();
+  const activity = { ...nextActivity, description: clean(nextActivity.description), tags: (nextActivity.tags ?? []).map(tag => tag.trim()).filter(Boolean) };
+  const { first, second } = planSplit(entry, at, activity, id, now());
+  const ownerId = owner();
+  await writeTransaction(async tx => {
+    await writeEntity(tx, ownerId, 'TimeEntry', entry.id, 'Update', first.input, first.view);
+    await writeEntity(tx, ownerId, 'TimeEntry', id, 'Create', second.input, second.view);
+  });
+  notifyEntitiesChanged(['TimeEntry'], 'local');
+  return id;
+}
+
+/** Replaces entries of the same activity with one entry (gaps not counted). Returns the new entry's id. */
+export async function mergeTimeEntries(entries: TimeEntry[]) {
+  const id = randomUUID();
+  const plan = planMerge(entries, id, now());
+  const ownerId = owner();
+  await writeTransaction(async tx => {
+    await writeEntity(tx, ownerId, 'TimeEntry', id, 'Create', plan.input, plan.view);
+    for (const removed of plan.removed) await deleteEntityInTransaction(tx, ownerId, 'TimeEntry', removed);
+  });
+  notifyEntitiesChanged(['TimeEntry'], 'local');
   return id;
 }
 

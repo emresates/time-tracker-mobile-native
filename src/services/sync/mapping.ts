@@ -4,9 +4,18 @@ import type { EntityByType, InputByType, SyncEntityType } from '../api/contracts
 export function inputFromView<K extends SyncEntityType>(type: K, view: EntityByType[K]): InputByType[K] {
   if (type === 'TimeEntry') {
     const entry = view as EntityByType['TimeEntry'];
-    return { startedAt: entry.startedAt, endedAt: entry.endedAt, activity: entry.activity } as InputByType[K];
+    return { startedAt: entry.startedAt, endedAt: entry.endedAt, activity: entry.activity, ...trackedDuration(entry) } as InputByType[K];
   }
   return (view as EntityByType[Exclude<SyncEntityType, 'TimeEntry'>]).data as InputByType[K];
+}
+
+/**
+ * The explicit duration to resend with an entry: needed whenever it differs from the interval (a merged manual entry
+ * without its gaps, a split part of a paused timer entry), otherwise the server would count the whole interval again.
+ */
+export function trackedDuration(entry: EntityByType['TimeEntry']): { durationSeconds?: number } {
+  const span = Math.floor((Date.parse(entry.endedAt) - Date.parse(entry.startedAt)) / 1000);
+  return entry.durationSeconds !== span && entry.durationSeconds > 0 ? { durationSeconds: entry.durationSeconds } : {};
 }
 
 /** Human-readable label for an entity, used in sync issue lists. */

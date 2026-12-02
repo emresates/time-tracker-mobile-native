@@ -275,6 +275,8 @@ export const en = {
     cancelTitle: 'Discard this session?', cancelMessage: 'The time will not be saved.',
     saved: 'Time entry saved', foreignRunning: 'A timer is running on another device.', stopThere: 'Stop it',
     noneTitle: 'No timer running', noneBody: 'Start tracking an activity to see it here.',
+    switch: 'Switch activity', switchHint: 'The current entry is saved now and the activity you pick starts at the same moment.', switchAction: 'Switch',
+    switched: '“{{previous}}” saved · “{{next}}” started', current: 'Now: {{name}}',
     descriptionPlaceholder: 'What are you working on?', recent: 'Recent activities', restartHint: 'Starts a timer with this activity',
   },
   fields: {
@@ -289,6 +291,14 @@ export const en = {
   },
   entries: {
     deleted: 'Entry deleted', zeroLength: 'Start and end can’t be the same.',
+    split: 'Split entry', splitHint: 'Tracked several things under one timer? Split the entry in two. The first part keeps this entry’s activity; pick the activity of the second part.',
+    splitAt: 'Split at', firstPart: 'First part', secondPart: 'Second part', secondActivity: 'Activity of the second part', splitAction: 'Split',
+    splitDone: 'Entry split in two', splitTooShort: 'Only entries of at least 2 minutes can be split.',
+    splitOutOfRange: 'Pick a time between {{from}} and {{to}}.',
+    mergeable: 'Entries you can merge', mergeHint: 'Entries of the same activity that don’t overlap and are at most 4 hours apart can become one.',
+    merge: 'Merge', mergeTitle: 'Merge these entries?', mergeMessage: 'They become one entry from {{from}} to {{to}}. Total {{total}}; the {{gap}} in between is not counted.',
+    mergeMessageNoGap: 'They become one entry from {{from}} to {{to}}. Total {{total}}.', merged: 'Entries merged',
+    saveFirst: 'Save your changes before splitting or merging.', trackedNote: 'Tracked {{tracked}} · gaps and pauses not counted',
     title: 'Time entries', add: 'Log time', edit: 'Edit entry', delete: 'Delete entry', untitled: 'Time entry',
     deleteTitle: 'Delete this entry?', deleteMessage: 'The tracked time will be removed.', restart: 'Restart', editHint: 'Opens the entry',
     search: 'Search notes, projects, tags', allTime: 'All time',

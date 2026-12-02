@@ -277,6 +277,8 @@ export const tr: Translations = {
     cancelTitle: 'Bu oturum atılsın mı?', cancelMessage: 'Süre kaydedilmeyecek.',
     saved: 'Zaman kaydı oluşturuldu', foreignRunning: 'Başka bir cihazda kronometre çalışıyor.', stopThere: 'Durdur',
     noneTitle: 'Çalışan kronometre yok', noneBody: 'Bir aktiviteyi takip etmeye başladığında burada görünür.',
+    switch: 'Aktivite değiştir', switchHint: 'Şu anki kayıt şimdi kaydedilir ve seçtiğin aktivite aynı anda başlar.', switchAction: 'Geçiş yap',
+    switched: '“{{previous}}” kaydedildi · “{{next}}” başladı', current: 'Şu an: {{name}}',
     descriptionPlaceholder: 'Ne üzerinde çalışıyorsun?', recent: 'Son aktiviteler', restartHint: 'Bu aktiviteyle kronometre başlatır',
   },
   fields: {
@@ -291,6 +293,14 @@ export const tr: Translations = {
   },
   entries: {
     deleted: 'Kayıt silindi', zeroLength: 'Başlangıç ve bitiş aynı olamaz.',
+    split: 'Kaydı böl', splitHint: 'Tek kronometreyle birden fazla iş kaydettiysen kaydı ikiye ayır. İlk kısım bu kaydın aktivitesinde kalır, ikinci kısım için yeni aktiviteyi seç.',
+    splitAt: 'Bölme zamanı', firstPart: 'İlk kısım', secondPart: 'İkinci kısım', secondActivity: 'İkinci kısmın aktivitesi', splitAction: 'Böl',
+    splitDone: 'Kayıt ikiye bölündü', splitTooShort: 'Yalnızca en az 2 dakikalık kayıtlar bölünebilir.',
+    splitOutOfRange: 'Bölme zamanı {{from}} ile {{to}} arasında olmalı.',
+    mergeable: 'Birleştirilebilir kayıtlar', mergeHint: 'Aynı aktiviteye ait, çakışmayan ve en fazla 4 saat arayla yapılmış kayıtlar tek kayıt olabilir.',
+    merge: 'Birleştir', mergeTitle: 'Kayıtlar birleştirilsin mi?', mergeMessage: '{{from}} – {{to}} arası tek kayıt olur. Toplam {{total}}; aradaki {{gap}} sayılmaz.',
+    mergeMessageNoGap: '{{from}} – {{to}} arası tek kayıt olur. Toplam {{total}}.', merged: 'Kayıtlar birleştirildi',
+    saveFirst: 'Bölmek ya da birleştirmek için önce değişiklikleri kaydet.', trackedNote: 'Takip edilen {{tracked}} · aralar ve duraklamalar hariç',
     title: 'Zaman kayıtları', add: 'Süre ekle', edit: 'Kaydı düzenle', delete: 'Kaydı sil', untitled: 'Zaman kaydı',
     deleteTitle: 'Bu kayıt silinsin mi?', deleteMessage: 'Takip edilen süre kaldırılacak.', restart: 'Yeniden başlat', editHint: 'Kaydı açar',
     search: 'Not, proje veya etiket ara', allTime: 'Tüm zamanlar',

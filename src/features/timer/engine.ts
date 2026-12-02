@@ -412,6 +412,46 @@ export async function switchTimer(activity: Activity) {
   await startTimer(activity);
 }
 
+/**
+ * Switches what is being tracked without a stop/start round: the active entry is saved and `activity` starts at the
+ * same moment (one server request, POST /timer/switch). Offline or unreachable, both happen on the device at one
+ * instant; a server without the endpoint falls back to stop + start. With nothing running it simply starts.
+ */
+export async function switchActivity(activity: Activity) {
+  const { snapshot } = useTimerStore.getState();
+  if (!snapshot || !isActive(snapshot)) { await startTimer(activity); return; }
+  if (otherClockActive()) throw new ClockBusyError();
+  const now = Date.now();
+  const newId = randomUUID();
+  haptics.success();
+  const onDevice = async (local: LocalSnapshot) => {
+    const segments = local.segments.map(segment => ({ ...segment, end: segment.end ?? now }));
+    await finishLocal({ ...local, segments }, true);
+    set({ snapshot: { kind: 'local', id: newId, activity, status: 'Running', startedAt: now, segments: [{ start: now, end: null }] } });
+  };
+  if (snapshot.kind === 'local') { await onDevice(snapshot); return; }
+  useTimerStore.setState({ busy: true });
+  try {
+    await flushOutbox();
+    const timer = await timerApi.switch({ id: snapshot.timer.id, version: snapshot.timer.version, mutationId: randomUUID(), newId, activity });
+    set({ snapshot: adopt(timer) });
+    scheduleSync(300);
+  } catch (error) {
+    if (error instanceof ApiError && error.transient) { await onDevice(detach(snapshot)); return; }
+    if (error instanceof ApiError && error.status === 404) {
+      // A server without /timer/switch (or a session that is gone): stop + start sorts out either case.
+      useTimerStore.setState({ busy: false });
+      await switchTimer(activity);
+      return;
+    }
+    set({ snapshot });
+    await refreshTimer();
+    throw error;
+  } finally {
+    useTimerStore.setState({ busy: false });
+  }
+}
+
 /** Stops the timer reported by another device. */
 export async function stopForeignTimer() {
   const { foreign } = useTimerStore.getState();

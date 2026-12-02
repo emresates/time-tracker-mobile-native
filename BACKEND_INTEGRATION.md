@@ -26,7 +26,7 @@ Base URL: `EXPO_PUBLIC_API_URL` (the client appends `/api/v1`; `EXPO_PUBLIC_API_
 | Resources | `GET /{categories,projects,tasks,time-entries}/{id}`, `GET /planner/{items,series,occurrences,templates}/{id}`, `GET /pomodoro/sessions/{id}` | conflict resolution (current server copy) |
 | Project summary | `GET /projects/{id}/summary` | project overview when online |
 | Analytics | `GET /analytics/report?from&to&timeZone&bucket&weekStartsOn&projectIds&categoryIds&tags` | Insights → Advanced analytics when online with nothing pending |
-| Timer | `GET /timer/active`, `POST /timer/start`, `/pause`, `/resume`, `/stop`, `/cancel` | timer engine |
+| Timer | `GET /timer/active`, `POST /timer/start`, `/pause`, `/resume`, `/stop`, `/cancel`, `/switch` | timer engine (`/switch`: activity switching — stops the active session and starts `newId` at the same instant) |
 | Sync | `GET /sync/bootstrap`, `GET /sync/pull?after=`, `POST /sync/push` | sync engine |
 
 All create/update/delete of categories, projects, tasks, time entries and planner records goes through `POST /sync/push`, not the REST write endpoints, so every write is offline-capable and idempotent. The REST list endpoints are not needed: lists are read from SQLite, filled by bootstrap/pull.
@@ -121,6 +121,10 @@ No backend contract is involved. Export (`src/features/export/exporter.ts`, `bac
 Focus time is stored as ordinary manual `TimeEntry` records (tag `pomodoro`) through `POST /sync/push`, so it syncs, appears in insights and works offline. Breaks are not recorded as entries. The running session and the pomodoro settings stay on the device (per account).
 
 When a session ends, the app also writes one `PomodoroSession` (sync entity type `PomodoroSession`, REST `api/v1/pomodoro/sessions`, id = the session id so retries are no-ops) with its activity, start/end, saved focus seconds, break seconds taken, completed and interrupted rounds and the rhythm (focus/short/long minutes). A round is *interrupted* when a focus phase ends early (skip or stop) after at least a minute. Sessions that ended before this version have no record; their focus entries still count.
+
+## Split and merge
+
+`TimeEntryInput.durationSeconds` (optional) is the tracked duration when it differs from the interval. Manual entries accept 1 ≤ d ≤ span; timer entries may only be narrowed (never extended) and their duration never grows (default when narrowed: proportional). The app sends it for split parts and merged entries, and keeps sending it on later edits of an entry whose times are unchanged (`trackedDuration` in `src/services/sync/mapping.ts`), otherwise the server would count the whole interval again. A split is an Update of the original plus a Create of the second part; a merge is a Create of the merged entry plus Deletes of the parts, all queued in one SQLite transaction.
 
 ## Advanced analytics
 

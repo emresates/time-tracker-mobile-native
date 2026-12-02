@@ -11,7 +11,7 @@ import { errorMessage } from '@/utils/errors';
 import { formatClock } from '@/utils/format';
 import { stopPomodoro, usePomodoro } from '@/features/focus/pomodoro';
 import {
-  elapsedSeconds, isActive, startTimer, switchTimer, TimerActiveError, timerActivity, timerCommand, timerStatus,
+  elapsedSeconds, isActive, startTimer, switchActivity, TimerActiveError, timerActivity, timerCommand, timerStatus,
   useTimerStore, type TimerSnapshot,
 } from './engine';
 
@@ -91,7 +91,7 @@ export function useStartTimer() {
       if (!(error instanceof TimerActiveError)) { showToast(errorMessage(error, t), { tone: 'error' }); return false; }
       return new Promise<boolean>(resolve => {
         Alert.alert(t('timer.activeTitle'), t('timer.activeMessage'), [
-          { text: t('timer.stopAndStart'), onPress: () => { switchTimer(activity).then(() => resolve(true), err => { showToast(errorMessage(err, t), { tone: 'error' }); resolve(false); }); } },
+          { text: t('timer.stopAndStart'), onPress: () => { switchActivity(activity).then(() => resolve(true), err => { showToast(errorMessage(err, t), { tone: 'error' }); resolve(false); }); } },
           { text: t('timer.continueCurrent'), onPress: () => resolve(false) },
           { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
         ]);

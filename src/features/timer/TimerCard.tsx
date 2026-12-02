@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Maximize2, Pause, Play, Square, Timer as TimerIcon } from 'lucide-react-native';
+import { ArrowLeftRight, Maximize2, Pause, Play, Square, Timer as TimerIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { AppBadge, AppBanner, AppButton, AppIconButton, AppText } from '@/components/ui';
@@ -85,6 +85,7 @@ export function TimerCard() {
           <AppButton label={running ? t('timer.pause') : t('timer.resume')} icon={running ? Pause : Play} variant="secondary"
             onPress={() => command(running ? 'pause' : 'resume')} style={{ flex: 1 }} />
           <AppButton label={t('timer.stop')} icon={Square} variant="destructive" onPress={() => command('stop')} style={{ flex: 1 }} />
+          <AppIconButton icon={ArrowLeftRight} label={t('timer.switch')} variant="tinted" onPress={() => router.push('/timer/start')} />
           <AppIconButton icon={Maximize2} label={t('timer.open')} variant="tinted" onPress={() => router.push('/timer')} />
         </View>
       </View>

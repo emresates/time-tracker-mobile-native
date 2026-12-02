@@ -28,6 +28,10 @@ export class FakeApi {
   refreshTokens = new Map<string, string>();
   timer: Record<string, unknown> | null = null;
   timerReceipts = new Map<string, unknown>();
+  /** Simulates a server without POST /timer/switch. */
+  noTimerSwitch = false;
+  switchRequests = 0;
+  stoppedTimers: Record<string, unknown>[] = [];
   failNextRefreshWithNetwork = false;
   readonly sub: string;
 
@@ -72,7 +76,11 @@ export class FakeApi {
     if (type === 'TimeEntry') {
       const start = Date.parse(String(input.startedAt));
       const end = Date.parse(String(input.endedAt));
-      return { id, ...input, durationSeconds: Math.floor((end - start) / 1000), source: 'Manual', version, createdAt: now, updatedAt: now };
+      // Like the server: an explicit tracked duration (1..span) wins over the interval.
+      const span = Math.floor((end - start) / 1000);
+      const explicit = typeof input.durationSeconds === 'number' ? input.durationSeconds : null;
+      const { durationSeconds: _ignored, ...rest } = input;
+      return { id, ...rest, durationSeconds: explicit !== null && explicit >= 1 && explicit <= span ? explicit : span, source: 'Manual', version, createdAt: now, updatedAt: now };
     }
     return { id, data: input, version, createdAt: now, updatedAt: now, ...(type === 'Project' ? { isArchived: input.status === 'Archived' } : {}), ...(type === 'ProjectTask' ? { completedAt: null } : {}) };
   }
@@ -183,6 +191,19 @@ export class FakeApi {
     }
     if (path === '/users/me') return ok({ id: this.sub, email: 'test@example.com' });
     if (path === '/timer/active') return ok(this.timer && (this.timer.status === 'Running' || this.timer.status === 'Paused') ? this.timer : null);
+    if (path === '/timer/switch' && !this.noTimerSwitch) {
+      const seen = this.timerReceipts.get(body.mutationId);
+      if (seen) return ok(seen);
+      if (!this.timer || this.timer.id !== body.id) return problem(404, 'not_found');
+      if (this.timer.version !== body.version) return problem(409, 'version_conflict');
+      if (this.timer.status !== 'Running' && this.timer.status !== 'Paused') return problem(409, 'invalid_timer_transition');
+      const now = new Date().toISOString();
+      this.stoppedTimers.push({ ...this.timer, status: 'Stopped', endedAt: now });
+      this.switchRequests += 1;
+      this.timer = { id: body.newId, activity: body.activity, status: 'Running', startedAt: now, endedAt: null, timeEntryId: null, version: 1, elapsedSeconds: 0, runningSince: now, serverTime: now };
+      this.timerReceipts.set(body.mutationId, this.timer);
+      return ok(this.timer);
+    }
     const timer = /^\/timer\/(start|pause|resume|stop|cancel)$/.exec(path);
     if (timer) {
       const seen = this.timerReceipts.get(body.mutationId);

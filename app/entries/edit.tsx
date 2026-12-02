@@ -1,16 +1,20 @@
 import { addDays, startOfDay } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlertTriangle, Trash2 } from 'lucide-react-native';
+import { AlertTriangle, Combine, Scissors, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
-import { AppBanner, AppButton, AppDateTimeField, AppScreen, AppText, InlineError, showToast, SkeletonList } from '@/components/ui';
+import { Alert, View } from 'react-native';
+import {
+  AppBanner, AppButton, AppDateTimeField, AppIconButton, AppListGroup, AppScreen, AppText, ColorDot, InlineError, ScreenSection, showToast, SkeletonList,
+} from '@/components/ui';
 import { useEntity, useTimeEntries } from '@/features/data/hooks';
-import { findOverlaps, saveTimeEntry } from '@/features/data/service';
+import { findOverlaps, mergeTimeEntries, saveTimeEntry } from '@/features/data/service';
+import { useLookups } from '@/features/data/lookups';
 import { NotFoundState } from '@/features/forms/NotFound';
 import { useDiscardGuard } from '@/features/forms/useDiscardGuard';
 import { ActivityFields, parseTags } from '@/features/time-tracking/ActivityFields';
 import { deleteEntryWithUndo } from '@/features/time-tracking/deleteEntry';
+import { mergeCandidates, splitBounds } from '@/features/time-tracking/splitMerge';
 import type { Activity, TimeEntry } from '@/services/api/contracts';
 import { fromDayKey } from '@/utils/dates';
 import { errorMessage } from '@/utils/errors';
@@ -62,6 +66,36 @@ function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
 
   const neighbours = useTimeEntries({ from: startOfDay(addDays(start, -1)), until: startOfDay(addDays(end, 2)) });
   const overlaps = useMemo(() => findOverlaps(neighbours.data ?? [], startMs, endMs, entry?.id), [neighbours.data, startMs, endMs, entry?.id]);
+  const lookups = useLookups();
+  const dirty = snapshot !== initial;
+  // Same activity, no overlap, close in time: offered for merging (only for the saved state of the entry).
+  const candidates = useMemo(() => (entry ? mergeCandidates(entry, neighbours.data ?? []).slice(0, 5) : []), [entry, neighbours.data]);
+  // Tracked time differs from the interval for paused timer entries and merged entries.
+  const sameTimes = !!entry && startMs === Date.parse(entry.startedAt) && endMs === Date.parse(entry.endedAt);
+  const tracked = sameTimes && entry ? entry.durationSeconds : seconds;
+
+  const merge = (other: TimeEntry) => {
+    if (!entry) return;
+    const [first, second] = Date.parse(entry.startedAt) <= Date.parse(other.startedAt) ? [entry, other] : [other, entry];
+    const from = Date.parse(first.startedAt);
+    const to = Math.max(Date.parse(first.endedAt), Date.parse(second.endedAt));
+    const total = first.durationSeconds + second.durationSeconds;
+    const gap = Math.max(0, (Date.parse(second.startedAt) - Date.parse(first.endedAt)) / 1000);
+    const range = { from: formatTime(from), to: formatTime(to), total: formatDuration(total) };
+    Alert.alert(t('entries.mergeTitle'), gap >= 60 ? t('entries.mergeMessage', { ...range, gap: formatDuration(gap) }) : t('entries.mergeMessageNoGap', range), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('entries.merge'), onPress: () => {
+          mergeTimeEntries([entry, other]).then(() => {
+            haptics.success();
+            showToast(t('entries.merged'), { tone: 'success' });
+            allowLeave();
+            router.back();
+          }, err => showToast(errorMessage(err, t), { tone: 'error' }));
+        },
+      },
+    ]);
+  };
 
   const save = async () => {
     setSaving(true);
@@ -97,6 +131,7 @@ function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
           {formatDuration(seconds)}{end.getDate() !== start.getDate() ? ` · ${t('entries.endsNextDay')}` : ''}
         </AppText>
       </View>
+      {tracked < seconds - 59 ? <AppText variant="footnote" tone="secondary">{t('entries.trackedNote', { tracked: formatDuration(tracked) })}</AppText> : null}
       {seconds <= 0 ? <AppText variant="footnote" tone="error">{t('entries.zeroLength')}</AppText> : null}
       {overlaps.length ? (
         <AppBanner icon={AlertTriangle} tone="warning" message={t('entries.overlapWarning', {
@@ -105,6 +140,31 @@ function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
       ) : null}
       <ActivityFields value={activity} onChange={setActivity} tagsText={tagsText} onTagsText={setTagsText} allowArchived={!!entry} />
       <InlineError error={error} />
+      {entry && (splitBounds(entry) || candidates.length) ? (
+        <ScreenSection>
+          {dirty ? <AppText variant="footnote" tone="secondary">{t('entries.saveFirst')}</AppText> : null}
+          {splitBounds(entry) ? (
+            <AppButton label={t('entries.split')} icon={Scissors} variant="secondary" disabled={dirty}
+              onPress={() => router.push({ pathname: '/entries/split', params: { id: entry.id } })} />
+          ) : null}
+          {candidates.length ? (
+            <AppListGroup header={t('entries.mergeable')} footer={t('entries.mergeHint')}>
+              {candidates.map(other => (
+                <View key={other.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 6, minHeight: 56 }}>
+                  <ColorDot color={lookups.colorOf(other.activity)} />
+                  <View style={{ flex: 1 }}>
+                    <AppText numberOfLines={1}>{lookups.nameOf(other.activity, t('entries.untitled'))}</AppText>
+                    <AppText variant="footnote" tone="secondary" tabular>
+                      {formatTime(other.startedAt)} – {formatTime(other.endedAt)} · {formatDuration(other.durationSeconds, { compact: true })}
+                    </AppText>
+                  </View>
+                  <AppIconButton icon={Combine} label={t('entries.merge')} variant="tinted" disabled={dirty} onPress={() => merge(other)} />
+                </View>
+              ))}
+            </AppListGroup>
+          ) : null}
+        </ScreenSection>
+      ) : null}
       {entry ? (
         <AppButton label={t('entries.delete')} icon={Trash2} variant="destructive" onPress={() => {
           allowLeave();

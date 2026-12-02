@@ -2,7 +2,7 @@ import type {
   Category, CategoryInput, DayTemplateInput, DayTemplateView, DeviceSession, Mutation, MutationResult, Page, PlannerItemInput, PlannerItemView, PlannerOccurrenceInput,
   PlannerOccurrenceView, PlannerSeriesInput, PomodoroSessionInput, PomodoroSessionView, PlannerSeriesView, Profile, ProfileUpdate, Project, ProjectInput,
   ProjectSummary, Registration, SyncEntityType, SyncPage, SyncStatus, Task, TaskInput, TimeEntry, TimeEntryInput, Timer,
-  TimerAction, TimerCommand, TimerStart,
+  TimerAction, TimerCommand, TimerSwitch, TimerStart,
 } from './contracts';
 import type { AnalyticsReport, ReportQuery } from '../../features/analytics/report';
 import { authenticatedRequest as send, publicRequest } from './session';
@@ -88,6 +88,7 @@ export const timerApi = {
   active: (signal?: AbortSignal) => send<Timer | null>('/timer/active', { signal }),
   start: (body: TimerStart) => send<Timer>('/timer/start', { method: 'POST', body }),
   command: (action: TimerAction, body: TimerCommand) => send<Timer>('/timer/' + action, { method: 'POST', body }),
+  switch: (body: TimerSwitch) => send<Timer>('/timer/switch', { method: 'POST', body }),
 };
 
 export const syncApi = {

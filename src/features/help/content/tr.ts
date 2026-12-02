@@ -94,6 +94,7 @@ export const helpTr: HelpContent = {
           tips: [
             'Duraklat ve Sürdür: duraklatılan süre sayılmaz.',
             'Durdur: süre zaman kaydı olarak kaydedilir. Tam ekran kronometrede bu buton “Durdur ve kaydet”tir.',
+            'Başka bir işe geçerken ⇄ (Aktivite değiştir) simgesine dokun: şu anki kayıt kaydedilir ve yeni aktivite aynı anda başlar, arada durdurup yeniden başlatman gerekmez.',
             'Kartın sağındaki büyütme simgesi kronometreyi tam ekran açar; oradan Odak moduna da geçebilirsin.',
             'iPhone’da kronometre kilit ekranında ve Dynamic Island’da görünür.',
           ],
@@ -134,6 +135,19 @@ export const helpTr: HelpContent = {
             'Kaydı sağa kaydırmak aynı aktiviteyle kronometreyi yeniden başlatır.',
             'Kaydı sola kaydırınca düzenle ve sil seçenekleri çıkar.',
             'Takip sekmesindeki geçmişte arama yapabilir, proje, kategori ve kaynağa göre filtreleyebilirsin.',
+          ],
+        },
+        {
+          title: 'Kaydı bölmek ve birleştirmek',
+          steps: [
+            'Kayda dokunup düzenleme ekranını aç ve “Kaydı böl”e dokun.',
+            'Bölme zamanını seç (ör. 3 saatlik kaydı 2 saat + 1 saat yap) ve ikinci kısmın aktivitesini seç.',
+            '“Böl”e dokun: ilk kısım eski aktivitede kalır, ikinci kısım yeni kayıt olur.',
+          ],
+          tips: [
+            'Aynı aktiviteye ait, çakışmayan ve en fazla 4 saat arayla yapılmış kayıtlar düzenleme ekranında “Birleştirilebilir kayıtlar” altında görünür; “Birleştir” ile tek kayıt olurlar.',
+            'Birleştirilen kayıtta aradaki boşluk sayılmaz; bölünen kayıtta duraklamalar iki kısma orantılı dağıtılır. Toplam süre değişmez.',
+            'Kronometre kayıtları da bölünebilir; saatleri yalnızca daraltılabilir, uzatılamaz.',
           ],
         },
       ],
