@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Play, Repeat } from 'lucide-react-native';
+import { AlertTriangle, Check, Clock, Play, Repeat } from 'lucide-react-native';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, PanResponder, Pressable, ScrollView, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
@@ -14,7 +14,6 @@ import type { PlannerItem } from './repository';
 
 const HOUR = 64;
 const GUTTER = 52;
-const ACTUAL_LANE = 10;
 const minuteToY = (minute: number) => (minute / 60) * HOUR;
 
 export type TimelineBlock = { item: PlannerItem; start: number; end: number; continuesBefore: boolean; continuesAfter: boolean; editable: boolean };
@@ -33,7 +32,8 @@ type Props = {
 
 /**
  * Vertical day timeline. Planned blocks are laid out in side-by-side columns when they overlap;
- * tracked time entries run in a narrow lane on the left so planned vs actual reads at a glance.
+ * tracked time entries are drawn behind them across the full width, tinted with their category's color and labelled with
+ * the category (or the activity when it has none), so the day's actual time reads at a glance.
  * Long-press a block to drag it, drag the bottom handle to resize; both snap to 15 minutes.
  */
 export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, onMove, onToggle, onStartTimer }: Props) {
@@ -76,7 +76,7 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
     return clip ? { entry, ...clip } : null;
   }).filter(Boolean) as ({ entry: TimeEntry } & NonNullable<ReturnType<typeof clipToDay>>)[], [entries, dayStart, dayEnd]);
 
-  const gridWidth = Math.max(0, width - GUTTER - ACTUAL_LANE - 6);
+  const gridWidth = Math.max(0, width - GUTTER - 6);
   const createAt = (event: GestureResponderEvent) => {
     const minute = clamp(snapMinutes(event.nativeEvent.locationY / HOUR * 60 - 15, 15), 0, 1440 - 15);
     haptics.selection();
@@ -97,16 +97,14 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
         ))}
         {/* Empty-slot target. Sits under the blocks, so taps on blocks never create items. */}
         <Pressable accessibilityRole="button" accessibilityLabel={t('planner.tapToCreate')} onPress={createAt}
-          style={{ position: 'absolute', top: 0, left: GUTTER + ACTUAL_LANE + 6, right: 0, height: HOUR * 24 }} />
+          style={{ position: 'absolute', top: 0, left: GUTTER + 6, right: 0, height: HOUR * 24 }} />
 
-        {actual.map(({ entry, startMinute, endMinute }) => (
-          <View key={entry.id} accessible accessibilityLabel={t('planner.trackedBlock', { name: lookups.nameOf(entry.activity, t('entries.untitled')), from: formatMinuteOfDay(Math.floor(startMinute)), to: formatMinuteOfDay(Math.floor(endMinute) % 1440) })}
-            style={{ position: 'absolute', left: GUTTER + 2, width: ACTUAL_LANE - 2, top: minuteToY(startMinute), height: Math.max(3, minuteToY(endMinute - startMinute)),
-              borderRadius: 3, backgroundColor: lookups.colorOf(entry.activity) }} />
-        ))}
+        {gridWidth > 0 ? actual.map(({ entry, startMinute, endMinute }) => (
+          <TrackedBand key={entry.id} entry={entry} lookups={lookups} startMinute={startMinute} endMinute={endMinute} left={GUTTER + 6} width={gridWidth - 3} />
+        )) : null}
 
         {gridWidth > 0 ? blocks.map(block => (
-          <Block key={block.id} block={block} left={GUTTER + ACTUAL_LANE + 6 + (gridWidth / block.columns) * block.column}
+          <Block key={block.id} block={block} left={GUTTER + 6 + (gridWidth / block.columns) * block.column}
             width={gridWidth / block.columns - 3} onOpen={onOpen} onMove={onMove} onToggle={onToggle} onStartTimer={onStartTimer}
             setScrollEnabled={setScrollEnabled} />
         )) : null}
@@ -120,6 +118,44 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
         ) : null}
       </View>
     </ScrollView>
+  );
+}
+
+/**
+ * A tracked time entry: a full-width band in its category's color (the project's or a neutral color without one),
+ * with the category and the time range when it is tall enough. Taps pass through to the empty-slot target.
+ */
+function TrackedBand({ entry, lookups, startMinute, endMinute, left, width }: {
+  entry: TimeEntry; lookups: Lookups; startMinute: number; endMinute: number; left: number; width: number;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const category = entry.activity.categoryId ? lookups.categories.get(entry.activity.categoryId) : undefined;
+  const color = category ? lookups.colorOf({ ...entry.activity, projectId: null }) : lookups.colorOf(entry.activity);
+  const name = lookups.nameOf(entry.activity, t('entries.untitled'));
+  const title = category?.data.name ?? name;
+  const detail = category && name !== title ? name : null;
+  const height = Math.max(4, minuteToY(endMinute - startMinute) - 1);
+  const range = `${formatMinuteOfDay(Math.floor(startMinute))} – ${formatMinuteOfDay(Math.floor(endMinute) % 1440)}`;
+  return (
+    <View pointerEvents="none" accessible accessibilityLabel={t('planner.trackedBlock', { name: detail ? `${title}, ${detail}` : title, from: range.split(' – ')[0], to: range.split(' – ')[1] })}
+      style={{
+        position: 'absolute', left, width, top: minuteToY(startMinute), height, borderRadius: 6, overflow: 'hidden',
+        backgroundColor: color + '4D', borderLeftWidth: 4, borderLeftColor: color, paddingHorizontal: 8, paddingVertical: height >= 34 ? 4 : 0,
+        justifyContent: height >= 34 ? 'flex-start' : 'center',
+      }}>
+      {height >= 18 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {/* The clock tells tracked time apart from planned blocks, which share the timeline. */}
+          <Clock size={11} color={colors.text} strokeWidth={2.5} />
+          <AppText variant="caption" weight="semibold" numberOfLines={1} style={{ flexShrink: 1, color: colors.text }}>{title}</AppText>
+          {detail && height < 34 ? <AppText variant="caption" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>{detail}</AppText> : null}
+        </View>
+      ) : null}
+      {height >= 34 ? (
+        <AppText variant="caption" tone="secondary" numberOfLines={1} tabular>{detail ? `${detail} · ${range}` : range}</AppText>
+      ) : null}
+    </View>
   );
 }
 
