@@ -34,6 +34,8 @@ function getSdk(): Sdk | null {
 
 export const storeAvailable = () => !!getSdk();
 
+/** The SDK can be configured only once per app run; after that, accounts switch with logIn/logOut. */
+let configured = false;
 let configuredFor: string | null = null;
 
 /** Configures the SDK for the signed-in account (or switches its user). Returns false when purchases are unavailable. */
@@ -41,10 +43,12 @@ export async function connectStore(userId: string, onChange: (entitlement: Entit
   const Purchases = getSdk();
   if (!Purchases) return () => undefined;
   try {
-    if (configuredFor === null) {
+    if (!configured) {
       Purchases.configure({ apiKey: apiKey!, appUserID: userId });
+      configured = true;
       configuredFor = userId;
     } else if (configuredFor !== userId) {
+      // After sign-out the SDK is anonymous: logIn links it back to the account and fetches its entitlements.
       await Purchases.logIn(userId);
       configuredFor = userId;
     }
@@ -60,7 +64,7 @@ export async function connectStore(userId: string, onChange: (entitlement: Entit
 /** On sign-out the device stops acting for the account (purchases made later can't land on it by mistake). */
 export async function disconnectStore() {
   const Purchases = getSdk();
-  if (!Purchases || configuredFor === null) return;
+  if (!Purchases || !configured || configuredFor === null) return;
   try {
     if (!(await Purchases.isAnonymous())) await Purchases.logOut();
   } catch {
