@@ -620,6 +620,13 @@ export const en = {
       clearBody_other: 'Synced data will be downloaded again. {{count}} unsynced changes are kept.',
     },
     about: {
+      demo: {
+        header: 'Developer', load: 'Load demo data', remove: 'Remove demo data',
+        hint: 'Development builds only. Use it on a separate demo account for store screenshots.',
+        loadTitle: 'Load demo data?', loadBody: 'Adds projects, two weeks of entries, today’s plan and goals to this account and syncs them.',
+        removeTitle: 'Remove demo data?', removeBody: 'Only records added by the demo are deleted.',
+        loaded: '{{count}} demo records added', removed: '{{count}} demo records removed',
+      },
       title: 'About', version: 'Version', build: 'Build', environment: 'Environment', server: 'Server',
       privacy: 'Timelance does not use third-party analytics. Your data stays on this device and your Timelance server.',
     },

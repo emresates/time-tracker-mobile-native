@@ -1,10 +1,14 @@
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
-import { FileText, ShieldCheck } from 'lucide-react-native';
+import { Database, FileText, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Logo } from '@/components/brand/Logo';
-import { AppListGroup, AppListItem, AppScreen, AppText } from '@/components/ui';
+import { AppListGroup, AppListItem, AppScreen, AppText, showToast } from '@/components/ui';
+import { hasDemoData, removeDemoData, seedDemoData } from '@/features/demo/seed';
+import { errorMessage } from '@/utils/errors';
 import { getApiBaseUrl, useSession } from '@/services/api/session';
 import { legalUrl, openLegal } from '@/utils/legal';
 
@@ -34,6 +38,36 @@ export default function AboutSettings() {
         </AppListGroup>
       ) : null}
       <AppText variant="footnote" tone="tertiary">{t('settings.about.privacy')}</AppText>
+      {__DEV__ && signedIn ? <DemoData /> : null}
     </AppScreen>
+  );
+}
+
+/** Development builds only: fill this account with demo data for screenshots, or remove it again. */
+function DemoData() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const seeded = useQuery({ queryKey: ['demo', 'seeded'], queryFn: hasDemoData });
+  const run = (action: () => Promise<number>, done: string) => {
+    setBusy(true);
+    action().then(count => {
+      showToast(t(done as 'settings.about.demo.loaded', { count }), { tone: 'success' });
+      void client.invalidateQueries();
+    }, error => showToast(errorMessage(error, t), { tone: 'error' })).finally(() => setBusy(false));
+  };
+  const load = () => Alert.alert(t('settings.about.demo.loadTitle'), t('settings.about.demo.loadBody'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('settings.about.demo.load'), onPress: () => run(() => seedDemoData(), 'settings.about.demo.loaded') },
+  ]);
+  const remove = () => Alert.alert(t('settings.about.demo.removeTitle'), t('settings.about.demo.removeBody'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('settings.about.demo.remove'), style: 'destructive', onPress: () => run(removeDemoData, 'settings.about.demo.removed') },
+  ]);
+  return (
+    <AppListGroup header={t('settings.about.demo.header')} footer={t('settings.about.demo.hint')}>
+      <AppListItem icon={Database} title={t('settings.about.demo.load')} disabled={busy} onPress={load} />
+      {seeded.data ? <AppListItem icon={Trash2} title={t('settings.about.demo.remove')} destructive disabled={busy} onPress={remove} /> : null}
+    </AppListGroup>
   );
 }

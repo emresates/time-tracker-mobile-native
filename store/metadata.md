@@ -13,7 +13,7 @@ Copy each field into App Store Connect. Limits are Apple's; the counts next to e
 | Age rating | 4+ (no objectionable content) |
 | Privacy Policy URL | https://time-tracker.hostless.app/privacy |
 | Terms of Use (EULA) | https://time-tracker.hostless.app/terms (add the link at the end of the description, as below) |
-| Support URL | **TODO:** a page or `mailto:` you answer (e.g. the contact address set in `Legal__ContactEmail`) |
+| Support URL | https://time-tracker.hostless.app/support |
 | Copyright | 2026 Timelance |
 
 ## Türkçe (tr)
@@ -160,7 +160,7 @@ Required: 6.9" iPhone (1320 × 2868). Apple scales them down for smaller iPhones
    xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100
    xcrun simctl io booted screenshot store/screenshots/raw/today.png
    ```
-   File names: `today`, `planner`, `recap`, `goals`, `earnings`, `premium` (`.png`).
+   File names: `today`, `planner`, `recap`, `goals` (`.png`; the first release ships these four). `earnings` and `premium` are optional extras.
 2. Frame them (Pillow required):
    ```
    python3 store/tools/frame.py store/screenshots/raw store/screenshots/out --lang tr

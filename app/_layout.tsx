@@ -93,7 +93,7 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
   return (
     <QueryClientProvider client={client}>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background }, animation: theme.reduceMotion ? 'none' : 'default' }}>
+      <Stack screenOptions={{ headerShown: false, statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark', contentStyle: { backgroundColor: theme.colors.background }, animation: theme.reduceMotion ? 'none' : 'default' }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>

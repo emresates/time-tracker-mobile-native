@@ -32,7 +32,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: env === 'production' ? 'Timelance' : `Timelance (${env})`,
   slug: 'lifetracker-mobile',
   scheme: 'lifetracker',
-  version: '0.2.0',
+  version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',

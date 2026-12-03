@@ -622,6 +622,13 @@ export const tr: Translations = {
       clearBody_other: 'Eşitlenmiş veriler yeniden indirilecek. Eşitlenmemiş {{count}} değişiklik korunur.',
     },
     about: {
+      demo: {
+        header: 'Geliştirici', load: 'Demo verisi yükle', remove: 'Demo verisini kaldır',
+        hint: 'Yalnızca geliştirme sürümünde görünür. Mağaza görselleri için ayrı bir demo hesabında kullan.',
+        loadTitle: 'Demo verisi yüklensin mi?', loadBody: 'Bu hesaba projeler, iki haftalık kayıtlar, bugünün planı ve hedefler eklenir ve sunucuyla eşitlenir.',
+        removeTitle: 'Demo verisi kaldırılsın mı?', removeBody: 'Yalnızca demo ile eklenen kayıtlar silinir.',
+        loaded: '{{count}} demo kaydı eklendi', removed: '{{count}} demo kaydı kaldırıldı',
+      },
       title: 'Hakkında', version: 'Sürüm', build: 'Derleme', environment: 'Ortam', server: 'Sunucu',
       privacy: 'Timelance üçüncü taraf analitik kullanmaz. Verilerin bu cihazda ve Timelance sunucunda kalır.',
     },

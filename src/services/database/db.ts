@@ -234,6 +234,12 @@ async function openStore() {
   return { db, encrypted: true, pragmaKey };
 }
 
+/**
+ * Two native connections write to the file (the main one and the one `exclusive` opens), so each waits for the other's
+ * lock instead of failing at once with "database is locked" (SQLITE_BUSY), e.g. a sync running while the user saves.
+ */
+const BUSY_TIMEOUT_MS = 5000;
+
 /** `PRAGMA key = …` for the encrypted store, null for plaintext. */
 let keyPragma: string | null = null;
 
@@ -244,6 +250,7 @@ let keyPragma: string | null = null;
 async function exclusive(db: SQLiteDatabase, work: (tx: SQLiteDatabase) => Promise<void>) {
   await db.withExclusiveTransactionAsync(async tx => {
     if (keyPragma) await tx.execAsync(`PRAGMA key = ${keyPragma};`);
+    await tx.execAsync(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
     await work(tx);
   });
 }
@@ -257,7 +264,7 @@ export function getDatabase() {
     const { db, encrypted, pragmaKey } = await openStore();
     encryptedStore = encrypted;
     keyPragma = pragmaKey;
-    await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    await db.execAsync(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;`);
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     let version = row?.user_version ?? 0;
     while (version < migrations.length) {
