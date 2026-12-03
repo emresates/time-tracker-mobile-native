@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View, type GestureResponderEvent } from 'react-native';
 import { AppCheckbox, AppEmptyState, AppListGroup, AppText, ColorDot } from '@/components/ui';
 import { totalIn } from '@/features/analytics/metrics';
+import { eventsOnDay, type CalendarEvent } from '@/features/calendar/events';
 import type { Lookups } from '@/features/data/lookups';
 import type { Task, TimeEntry } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { dayKey, type WeekStart } from '@/utils/dates';
-import { formatDate, formatDuration, formatHourLabel, formatMinuteOfDay } from '@/utils/format';
+import { formatDate, formatDuration, formatHourLabel, formatMinuteOfDay, formatTime } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import { clipToDay, placeBlocks, snapMinutes } from './layout';
 import type { PlannerItem } from './repository';
@@ -35,9 +36,13 @@ export function conflictingIds(items: PlannerItem[]) {
 
 const WEEK_HOUR = 40;
 
-export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSelectDay, onDayActions }: {
+type WeekBlock = { id: string; start: number; end: number; item?: PlannerItem; event?: CalendarEvent };
+
+export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSelectDay, onDayActions, events = [], onOpenEvent }: {
   anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[]; onDayActions?: (day: Date) => void;
   onOpen: (item: PlannerItem) => void; onCreate: (day: Date, minute: number) => void; onSelectDay: (day: Date) => void;
+  /** Device calendar events of the week (Premium calendar integration). */
+  events?: CalendarEvent[]; onOpenEvent?: (event: CalendarEvent) => void;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -48,6 +53,8 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
   const column = Math.max(52, (width - gutter) / 7);
   const contentWidth = gutter + column * 7;
   const today = new Date();
+  const perDay = days.map(day => eventsOnDay(events, day.getTime(), addDays(day, 1).getTime()));
+  const hasAllDay = perDay.some(day => day.allDay.length > 0);
 
   return (
     <View style={{ flex: 1 }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
@@ -63,6 +70,25 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
               </Pressable>
             ))}
           </View>
+          {hasAllDay ? (
+            <View style={{ flexDirection: 'row', paddingLeft: gutter, paddingVertical: 3, borderBottomWidth: 1, borderColor: theme.colors.border }}>
+              {perDay.map(({ allDay }, index) => (
+                <View key={index} style={{ width: column, paddingHorizontal: 1, gap: 2 }}>
+                  {allDay.slice(0, 2).map(event => (
+                    <Pressable key={event.key} accessibilityRole="button" accessibilityLabel={`${event.title}, ${t('calendarSync.allDay')}`} onPress={() => onOpenEvent?.(event)}
+                      style={{ borderRadius: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: event.color, paddingHorizontal: 3, backgroundColor: theme.colors.surface }}>
+                      <AppText variant="caption" numberOfLines={1} style={{ fontSize: 10, lineHeight: 13 }}>{event.title}</AppText>
+                    </Pressable>
+                  ))}
+                  {allDay.length > 2 ? (
+                    <Pressable accessibilityRole="button" onPress={() => onSelectDay(days[index])}>
+                      <AppText variant="caption" tone="tertiary" style={{ fontSize: 10, lineHeight: 12 }}>+{allDay.length - 2}</AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
           <ScrollView contentContainerStyle={{ paddingBottom: 80 }} contentOffset={{ x: 0, y: WEEK_HOUR * 7 }}>
             <View style={{ height: WEEK_HOUR * 24, flexDirection: 'row' }}>
               <View style={{ width: gutter }}>
@@ -72,14 +98,20 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
                   </AppText>
                 ))}
               </View>
-              {days.map(day => {
+              {days.map((day, dayIndex) => {
                 const start = day.getTime();
                 const end = addDays(day, 1).getTime();
-                const blocks = placeBlocks(items.map(item => {
+                const list: WeekBlock[] = [];
+                for (const item of items) {
                   const range = itemRange(item);
                   const clip = clipToDay(range.start, range.end, start, end);
-                  return clip ? { id: item.id, item, start: clip.startMinute, end: clip.endMinute } : null;
-                }).filter(Boolean) as { id: string; item: PlannerItem; start: number; end: number }[]);
+                  if (clip) list.push({ id: item.id, item, start: clip.startMinute, end: clip.endMinute });
+                }
+                for (const event of perDay[dayIndex].timed) {
+                  const clip = clipToDay(event.start, event.end, start, end);
+                  if (clip) list.push({ id: `event:${event.key}`, event, start: clip.startMinute, end: clip.endMinute });
+                }
+                const blocks = placeBlocks(list);
                 const create = (event: GestureResponderEvent) => onCreate(day, Math.min(1425, Math.max(0, snapMinutes(event.nativeEvent.locationY / WEEK_HOUR * 60 - 15))));
                 return (
                   <View key={start} style={{ width: column, borderLeftWidth: 1, borderColor: theme.colors.border }}>
@@ -88,18 +120,32 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
                     ))}
                     <Pressable accessibilityRole="button" accessibilityLabel={t('planner.createOn', { day: formatDate(day, 'long') })} onPress={create} style={{ ...absoluteFill }} />
                     {blocks.map(block => {
-                      const color = theme.entityColor(block.item.color);
+                      const frame = {
+                        position: 'absolute' as const, top: block.start / 60 * WEEK_HOUR, height: Math.max(16, (block.end - block.start) / 60 * WEEK_HOUR - 1),
+                        left: 1 + (column - 2) / block.columns * block.column, width: (column - 2) / block.columns - 1,
+                      };
+                      if (block.event) {
+                        const event = block.event;
+                        return (
+                          <Pressable key={block.id} accessibilityRole="button" onPress={() => onOpenEvent?.(event)}
+                            accessibilityLabel={t('calendarSync.eventA11y', { title: event.title, range: `${formatTime(event.start)} – ${formatTime(event.end)}` })}
+                            style={{ ...frame, borderRadius: 4, paddingHorizontal: 3, paddingTop: 1, borderWidth: 1, borderStyle: 'dashed', borderColor: event.color, backgroundColor: theme.colors.surface }}>
+                            <AppText variant="caption" numberOfLines={2} style={{ fontSize: 10, lineHeight: 12 }}>{event.title}</AppText>
+                          </Pressable>
+                        );
+                      }
+                      if (!block.item) return null;
+                      const item = block.item;
+                      const color = theme.entityColor(item.color);
                       return (
                         <Pressable key={block.id} accessibilityRole="button"
-                          accessibilityLabel={`${block.item.title}, ${formatMinuteOfDay(block.item.startMinute)}`}
-                          onPress={() => onOpen(block.item)}
+                          accessibilityLabel={`${item.title}, ${formatMinuteOfDay(item.startMinute)}`}
+                          onPress={() => onOpen(item)}
                           style={{
-                            position: 'absolute', top: block.start / 60 * WEEK_HOUR, height: Math.max(16, (block.end - block.start) / 60 * WEEK_HOUR - 1),
-                            left: 1 + (column - 2) / block.columns * block.column, width: (column - 2) / block.columns - 1,
-                            borderRadius: 4, paddingHorizontal: 3, paddingTop: 1, backgroundColor: color + (theme.scheme === 'dark' ? '40' : '2E'),
-                            borderLeftWidth: 2, borderLeftColor: color, opacity: block.item.completed ? 0.55 : 1,
+                            ...frame, borderRadius: 4, paddingHorizontal: 3, paddingTop: 1, backgroundColor: color + (theme.scheme === 'dark' ? '40' : '2E'),
+                            borderLeftWidth: 2, borderLeftColor: color, opacity: item.completed ? 0.55 : 1,
                           }}>
-                          <AppText variant="caption" numberOfLines={2} style={{ fontSize: 10, lineHeight: 12 }}>{block.item.title}</AppText>
+                          <AppText variant="caption" numberOfLines={2} style={{ fontSize: 10, lineHeight: 12 }}>{item.title}</AppText>
                         </Pressable>
                       );
                     })}
@@ -180,9 +226,11 @@ export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, o
   );
 }
 
-export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggle, onOpenTask }: {
+export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggle, onOpenTask, events = [], onOpenEvent }: {
   start: Date; days: number; items: PlannerItem[]; tasks: Task[]; lookups: Lookups;
   onOpen: (item: PlannerItem) => void; onToggle: (item: PlannerItem) => void; onOpenTask: (task: Task) => void;
+  /** Device calendar events in the range (Premium calendar integration). */
+  events?: CalendarEvent[]; onOpenEvent?: (event: CalendarEvent) => void;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -190,12 +238,19 @@ export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggl
   const range = Array.from({ length: days }, (_, index) => addDays(start, index));
   const sections = range.map(day => {
     const key = dayKey(day);
+    const plans = items.filter(item => item.date === key);
+    const dayStart = day.getTime();
+    const onDay = eventsOnDay(events, dayStart, addDays(day, 1).getTime());
+    // Plans and timed events in one list by start time (an event that began the day before sorts first).
+    const rows = [
+      ...plans.map(plan => ({ key: plan.id, at: plan.startMinute, plan, event: undefined as CalendarEvent | undefined })),
+      ...onDay.timed.map(event => ({ key: `event:${event.key}`, at: Math.max(0, (event.start - dayStart) / 60_000), plan: undefined as PlannerItem | undefined, event })),
+    ].sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
     return {
-      day,
-      plans: items.filter(item => item.date === key).sort((a, b) => a.startMinute - b.startMinute),
+      day, rows, allDay: onDay.allDay,
       due: tasks.filter(task => task.data.dueDate === key && task.data.status !== 'Completed' && task.data.status !== 'Cancelled'),
     };
-  }).filter(section => section.plans.length || section.due.length);
+  }).filter(section => section.rows.length || section.due.length || section.allDay.length);
 
   if (!sections.length) return <AppEmptyState icon={CalendarDays} title={t('planner.agendaEmptyTitle')} message={t('planner.agendaEmptyBody')} />;
   return (
@@ -216,7 +271,8 @@ export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggl
                 </View>
               </Pressable>
             ))}
-            {section.plans.map(plan => (
+            {section.allDay.map(event => <AgendaEvent key={event.key} event={event} onOpen={onOpenEvent} />)}
+            {section.rows.map(({ key, plan, event }) => event ? <AgendaEvent key={key} event={event} onOpen={onOpenEvent} /> : plan ? (
               <View key={plan.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
                 <AppCheckbox checked={plan.completed} label={plan.title} color={theme.entityColor(plan.color)} onPress={() => onToggle(plan)} />
                 <Pressable style={{ flex: 1 }} accessibilityRole="button" onPress={() => onOpen(plan)}>
@@ -234,10 +290,29 @@ export function AgendaView({ start, days, items, tasks, lookups, onOpen, onToggl
                   </View>
                 ) : null}
               </View>
-            ))}
+            ) : null)}
           </AppListGroup>
         </View>
       ))}
     </View>
+  );
+}
+
+/** A device calendar event in the agenda: calendar icon in its color, time (or all day) and place; tap for actions. */
+function AgendaEvent({ event, onOpen }: { event: CalendarEvent; onOpen?: (event: CalendarEvent) => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const when = event.allDay ? t('calendarSync.allDay') : `${formatTime(event.start)} – ${formatTime(event.end)}`;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('calendarSync.eventA11y', { title: event.title, range: when })} onPress={() => onOpen?.(event)}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? theme.colors.surfacePressed : 'transparent' })}>
+      <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: event.color, alignItems: 'center', justifyContent: 'center' }}>
+        <CalendarDays size={13} color={event.color} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText numberOfLines={1}>{event.title}</AppText>
+        <AppText variant="footnote" tone="secondary" tabular numberOfLines={1}>{event.location ? `${when} · ${event.location}` : when}</AppText>
+      </View>
+    </Pressable>
   );
 }

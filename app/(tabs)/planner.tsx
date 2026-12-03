@@ -27,6 +27,7 @@ import { formatDate } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 
 type PlannerView = 'day' | 'week' | 'month' | 'agenda';
+const AGENDA_DAYS = 14;
 
 export default function Planner() {
   const params = useLocalSearchParams<{ date?: string; view?: string }>();
@@ -53,15 +54,20 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
     if (view === 'day') return { from: addDays(anchor, -1), to: anchor };
     if (view === 'week') { const first = startOfWeek(anchor, { weekStartsOn }); return { from: addDays(first, -1), to: addDays(first, 6) }; }
     if (view === 'month') { const first = startOfWeek(startOfMonth(anchor), { weekStartsOn }); return { from: first, to: addDays(first, 41) }; }
-    return { from: anchor, to: addDays(anchor, 13) };
+    return { from: anchor, to: addDays(anchor, AGENDA_DAYS - 1) };
   }, [view, anchor, weekStartsOn]);
   const items = usePlannerItems(dayKey(window.from), dayKey(window.to));
   const entries = useTimeEntries({ from: window.from, until: addDays(window.to, 1) });
   const tasks = useTasks();
   // Premium calendar integration: the day's device calendar events (empty when off).
-  const dayEnd = useMemo(() => addDays(anchor, 1), [anchor]);
-  const calendarEvents = useCalendarEvents(anchor, dayEnd);
-  const dayEvents = useMemo(() => eventsOnDay(calendarEvents, anchor.getTime(), dayEnd.getTime()), [calendarEvents, anchor, dayEnd]);
+  // Premium calendar integration: device calendar events of what the view shows (empty when off; none on the month view).
+  const eventRange = useMemo(() => {
+    if (view === 'week') { const first = startOfWeek(anchor, { weekStartsOn }); return { from: first, to: addDays(first, 7) }; }
+    if (view === 'agenda') return { from: anchor, to: addDays(anchor, AGENDA_DAYS) };
+    return { from: anchor, to: addDays(anchor, 1) };
+  }, [view, anchor, weekStartsOn]);
+  const calendarEvents = useCalendarEvents(eventRange.from, eventRange.to);
+  const dayEvents = useMemo(() => eventsOnDay(calendarEvents, anchor.getTime(), addDays(anchor, 1).getTime()), [calendarEvents, anchor]);
   const openEvent = (event: CalendarEvent) => router.push({
     pathname: '/calendar/event',
     params: { id: event.id, title: event.title, start: String(event.start), end: String(event.end), allDay: event.allDay ? '1' : '0', location: event.location ?? '', color: event.color },
@@ -98,7 +104,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
   const step = (amount: number) => setAnchor(current => view === 'day' ? addDays(current, amount)
     : view === 'week' ? addDays(current, amount * 7)
       : view === 'month' ? startOfMonth(addMonths(current, amount))
-        : addDays(current, amount * 14));
+        : addDays(current, amount * AGENDA_DAYS));
 
   const title = view === 'month' ? formatDate(anchor, 'monthYear') : view === 'day' ? formatDate(anchor, 'long')
     : `${formatDate(window.from, 'dayMonth')} – ${formatDate(window.to, 'dayMonth')}`;
@@ -151,7 +157,8 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
           </>
         ) : view === 'week' ? (
           <WeekView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} onOpen={openItem} onCreate={create}
-            onSelectDay={day => { setAnchor(day); setView('day'); }} onDayActions={setActionsDay} />
+            onSelectDay={day => { setAnchor(day); setView('day'); }} onDayActions={setActionsDay}
+            events={calendarEvents} onOpenEvent={openEvent} />
         ) : view === 'month' ? (
           <ScrollView contentContainerStyle={{ paddingVertical: 12, paddingBottom: 80 }}>
             <MonthView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} entries={entries.data ?? []}
@@ -159,7 +166,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 80 }}>
-            <AgendaView start={anchor} days={14} items={items.data ?? []} tasks={tasks.data ?? []} lookups={lookups}
+            <AgendaView start={anchor} days={AGENDA_DAYS} items={items.data ?? []} events={calendarEvents} onOpenEvent={openEvent} tasks={tasks.data ?? []} lookups={lookups}
               onOpen={openItem} onToggle={toggleItem} onOpenTask={task => router.push({ pathname: '/tasks/[id]', params: { id: task.id } })} />
           </ScrollView>
         )}
