@@ -62,12 +62,20 @@ export const tr: Translations = {
     },
   },
   welcome: {
-    slogan: 'Zamanını planla. Her şeyi takip et. Hayatını anla.',
-    planTitle: 'Zamanını planla', planBody: 'Gününü zaman çizelgesinde kur, projelerini ve görevlerini düzende tut.',
-    trackTitle: 'Her şeyi takip et', trackBody: 'Tek dokunuşla kronometre başlat ya da harcadığın süreyi sonradan ekle. Çevrimdışı da çalışır.',
-    understandTitle: 'Hayatını anla', understandBody: 'Zamanının nereye gittiğini ve haftadan haftaya nasıl değiştiğini gör.',
+    slogan: 'Zamanını takip et, gününü planla, nereye gittiğini gör.',
+    slidesA11y: 'Tanıtım, sayfa {{current}} / {{total}}',
+    slides: {
+      track: { title: 'Tek dokunuşla takip et', body: 'Kronometreyi başlat, işler arasında geç, unuttuğun süreyi sonradan ekle. İnternet olmadan da çalışır.' },
+      plan: { title: 'Gününü planla', body: 'Gününü zaman çizelgesinde kur, takvim etkinliklerini yanında gör, planına ne kadar uyduğunu izle.' },
+      understand: { title: 'Zamanını anla', body: 'Haftalık özet, hedefler ve kazanç: zamanının nereye gittiğini ve nasıl değiştiğini gör.' },
+    },
+    art: {
+      project: 'Mobil uygulama · Tasarım', running: 'ÇALIŞIYOR', pause: 'Duraklat', stop: 'Durdur', today: 'Bugün', week: 'Bu hafta',
+      tracked: 'Kodlama', planned: 'Müşteri sunumu', meeting: 'Toplantı', thisWeek: 'Bu hafta', days: 'Pt,Sa,Ça,Pe,Cu,Ct,Pz',
+    },
   },
   auth: {
+    legal: { before: 'Hesap oluşturarak ', terms: 'Kullanım Koşulları', between: ' ile ', privacy: 'Gizlilik Politikası', after: '’nı kabul etmiş olursun.' },
     signIn: 'Giriş yap', createAccount: 'Hesap oluştur', email: 'E-posta', password: 'Parola', newPassword: 'Yeni parola',
     displayName: 'Ad', username: 'Kullanıcı adı', usernameHint: 'Harf, rakam, nokta, tire ve alt çizgi.',
     passwordHint: 'En az 12 karakter.', showPassword: 'Parolayı göster', hidePassword: 'Parolayı gizle',

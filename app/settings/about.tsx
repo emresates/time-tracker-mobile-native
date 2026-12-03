@@ -1,13 +1,15 @@
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
+import { FileText, ShieldCheck } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Logo } from '@/components/brand/Logo';
 import { AppListGroup, AppListItem, AppScreen, AppText } from '@/components/ui';
 import { getApiBaseUrl, useSession } from '@/services/api/session';
+import { legalUrl, openLegal } from '@/utils/legal';
 
 export default function AboutSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const signedIn = useSession(state => state.status === 'signedIn');
   let apiHost = '—';
   try { apiHost = new URL(getApiBaseUrl()).host; } catch { /* misconfigured build: shown as a dash */ }
@@ -25,6 +27,12 @@ export default function AboutSettings() {
         <AppListItem title={t('settings.about.environment')} value={environment} />
         {signedIn ? <AppListItem title={t('settings.about.server')} value={apiHost} /> : null}
       </AppListGroup>
+      {legalUrl('privacy') ? (
+        <AppListGroup>
+          <AppListItem icon={ShieldCheck} title={t('auth.legal.privacy')} onPress={() => openLegal('privacy', i18n.language)} />
+          <AppListItem icon={FileText} title={t('auth.legal.terms')} onPress={() => openLegal('terms', i18n.language)} />
+        </AppListGroup>
+      ) : null}
       <AppText variant="footnote" tone="tertiary">{t('settings.about.privacy')}</AppText>
     </AppScreen>
   );

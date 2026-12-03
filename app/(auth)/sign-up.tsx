@@ -4,16 +4,17 @@ import { Eye, EyeOff, MailCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { openLegal } from '@/utils/legal';
 import { FormInput } from '@/components/forms/FormInput';
 import { Pressable, type TextInputInstance } from 'react-native';
-import { AppButton, AppEmptyState, AppScreen, InlineError } from '@/components/ui';
+import { AppButton, AppEmptyState, AppScreen, AppText, InlineError } from '@/components/ui';
 import { signUpSchema, type SignUpValues } from '@/schemas/auth';
 import { auth } from '@/services/api';
 import { signIn } from '@/services/api/session';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function SignUp() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
@@ -71,6 +72,13 @@ export default function SignUp() {
         )} />
       <InlineError error={error} />
       <AppButton label={t('auth.createAccount')} size="lg" loading={formState.isSubmitting} onPress={() => void submit()} fullWidth />
+      <AppText variant="footnote" tone="secondary" align="center">
+        {t('auth.legal.before')}
+        <AppText variant="footnote" tone="accent" accessibilityRole="link" onPress={() => openLegal('terms', i18n.language)}>{t('auth.legal.terms')}</AppText>
+        {t('auth.legal.between')}
+        <AppText variant="footnote" tone="accent" accessibilityRole="link" onPress={() => openLegal('privacy', i18n.language)}>{t('auth.legal.privacy')}</AppText>
+        {t('auth.legal.after')}
+      </AppText>
       <AppButton label={t('auth.haveAccount')} variant="ghost" onPress={() => router.replace('/sign-in')} />
     </AppScreen>
   );

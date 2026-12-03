@@ -17,6 +17,7 @@ import { refreshServerPremium, setDevPremium, setStorePremium, usePremium, usePr
 import { useTheme } from '@/theme/ThemeProvider';
 import { errorMessage } from '@/utils/errors';
 import { formatDate } from '@/utils/format';
+import { legalUrl } from '@/utils/legal';
 import { haptics } from '@/utils/haptics';
 
 const icons: Record<PremiumFeature, LucideIcon> = {
@@ -30,10 +31,10 @@ const samplePlans: Partial<Record<PlanPeriod, StorePlan>> = {
   yearly: { period: 'yearly', price: 599.99, priceString: '₺599,99', currencyCode: 'TRY', perMonthString: '₺50,00', trialDays: 7, pkg: null as never },
 };
 
-const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL?.trim() || null;
-const privacyUrl = process.env.EXPO_PUBLIC_PRIVACY_URL?.trim() || null;
 
 export default function Paywall() {
+  const termsUrl = legalUrl('terms');
+  const privacyUrl = legalUrl('privacy');
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();

@@ -60,12 +60,20 @@ export const en = {
     },
   },
   welcome: {
-    slogan: 'Plan your time. Track anything. Understand your life.',
-    planTitle: 'Plan your time', planBody: 'Lay out your day on a timeline and keep projects and tasks in order.',
-    trackTitle: 'Track anything', trackBody: 'One tap to start a timer, or add time after the fact. Works offline.',
-    understandTitle: 'Understand your life', understandBody: 'See where your time goes and how it changes week to week.',
+    slogan: 'Track your time, plan your day, see where it goes.',
+    slidesA11y: 'Introduction, page {{current}} of {{total}}',
+    slides: {
+      track: { title: 'Track with one tap', body: 'Start the timer, switch between tasks, add forgotten time later. Works offline too.' },
+      plan: { title: 'Plan your day', body: 'Lay out your day on a timeline, see your calendar events next to it and how well you kept your plan.' },
+      understand: { title: 'Understand your time', body: 'Weekly recap, goals and earnings: see where your time goes and how it changes.' },
+    },
+    art: {
+      project: 'Mobile app · Design', running: 'RUNNING', pause: 'Pause', stop: 'Stop', today: 'Today', week: 'This week',
+      tracked: 'Coding', planned: 'Client presentation', meeting: 'Meeting', thisWeek: 'This week', days: 'Mo,Tu,We,Th,Fr,Sa,Su',
+    },
   },
   auth: {
+    legal: { before: 'By creating an account you accept the ', terms: 'Terms of Use', between: ' and ', privacy: 'Privacy Policy', after: '.' },
     signIn: 'Sign in', createAccount: 'Create account', email: 'Email', password: 'Password', newPassword: 'New password',
     displayName: 'Name', username: 'Username', usernameHint: 'Letters, numbers, dots, dashes and underscores.',
     passwordHint: 'At least 12 characters.', showPassword: 'Show password', hidePassword: 'Hide password',
