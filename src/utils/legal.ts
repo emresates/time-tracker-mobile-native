@@ -17,8 +17,21 @@ export function legalUrl(page: LegalPage): string | null {
   }
 }
 
+/**
+ * Opens the page inside the app (Safari view on iOS, Custom Tab on Android), so the user returns with one tap.
+ * Falls back to the system browser if the in-app browser is unavailable (e.g. a dev build made before it was added).
+ */
 export function openLegal(page: LegalPage, language?: string) {
-  const url = legalUrl(page);
-  if (!url) return;
-  void Linking.openURL(language ? `${url}${url.includes('?') ? '&' : '?'}lang=${language.startsWith('tr') ? 'tr' : 'en'}` : url);
+  const base = legalUrl(page);
+  if (!base) return;
+  const url = language ? `${base}${base.includes('?') ? '&' : '?'}lang=${language.startsWith('tr') ? 'tr' : 'en'}` : base;
+  void (async () => {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const WebBrowser = require('expo-web-browser') as typeof import('expo-web-browser');
+      await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
+    } catch {
+      await Linking.openURL(url).catch(() => undefined);
+    }
+  })();
 }

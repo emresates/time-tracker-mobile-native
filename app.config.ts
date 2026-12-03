@@ -21,6 +21,12 @@ if (env === 'production') {
     throw new Error('Production API URL must be a public HTTPS address.');
   }
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(linkHost!)) throw new Error('EXPO_PUBLIC_LINK_HOST must be a bare host name, e.g. app.example.com.');
+  // RevenueCat Test Store keys (test_…) simulate purchases without StoreKit; App Review rejects apps that ship them.
+  const iosKey = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.trim();
+  if (!iosKey?.startsWith('appl_')) throw new Error('Production build requires the RevenueCat App Store key (EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_…).');
+  if (process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY?.trim().startsWith('test_')) {
+    throw new Error('EXPO_PUBLIC_REVENUECAT_ANDROID_KEY is a Test Store key; use the Play Store key (goog_…) or leave it unset.');
+  }
 }
 
 const bundleId = process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.lifetracker.mobile.dev';

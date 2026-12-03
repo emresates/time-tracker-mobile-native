@@ -6,7 +6,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertTriangle } from 'lucide-react-native';
 import { AppBanner, AppIconButton, AppSwitch, AppText, showToast } from '@/components/ui';
@@ -17,7 +17,7 @@ import { refreshServerPremium, setDevPremium, setStorePremium, usePremium, usePr
 import { useTheme } from '@/theme/ThemeProvider';
 import { errorMessage } from '@/utils/errors';
 import { formatDate } from '@/utils/format';
-import { legalUrl } from '@/utils/legal';
+import { legalUrl, openLegal, type LegalPage } from '@/utils/legal';
 import { haptics } from '@/utils/haptics';
 
 const icons: Record<PremiumFeature, LucideIcon> = {
@@ -193,8 +193,8 @@ export default function Paywall() {
           </AppText>
           {termsUrl || privacyUrl ? (
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
-              {termsUrl ? <LegalLink label={t('premium.termsLink')} url={termsUrl} /> : null}
-              {privacyUrl ? <LegalLink label={t('premium.privacyLink')} url={privacyUrl} /> : null}
+              {termsUrl ? <LegalLink label={t('premium.termsLink')} page="terms" /> : null}
+              {privacyUrl ? <LegalLink label={t('premium.privacyLink')} page="privacy" /> : null}
             </View>
           ) : null}
         </View>
@@ -288,9 +288,10 @@ function GradientButton({ label, onPress, loading, disabled }: { label: string; 
   );
 }
 
-function LegalLink({ label, url }: { label: string; url: string }) {
+function LegalLink({ label, page }: { label: string; page: LegalPage }) {
+  const { i18n } = useTranslation();
   return (
-    <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url)} hitSlop={8}>
+    <Pressable accessibilityRole="link" onPress={() => openLegal(page, i18n.language)} hitSlop={8}>
       <AppText variant="caption" tone="secondary" style={{ textDecorationLine: 'underline' }}>{label}</AppText>
     </Pressable>
   );
