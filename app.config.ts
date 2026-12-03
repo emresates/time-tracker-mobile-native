@@ -29,11 +29,12 @@ const easProjectId = process.env.EAS_PROJECT_ID;
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: env === 'production' ? 'LifeTracker' : `LifeTracker (${env})`,
+  name: env === 'production' ? 'Timelance' : `Timelance (${env})`,
   slug: 'lifetracker-mobile',
   scheme: 'lifetracker',
   version: '0.2.0',
   orientation: 'portrait',
+  icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   runtimeVersion: { policy: 'appVersion' },
   ...(process.env.EXPO_OWNER ? { owner: process.env.EXPO_OWNER } : {}),
@@ -43,10 +44,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
     supportsTablet: true,
     config: { usesNonExemptEncryption: false },
+    // The splash is dark in both modes: light status bar text until the app takes over.
+    infoPlist: { UIStatusBarStyle: 'UIStatusBarStyleLightContent' },
     ...(linkHost ? { associatedDomains: [`applinks:${linkHost}`] } : {}),
   },
   android: {
     package: androidPackage,
+    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0A1A6B' },
     versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
     ...(linkHost ? {
       intentFilters: [{
@@ -67,22 +71,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-community/datetimepicker',
     // Premium calendar integration: device calendar events are read on the device only (never uploaded).
     ['expo-calendar', {
-      calendarPermission: 'LifeTracker shows your calendar events in the planner and turns them into time entries. Events stay on your device.',
+      calendarPermission: 'Timelance shows your calendar events in the planner and turns them into time entries. Events stay on your device.',
     }],
     // Live Activity for the running timer (Lock Screen + Dynamic Island). Needs a development build; Expo Go skips it.
     ['expo-widgets', {
       groupIdentifier: `group.${bundleId}`,
       widgets: [{
         name: 'TodayWidget',
-        displayName: 'LifeTracker',
+        displayName: 'Timelance',
         description: 'Today: tracked time, the running timer and your next planned activities.',
         supportedFamilies: ['systemSmall', 'systemMedium', 'systemLarge'],
       }],
     }],
+    // Brand splash: the icon and the wordmark on deep navy, the same in light and dark mode.
     ['expo-splash-screen', {
-      backgroundColor: '#F7F8FA',
-      dark: { backgroundColor: '#101218' },
-      imageWidth: 120,
+      image: './assets/splash.png',
+      backgroundColor: '#070B24',
+      dark: { image: './assets/splash.png', backgroundColor: '#070B24' },
+      imageWidth: 220,
     }],
   ],
   experiments: { typedRoutes: false },

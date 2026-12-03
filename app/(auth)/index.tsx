@@ -26,7 +26,7 @@ export default function Welcome() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.xxl, paddingTop: spacing.huge, paddingBottom: spacing.xl, gap: spacing.xxxl }}>
         <View style={{ gap: spacing.lg }}>
           <Logo size={52} />
-          <AppText variant="display" accessibilityRole="header">LifeTracker</AppText>
+          <AppText variant="display" accessibilityRole="header">Timelance</AppText>
           <AppText variant="title" tone="secondary" weight="medium">{t('welcome.slogan')}</AppText>
         </View>
         <View style={{ gap: spacing.xl }}>

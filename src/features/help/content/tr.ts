@@ -12,11 +12,11 @@ export const helpTr: HelpContent = {
   },
   articles: [
     {
-      id: 'overview', group: 'start', title: 'LifeTracker’a hızlı bakış',
+      id: 'overview', group: 'start', title: 'Timelance’e hızlı bakış',
       summary: 'Sekmeler ne işe yarar, nereden başlamalı?',
       sections: [
         {
-          body: 'LifeTracker üç şey yapar: gününü planlarsın, zamanını takip edersin ve nereye gittiğini görürsün. Her şey önce bu cihaza kaydedilir, internet gelince hesabınla eşitlenir.',
+          body: 'Timelance üç şey yapar: gününü planlarsın, zamanını takip edersin ve nereye gittiğini görürsün. Her şey önce bu cihaza kaydedilir, internet gelince hesabınla eşitlenir.',
         },
         {
           title: 'Sekmeler',
@@ -413,7 +413,7 @@ export const helpTr: HelpContent = {
           steps: [
             'Ana ekranda boş bir yere basılı tut.',
             'Sol üstteki “Düzenle”ye, ardından “Widget ekle”ye dokun.',
-            '“LifeTracker”ı ara ve küçük, orta ya da büyük boyutu seç.',
+            '“Timelance”i ara ve küçük, orta ya da büyük boyutu seç.',
             '“Widget ekle”ye dokun ve yerleştir.',
           ],
         },

@@ -1,5 +1,5 @@
 /**
- * What LifeTracker Premium unlocks, and the limits of the free plan. Pure: shared by the app and the tests.
+ * What Timelance Premium unlocks, and the limits of the free plan. Pure: shared by the app and the tests.
  *
  * Limits are enforced on the device (the app is offline-first, so the server never rejects a queued change because
  * of a plan): an expired subscription keeps everything already created working and visible, it only stops adding

@@ -16,7 +16,7 @@ export default function AboutSettings() {
     <AppScreen back="back" title={t('settings.about.title')}>
       <View style={{ alignItems: 'center', gap: 8, paddingVertical: 16 }}>
         <Logo size={56} />
-        <AppText variant="title">LifeTracker</AppText>
+        <AppText variant="title">Timelance</AppText>
         <AppText tone="secondary" align="center">{t('welcome.slogan')}</AppText>
       </View>
       <AppListGroup>

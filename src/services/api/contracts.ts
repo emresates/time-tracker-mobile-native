@@ -23,7 +23,7 @@ export type Profile = {
   weekStartDay: WeekDay;
   createdAt: string;
   updatedAt: string;
-  /** LifeTracker Premium, kept up to date by the store webhook (absent on older servers). */
+  /** Timelance Premium, kept up to date by the store webhook (absent on older servers). */
   premium?: PremiumStatus;
 };
 

@@ -12,11 +12,11 @@ export const helpEn: HelpContent = {
   },
   articles: [
     {
-      id: 'overview', group: 'start', title: 'LifeTracker at a glance',
+      id: 'overview', group: 'start', title: 'Timelance at a glance',
       summary: 'What each tab is for and where to begin.',
       sections: [
         {
-          body: 'LifeTracker does three things: you plan your day, track your time and see where it goes. Everything is saved on this device first and syncs with your account when you are online.',
+          body: 'Timelance does three things: you plan your day, track your time and see where it goes. Everything is saved on this device first and syncs with your account when you are online.',
         },
         {
           title: 'Tabs',
@@ -393,7 +393,7 @@ export const helpEn: HelpContent = {
           steps: [
             'Touch and hold an empty area of the Home Screen.',
             'Tap “Edit” at the top left, then “Add Widget”.',
-            'Search for “LifeTracker” and pick small, medium or large.',
+            'Search for “Timelance” and pick small, medium or large.',
             'Tap “Add Widget” and place it.',
           ],
         },

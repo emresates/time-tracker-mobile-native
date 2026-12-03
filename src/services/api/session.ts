@@ -136,7 +136,7 @@ export function deviceId() {
 function deviceName() {
   const name = Constants.deviceName?.trim();
   const platform = Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : Platform.OS;
-  return (name ? `${name} · ${platform}` : `LifeTracker ${platform}`).slice(0, 100);
+  return (name ? `${name} · ${platform}` : `Timelance ${platform}`).slice(0, 100);
 }
 
 export function publicRequest<T>(path: string, options?: RequestOptions) {
