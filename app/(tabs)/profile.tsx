@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Compass, Crown, Info, LifeBuoy, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
+import { Bell, CalendarDays, ChevronRight, Compass, Crown, Info, LifeBuoy, LogOut, MonitorSmartphone, Palette, RefreshCw, Settings2, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View, Pressable } from 'react-native';
@@ -9,7 +9,7 @@ import {
 import { logout, pendingChangeCount } from '@/features/auth/account';
 import { useEntryTotals, useProfile, useProjects } from '@/features/data/hooks';
 import { useTourProgress } from '@/features/help/tour';
-import { PremiumGradient, premiumGold } from '@/features/premium/components';
+import { PremiumGradient, ProBadge, premiumGold } from '@/features/premium/components';
 import { usePremium } from '@/features/premium/state';
 import { useSyncIndicator } from '@/features/synchronization/SyncIndicator';
 import { useSync } from '@/services/sync/engine';
@@ -82,6 +82,7 @@ export default function Profile() {
         <AppListItem icon={Palette} iconColor={colors.primary} title={t('settings.appearance.title')} onPress={() => router.push('/settings/appearance')} />
         <AppListItem icon={Settings2} iconColor={colors.primary} title={t('settings.preferences.title')} onPress={() => router.push('/settings/preferences')} />
         <AppListItem icon={Bell} iconColor={colors.primary} title={t('notifications.title')} onPress={() => router.push('/settings/notifications')} />
+        <AppListItem icon={CalendarDays} iconColor={colors.primary} title={t('calendarSync.title')} trailing={<ProBadge />} onPress={() => router.push('/settings/calendar')} />
         <AppListItem icon={RefreshCw} iconColor={colors.primary} title={t('settings.sync.title')}
           value={indicator === 'pending' ? t('sync.status.pendingCount', { count: pending }) : t(`sync.status.${indicator}`)}
           onPress={() => router.push('/settings/sync')} />

@@ -17,6 +17,15 @@ export type NotificationSettings = {
   activityStart: boolean;
   /** Reminders and start notifications for recurring activities. */
   recurring: boolean;
+  /** Nudge when a planned activity started a few minutes ago and no matching timer runs. */
+  missedStart: boolean;
+  /** Evening nudge on days with nothing tracked. */
+  idleReminder: boolean;
+  idleReminderMinute: number;
+  idleReminderDays: 'all' | 'weekdays';
+  /** Evening reminder about goals not reached yet (Premium, like goals). */
+  goalReminder: boolean;
+  goalReminderMinute: number;
   /** Warning when a timer has been running for a long time. */
   timerReminder: boolean;
   timerReminderHours: number;
@@ -40,7 +49,9 @@ export type NotificationSettings = {
 
 export const defaultNotificationSettings: NotificationSettings = {
   enabled: true,
-  activityReminder: true, reminderMinutes: 10, activityStart: true, recurring: true,
+  activityReminder: true, reminderMinutes: 10, activityStart: true, recurring: true, missedStart: true,
+  idleReminder: true, idleReminderMinute: 18 * 60, idleReminderDays: 'weekdays',
+  goalReminder: true, goalReminderMinute: 20 * 60,
   timerReminder: true, timerReminderHours: 2,
   dailySummary: true, dailySummaryMinute: 21 * 60,
   weeklySummary: true, weeklySummaryDay: 0, weeklySummaryMinute: 20 * 60,
@@ -66,6 +77,9 @@ export function normalizeSettings(input: Partial<NotificationSettings> | null | 
     dailySummaryMinute: clampMinute(value.dailySummaryMinute, defaultNotificationSettings.dailySummaryMinute),
     weeklySummaryMinute: clampMinute(value.weeklySummaryMinute, defaultNotificationSettings.weeklySummaryMinute),
     dailyPlanMinute: clampMinute(value.dailyPlanMinute, defaultNotificationSettings.dailyPlanMinute),
+    idleReminderMinute: clampMinute(value.idleReminderMinute, defaultNotificationSettings.idleReminderMinute),
+    idleReminderDays: value.idleReminderDays === 'all' ? 'all' : 'weekdays',
+    goalReminderMinute: clampMinute(value.goalReminderMinute, defaultNotificationSettings.goalReminderMinute),
     quietStart: clampMinute(value.quietStart, defaultNotificationSettings.quietStart),
     quietEnd: clampMinute(value.quietEnd, defaultNotificationSettings.quietEnd),
     timeZone: value.timeZone === 'account' ? 'account' : 'device',

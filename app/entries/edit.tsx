@@ -28,29 +28,34 @@ function combine(day: Date, time: Date) {
 
 export default function EditEntry() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ id?: string; date?: string }>();
+  // `start`, `end` (epoch ms) and `description` prefill a new entry (e.g. from a calendar event).
+  const params = useLocalSearchParams<{ id?: string; date?: string; start?: string; end?: string; description?: string }>();
   const existing = useEntity('TimeEntry', params.id);
   if (params.id && !existing.data) {
     return <AppScreen back="close" title={t('entries.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }
-  return <EntryForm key={existing.data?.id ?? 'new'} entry={existing.data ?? undefined} date={params.date} />;
+  const prefill = params.start && params.end && Number(params.end) > Number(params.start)
+    ? { start: Number(params.start), end: Number(params.end), description: params.description ?? '' } : undefined;
+  return <EntryForm key={existing.data?.id ?? 'new'} entry={existing.data ?? undefined} date={params.date} prefill={prefill} />;
 }
 
-function EntryForm({ entry, date }: { entry?: TimeEntry; date?: string }) {
+function EntryForm({ entry, date, prefill }: { entry?: TimeEntry; date?: string; prefill?: { start: number; end: number; description: string } }) {
   const { t } = useTranslation();
   const gate = usePremiumGate();
   const router = useRouter();
   const isTimer = entry?.source === 'Timer';
-  const [day, setDay] = useState(() => (entry ? startOfDay(new Date(entry.startedAt)) : date ? fromDayKey(date) : startOfDay(new Date())));
+  const [day, setDay] = useState(() => (entry ? startOfDay(new Date(entry.startedAt)) : prefill ? startOfDay(new Date(prefill.start)) : date ? fromDayKey(date) : startOfDay(new Date())));
   const [startTime, setStartTime] = useState(() => {
     if (entry) return new Date(entry.startedAt);
+    if (prefill) return new Date(prefill.start);
     const now = new Date(); now.setMinutes(now.getMinutes() - 60, 0, 0); return now;
   });
   const [endTime, setEndTime] = useState(() => {
     if (entry) return new Date(entry.endedAt);
+    if (prefill) return new Date(prefill.end);
     const now = new Date(); now.setSeconds(0, 0); return now;
   });
-  const [activity, setActivity] = useState<Activity>(() => ({ ...entry?.activity, description: entry?.activity.description ?? '' }));
+  const [activity, setActivity] = useState<Activity>(() => ({ ...entry?.activity, description: entry?.activity.description ?? prefill?.description ?? '' }));
   const [tagsText, setTagsText] = useState(() => (entry?.activity.tags ?? []).join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);

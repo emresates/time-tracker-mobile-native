@@ -1,6 +1,6 @@
 import { addDays, addMonths, startOfDay } from 'date-fns';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BarChart3, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react-native';
+import { BarChart3, ChevronLeft, ChevronRight, Newspaper, Sparkles } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -141,6 +141,8 @@ export default function Insights() {
       <AppListGroup>
         <AppListItem icon={Sparkles} iconColor={theme.colors.primary} title={t('analytics.title')} subtitle={t('analytics.entryHint')}
           onPress={() => router.push('/analytics')} />
+        <AppListItem icon={Newspaper} iconColor={theme.colors.primary} title={t('recap.entry')} subtitle={t('recap.entryHint')}
+          onPress={() => router.push('/recap')} />
       </AppListGroup>
 
       <GoalsSummary />

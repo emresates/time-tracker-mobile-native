@@ -5,7 +5,9 @@ import type { PlannerItem } from '@/features/planner/repository';
 import type { NotificationSettings } from './settings';
 import { addDaysToDayKey, minuteOfDay, zonedParts, zonedTimeToInstant } from './zone';
 
-export type NotificationKind = 'activityReminder' | 'activityStart' | 'timerReminder' | 'dailySummary' | 'weeklySummary' | 'dailyPlan';
+export type NotificationKind =
+  | 'activityReminder' | 'activityStart' | 'missedStart' | 'timerReminder' | 'idleReminder' | 'goalReminder'
+  | 'dailySummary' | 'weeklySummary' | 'dailyPlan';
 
 export type PlannedNotification = {
   /** Stable per logical notification, so unchanged ones are not rescheduled. */
@@ -33,11 +35,18 @@ export type PlanInput = {
   planner: PlannerItem[];
   /** Running or paused timer, with its elapsed seconds at `now`. */
   /** `id` identifies the timer session, so a notification's Stop button only ever acts on the session it was made for. */
-  timer: { id: string; title: string; running: boolean; elapsedSeconds: number } | null;
+  timer: { id: string; title: string; running: boolean; elapsedSeconds: number; projectId?: string | null; categoryId?: string | null } | null;
   /** Seconds of saved time entries in today's window (excluding a running timer). */
   trackedTodaySeconds: number;
   /** Current week so far and the previous full week, plus the top projects of this week. */
   week: { totalSeconds: number; previousSeconds: number; top: { name: string; seconds: number }[] };
+  /**
+   * Goals that are not yet reached in their current period (Premium; empty otherwise). `lastDay` is true when today
+   * is the last day of the period, so a weekly goal is only nudged on the day it can still be saved.
+   */
+  goals?: { id: string; title: string; remainingSeconds: number; period: 'Daily' | 'Weekly'; lastDay: boolean; projectId: string | null; categoryId: string | null }[];
+  /** Goal periods of this week so far and how many reached their target (Premium; null without goals). */
+  weekGoals?: { met: number; total: number } | null;
   t: Translate;
   formatDuration: (seconds: number) => string;
   formatMinute: (minute: number) => string;
@@ -48,6 +57,16 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Summaries further ahead than this would show stale numbers, so they carry a generic text instead. */
 const FRESH_WINDOW = DAY;
+/** A planned activity without a matching timer this long after its start gets a nudge. */
+export const MISSED_START_MINUTES = 10;
+
+type Scope = { projectId?: string | null; categoryId?: string | null };
+/** Whether a running timer counts for something planned or a goal: same project, else same category, else anything. */
+export function timerCovers(timer: Scope, target: Scope) {
+  if (target.projectId) return timer.projectId === target.projectId;
+  if (target.categoryId) return timer.categoryId === target.categoryId;
+  return true;
+}
 
 export function isQuiet(at: number, settings: NotificationSettings, timeZone: string) {
   if (!settings.quietHours || settings.quietStart === settings.quietEnd) return false;
@@ -94,6 +113,59 @@ export function buildNotificationPlan(input: PlanInput): PlannedNotification[] {
         title: t('notifications.content.startTitle', { title: item.title }),
         body: `${range(item)} · ${t('notifications.content.startBody')}`,
       });
+    }
+    // Still not started a while after its start: suggest starting the timer (gone as soon as a matching timer runs).
+    const missedAt = start + MISSED_START_MINUTES * 60_000;
+    const covered = !!input.timer && timerCovers(input.timer, item);
+    if (settings.missedStart && missedAt > now && !covered && missedAt < start + item.durationMinutes * 60_000) {
+      result.push({
+        id: `lt-missed-${item.id}`, kind: 'missedStart', at: missedAt, url, category: 'activity', data,
+        title: t('notifications.content.missedTitle', { title: item.title, minutes: MISSED_START_MINUTES }),
+        body: t('notifications.content.missedBody'),
+      });
+    }
+  }
+
+  // Nothing tracked by the evening: a gentle nudge. Today only when nothing is tracked or running yet; the next days
+  // are re-checked whenever the app opens or time is tracked.
+  if (settings.idleReminder) {
+    for (let offset = 0; offset < 3; offset++) {
+      const day = addDaysToDayKey(today, offset);
+      const at = zonedTimeToInstant(day, settings.idleReminderMinute, zone);
+      if (at <= now) continue;
+      const weekday = zonedParts(at, zone).weekday;
+      if (settings.idleReminderDays === 'weekdays' && (weekday === 0 || weekday === 6)) continue;
+      if (day === today && (input.trackedTodaySeconds >= 60 || input.timer)) continue;
+      result.push({
+        id: `lt-idle-${day}`, kind: 'idleReminder', at, url: 'lifetracker://timer/start',
+        title: t('notifications.content.idleTitle'), body: t('notifications.content.idleBody'),
+      });
+    }
+  }
+
+  // Goals still open tonight (data is only known for today). A running timer that counts is projected to that time.
+  if (settings.goalReminder && input.goals?.length) {
+    const at = zonedTimeToInstant(today, settings.goalReminderMinute, zone);
+    if (at > now) {
+      const open = input.goals
+        .filter(goal => goal.period === 'Daily' || goal.lastDay)
+        .map(goal => {
+          const projected = input.timer?.running && timerCovers(input.timer, goal) ? (at - now) / 1000 : 0;
+          return { ...goal, remainingSeconds: goal.remainingSeconds - projected };
+        })
+        .filter(goal => goal.remainingSeconds >= 60)
+        .sort((a, b) => a.remainingSeconds - b.remainingSeconds);
+      if (open.length) {
+        const first = open[0];
+        result.push({
+          id: `lt-goal-${today}`, kind: 'goalReminder', at, url: 'lifetracker://goals',
+          title: open.length === 1
+            ? t('notifications.content.goalTitle', { title: first.title, time: input.formatDuration(first.remainingSeconds) })
+            : t('notifications.content.goalsTitle', { count: open.length }),
+          body: open.length === 1 ? t(first.period === 'Daily' ? 'notifications.content.goalBodyDay' : 'notifications.content.goalBodyWeek')
+            : open.slice(0, 3).map(goal => `${goal.title} ${input.formatDuration(goal.remainingSeconds)}`).join(' · '),
+        });
+      }
     }
   }
 
@@ -166,8 +238,9 @@ export function buildNotificationPlan(input: PlanInput): PlannedNotification[] {
           body += ` ${t(change >= 0 ? 'notifications.content.weeklyUp' : 'notifications.content.weeklyDown', { percent: Math.abs(change) })}`;
         }
         if (top[0]) body += ` ${t('notifications.content.weeklyTop', { name: top[0].name, duration: input.formatDuration(top[0].seconds) })}`;
+        if (input.weekGoals?.total) body += ` ${t('notifications.content.weeklyGoals', { met: input.weekGoals.met, total: input.weekGoals.total })}`;
       }
-      result.push({ id: `lt-weekly-${day}`, kind: 'weeklySummary', at, url: 'lifetracker://insights', title: t('notifications.content.weeklyTitle'), body });
+      result.push({ id: `lt-weekly-${day}`, kind: 'weeklySummary', at, url: 'lifetracker://recap', title: t('notifications.content.weeklyTitle'), body });
       break;
     }
   }

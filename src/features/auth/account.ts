@@ -7,6 +7,7 @@ import { resetTimerStore } from '@/features/timer/engine';
 import { schedulePomodoroAlarms } from '@/features/focus/alarms';
 import { resetPomodoroStore, stopPomodoro } from '@/features/focus/pomodoro';
 import { cancelPlannedNotifications, dismissDeliveredNotifications } from '@/features/notifications/scheduler';
+import { resetCalendarSettings } from '@/features/calendar/state';
 import { resetNotificationSettings } from '@/features/notifications/settings';
 import { resetPremium } from '@/features/premium/state';
 import { disconnectStore } from '@/features/premium/purchases';
@@ -48,6 +49,7 @@ async function forgetLocally(owner: string | null, scope: 'synced' | 'everything
   if (owner) await wipeOwner(owner, scope).catch(() => undefined);
   await clearDeviceSurfaces();
   resetNotificationSettings();
+  resetCalendarSettings();
   resetSyncState();
   await clearSession();
 }

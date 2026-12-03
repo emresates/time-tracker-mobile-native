@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { addDays, addMonths, isSameDay, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarCog, ChevronLeft, ChevronRight, Move, Plus } from 'lucide-react-native';
+import { CalendarCog, CalendarDays, ChevronLeft, ChevronRight, Move, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { markKey, WeekStrip } from '@/components/calendar/WeekStrip';
 import { AppBanner, AppErrorState, AppIconButton, AppLink, AppScreen, AppSegmentedControl, AppText, showToast, SkeletonList } from '@/components/ui';
 import { useTasks, useTimeEntries } from '@/features/data/hooks';
@@ -14,6 +14,8 @@ import { TourHint } from '@/features/help/components';
 import { SpotlightTarget } from '@/features/help/spotlight';
 import { DayActionsSheet } from '@/features/planner/DayActionsSheet';
 import { DayTimeline } from '@/features/planner/DayTimeline';
+import { eventsOnDay, type CalendarEvent } from '@/features/calendar/events';
+import { useCalendarEvents } from '@/features/calendar/state';
 import { movePlannerItem, setPlannerCompleted, usePlannerItems, usePlannerMutation, type PlannerItem } from '@/features/planner/repository';
 import { useStartTimer } from '@/features/timer/components';
 import { useSession } from '@/services/api/session';
@@ -56,6 +58,14 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
   const items = usePlannerItems(dayKey(window.from), dayKey(window.to));
   const entries = useTimeEntries({ from: window.from, until: addDays(window.to, 1) });
   const tasks = useTasks();
+  // Premium calendar integration: the day's device calendar events (empty when off).
+  const dayEnd = useMemo(() => addDays(anchor, 1), [anchor]);
+  const calendarEvents = useCalendarEvents(anchor, dayEnd);
+  const dayEvents = useMemo(() => eventsOnDay(calendarEvents, anchor.getTime(), dayEnd.getTime()), [calendarEvents, anchor, dayEnd]);
+  const openEvent = (event: CalendarEvent) => router.push({
+    pathname: '/calendar/event',
+    params: { id: event.id, title: event.title, start: String(event.start), end: String(event.end), allDay: event.allDay ? '1' : '0', location: event.location ?? '', color: event.color },
+  });
   const weekItems = usePlannerItems(dayKey(startOfWeek(anchor, { weekStartsOn })), dayKey(addDays(startOfWeek(anchor, { weekStartsOn }), 6)));
 
   const toggle = usePlannerMutation((item: PlannerItem) => setPlannerCompleted(item, !item.completed));
@@ -133,8 +143,12 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
         ) : items.isPending ? (
           <View style={{ padding: 20 }}><SkeletonList rows={4} /></View>
         ) : view === 'day' ? (
-          <DayTimeline day={anchor} items={items.data ?? []} entries={entries.data ?? []} lookups={lookups}
-            onCreate={minute => create(anchor, minute)} onOpen={openItem} onMove={move} onToggle={toggleItem} onStartTimer={startFor} />
+          <>
+            {dayEvents.allDay.length ? <AllDayEvents events={dayEvents.allDay} onOpen={openEvent} /> : null}
+            <DayTimeline day={anchor} items={items.data ?? []} entries={entries.data ?? []} lookups={lookups}
+              onCreate={minute => create(anchor, minute)} onOpen={openItem} onMove={move} onToggle={toggleItem} onStartTimer={startFor}
+              events={dayEvents.timed} onOpenEvent={openEvent} />
+          </>
         ) : view === 'week' ? (
           <WeekView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} onOpen={openItem} onCreate={create}
             onSelectDay={day => { setAnchor(day); setView('day'); }} onDayActions={setActionsDay} />
@@ -154,6 +168,28 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
         <DayActionsSheet visible onClose={() => setActionsDay(null)} day={actionsDay} items={items.data ?? []} />
       ) : null}
     </AppScreen>
+  );
+}
+
+/** All-day calendar events of the shown day, as a scrollable row of chips above the timeline. */
+function AllDayEvents({ events, onOpen }: { events: CalendarEvent[]; onOpen: (event: CalendarEvent) => void }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8, alignItems: 'center' }}>
+      <AppText variant="caption" tone="tertiary">{t('calendarSync.allDay')}</AppText>
+      {events.map(event => (
+        <Pressable key={event.key} accessibilityRole="button" accessibilityLabel={`${event.title}, ${t('calendarSync.allDay')}`} onPress={() => onOpen(event)}
+          style={({ pressed }) => ({
+            flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999,
+            borderWidth: 1.5, borderStyle: 'dashed', borderColor: event.color, backgroundColor: pressed ? colors.surfacePressed : colors.surface,
+          })}>
+          <CalendarDays size={12} color={event.color} />
+          <AppText variant="footnote" weight="semibold" numberOfLines={1} style={{ maxWidth: 180 }}>{event.title}</AppText>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 

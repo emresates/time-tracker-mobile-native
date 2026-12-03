@@ -130,6 +130,9 @@ function AccountNavigation({ ownerId }: { ownerId: string | null }) {
           <Stack.Screen name="help/tour" />
           <Stack.Screen name="premium" options={{ presentation: 'modal' }} />
           <Stack.Screen name="goals/index" />
+          <Stack.Screen name="recap" />
+          <Stack.Screen name="settings/calendar" />
+          <Stack.Screen name="calendar/event" options={{ presentation: 'modal' }} />
           <Stack.Screen name="goals/edit" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         {/* Email links must open whether or not the user is signed in. */}

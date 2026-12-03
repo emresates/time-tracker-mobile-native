@@ -78,6 +78,8 @@ export function NotificationDriver() {
           error => { showToast(errorMessage(error, t), { tone: 'error' }); if (url) router.push(url.replace('lifetracker://', '/') as Href); });
         return;
       }
+      // "Still on it": the answer is the dismissal itself, the timer keeps running.
+      if (action === 'keep-going') return;
       if (action === 'stop-timer') {
         // A reminder from an earlier timer session (still in the notification centre) must not stop a newer timer.
         const current = activeTimerId();

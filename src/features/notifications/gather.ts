@@ -1,6 +1,8 @@
 import { overlapSeconds } from '@/features/analytics/metrics';
 import { listPlannerItems } from '@/features/planner/repository';
 import { usePomodoro } from '@/features/focus/pomodoro';
+import { goalProgress, periodKey } from '@/features/goals/progress';
+import { premiumOf, usePremiumStore } from '@/features/premium/state';
 import { elapsedSeconds, isActive, timerActivity, timerStatus, useTimerStore } from '@/features/timer/engine';
 import i18n from '@/locales/i18n';
 import type { Profile } from '@/services/api/contracts';
@@ -53,9 +55,37 @@ export async function gatherPlanInput(ownerId: string, settings: NotificationSet
   const activity = active ? timerActivity(active) : null;
   const timerTitle = activity ? activity.description?.trim() || (activity.projectId ? projects.get(activity.projectId) : null) || i18n.t('timer.untitled') : '';
 
+  // Goals are Premium: their reminder and the weekly score are only planned while it is active.
+  const goals = premiumOf(usePremiumStore.getState()) ? (await listEntities(ownerId, 'Goal')).filter(goal => !goal.data.isArchived) : [];
+  const goalEntries = goals.length ? await listTimeEntries(ownerId, { from: new Date(previousStart - 86_400_000), until: new Date(now) }) : [];
+  const options = { now, timeZone, weekStartsOn, historyLength: 7 };
+  const lastDayOfWeek = addDaysToDayKey(weekStartKey, 6) === today;
+  const openGoals = goals.map(goal => ({ goal, progress: goalProgress(goal.data, goalEntries, options) }))
+    .filter(({ progress }) => !progress.current.met)
+    .map(({ goal, progress }) => ({
+      id: goal.id, title: goal.data.title, period: goal.data.period, lastDay: goal.data.period === 'Daily' || lastDayOfWeek,
+      remainingSeconds: progress.targetSeconds - progress.current.seconds,
+      projectId: goal.data.projectId ?? null, categoryId: goal.data.categoryId ?? null,
+    }));
+  let weekGoals: { met: number; total: number } | null = null;
+  if (goals.length) {
+    weekGoals = { met: 0, total: 0 };
+    const weekKey = periodKey(today, 'Weekly', weekStartsOn);
+    for (const goal of goals) {
+      const progress = goalProgress(goal.data, goalEntries, options);
+      // This week's periods: the week itself, or each day of it up to today.
+      const periods = goal.data.period === 'Weekly' ? progress.history.slice(-1) : progress.history.filter(period => period.key >= weekKey);
+      weekGoals.total += periods.length;
+      weekGoals.met += periods.filter(period => period.met).length;
+    }
+  }
+
   return {
-    now, settings, timeZone, planner,
-    timer: active ? { id: active.kind === 'local' ? active.id : active.timer.id, title: timerTitle, running: timerStatus(active) === 'Running', elapsedSeconds: elapsedSeconds(active, now) } : null,
+    now, settings, timeZone, planner, goals: openGoals, weekGoals,
+    timer: active ? {
+      id: active.kind === 'local' ? active.id : active.timer.id, title: timerTitle, running: timerStatus(active) === 'Running', elapsedSeconds: elapsedSeconds(active, now),
+      projectId: activity?.projectId ?? null, categoryId: activity?.categoryId ?? null,
+    } : null,
     trackedTodaySeconds: sum(dayStart, now),
     week: { totalSeconds: sum(weekStart, now), previousSeconds: sum(previousStart, weekStart), top },
     t: (key, options) => (i18n.t as unknown as (key: string, options?: Record<string, unknown>) => string)(key, options),

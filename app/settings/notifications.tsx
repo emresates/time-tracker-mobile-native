@@ -17,6 +17,10 @@ import {
   reminderMinuteOptions, timerReminderHourOptions, updateNotificationSettings, useNotificationSettings, type NotificationSettings,
 } from '@/features/notifications/settings';
 import { deviceTimeZone, isValidTimeZone } from '@/features/notifications/zone';
+import { MISSED_START_MINUTES } from '@/features/notifications/plan';
+import { ProBadge } from '@/features/premium/components';
+import { usePremiumGate } from '@/features/premium/gate';
+import { usePremium } from '@/features/premium/state';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatDate } from '@/utils/format';
 
@@ -41,6 +45,8 @@ export default function NotificationSettingsScreen() {
   const profile = useProfile();
   const set = (patch: Partial<NotificationSettings>) => { void updateNotificationSettings(patch).then(() => client.invalidateQueries({ queryKey: ['notifications'] })); };
   const off = !settings.enabled;
+  const premium = usePremium();
+  const gate = usePremiumGate();
 
   const permission = useQuery({ queryKey: ['notifications', 'permission'], queryFn: notificationPermission });
   useEffect(() => {
@@ -107,6 +113,28 @@ export default function NotificationSettingsScreen() {
         <SwitchRow title={t('notifications.recurring')} value={settings.recurring} disabled={off} onChange={recurring => set({ recurring })} />
       </AppListGroup>
 
+      <AppListGroup header={t('notifications.smart')} footer={t('notifications.smartHint', { minutes: MISSED_START_MINUTES })}>
+        <SwitchRow title={t('notifications.missedStart')} value={settings.missedStart} disabled={off} onChange={missedStart => set({ missedStart })} />
+        <SwitchRow title={t('notifications.idleReminder')} value={settings.idleReminder} disabled={off} onChange={idleReminder => set({ idleReminder })} />
+        {settings.idleReminder ? (
+          <Indented>
+            <AppSegmentedControl<'weekdays' | 'all'> value={settings.idleReminderDays} onChange={idleReminderDays => set({ idleReminderDays })} options={[
+              { value: 'weekdays', label: t('notifications.idleDays.weekdays') }, { value: 'all', label: t('notifications.idleDays.all') },
+            ]} />
+            <AppDateTimeField label={t('notifications.at')} mode="time" value={toDate(settings.idleReminderMinute)} onChange={date => set({ idleReminderMinute: toMinute(date) })} />
+          </Indented>
+        ) : null}
+        <AppListItem title={t('notifications.goalReminder')} chevron={false} disabled={off}
+          subtitle={premium ? undefined : t('notifications.goalReminderHint')}
+          trailing={premium ? <AppSwitch label={t('notifications.goalReminder')} value={settings.goalReminder} disabled={off} onValueChange={goalReminder => set({ goalReminder })} /> : <ProBadge />}
+          onPress={premium ? undefined : () => { gate('goals'); }} />
+        {premium && settings.goalReminder ? (
+          <Indented>
+            <AppDateTimeField label={t('notifications.at')} mode="time" value={toDate(settings.goalReminderMinute)} onChange={date => set({ goalReminderMinute: toMinute(date) })} />
+          </Indented>
+        ) : null}
+      </AppListGroup>
+
       <AppListGroup header={t('notifications.timer')}>
         <SwitchRow title={t('notifications.timerReminder')} value={settings.timerReminder} disabled={off} onChange={timerReminder => set({ timerReminder })} />
         {settings.timerReminder ? (
@@ -170,7 +198,6 @@ export default function NotificationSettingsScreen() {
       </AppListGroup>
 
       <AppListGroup header={t('notifications.later')} footer={t('notifications.laterHint')}>
-        <AppListItem title={t('notifications.goal')} value={t('notifications.laterValue')} chevron={false} disabled />
         <AppListItem title={t('notifications.budget')} value={t('notifications.laterValue')} chevron={false} disabled />
       </AppListGroup>
 

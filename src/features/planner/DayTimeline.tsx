@@ -1,8 +1,9 @@
-import { AlertTriangle, Check, Clock, Play, Repeat } from 'lucide-react-native';
+import { AlertTriangle, CalendarDays, Check, Clock, Play, Repeat } from 'lucide-react-native';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, PanResponder, Pressable, ScrollView, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
 import { AppText } from '@/components/ui';
+import type { CalendarEvent } from '@/features/calendar/events';
 import type { Lookups } from '@/features/data/lookups';
 import type { TimeEntry } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -28,7 +29,12 @@ type Props = {
   onMove: (item: PlannerItem, startMinute: number, durationMinutes: number) => void;
   onToggle: (item: PlannerItem) => void;
   onStartTimer: (item: PlannerItem) => void;
+  /** Timed device calendar events (Premium calendar integration), laid out next to planned blocks. */
+  events?: CalendarEvent[];
+  onOpenEvent?: (event: CalendarEvent) => void;
 };
+
+type EventBlock = { id: string; event: CalendarEvent; start: number; end: number; continuesBefore: boolean; continuesAfter: boolean };
 
 /**
  * Vertical day timeline. Planned blocks are laid out in side-by-side columns when they overlap;
@@ -36,7 +42,7 @@ type Props = {
  * the category (or the activity when it has none), so the day's actual time reads at a glance.
  * Long-press a block to drag it, drag the bottom handle to resize; both snap to 15 minutes.
  */
-export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, onMove, onToggle, onStartTimer }: Props) {
+export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, onMove, onToggle, onStartTimer, events, onOpenEvent }: Props) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const [width, setWidth] = useState(0);
@@ -57,7 +63,7 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
   }, [dayStart]);
 
   const blocks = useMemo(() => {
-    const list: (TimelineBlock & { id: string })[] = [];
+    const list: ((TimelineBlock & { id: string }) | EventBlock)[] = [];
     for (const item of items) {
       const [y, m, d] = item.date.split('-').map(Number);
       const start = new Date(y, m - 1, d).getTime() + item.startMinute * 60_000;
@@ -68,8 +74,15 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
         continuesAfter: clip.continuesAfter, editable: !clip.continuesBefore,
       });
     }
+    // Calendar events share the columns with planned blocks, so a meeting next to a plan reads as a conflict.
+    for (const event of events ?? []) {
+      if (event.allDay) continue;
+      const clip = clipToDay(event.start, event.end, dayStart, dayEnd);
+      if (!clip) continue;
+      list.push({ id: `event:${event.key}`, event, start: clip.startMinute, end: clip.endMinute, continuesBefore: clip.continuesBefore, continuesAfter: clip.continuesAfter });
+    }
     return placeBlocks(list);
-  }, [items, dayStart, dayEnd]);
+  }, [items, events, dayStart, dayEnd]);
 
   const actual = useMemo(() => entries.map(entry => {
     const clip = clipToDay(Date.parse(entry.startedAt), Date.parse(entry.endedAt), dayStart, dayEnd);
@@ -103,7 +116,10 @@ export function DayTimeline({ day, items, entries, lookups, onCreate, onOpen, on
           <TrackedBand key={entry.id} entry={entry} lookups={lookups} startMinute={startMinute} endMinute={endMinute} left={GUTTER + 6} width={gridWidth - 3} />
         )) : null}
 
-        {gridWidth > 0 ? blocks.map(block => (
+        {gridWidth > 0 ? blocks.map(block => 'event' in block ? (
+          <EventView key={block.id} block={block} left={GUTTER + 6 + (gridWidth / block.columns) * block.column}
+            width={gridWidth / block.columns - 3} onOpen={onOpenEvent} />
+        ) : (
           <Block key={block.id} block={block} left={GUTTER + 6 + (gridWidth / block.columns) * block.column}
             width={gridWidth / block.columns - 3} onOpen={onOpen} onMove={onMove} onToggle={onToggle} onStartTimer={onStartTimer}
             setScrollEnabled={setScrollEnabled} />
@@ -156,6 +172,35 @@ function TrackedBand({ entry, lookups, startMinute, endMinute, left, width }: {
         <AppText variant="caption" tone="secondary" numberOfLines={1} tabular>{detail ? `${detail} · ${range}` : range}</AppText>
       ) : null}
     </View>
+  );
+}
+
+/** A device calendar event: read-only, outlined in its calendar's color with a calendar icon, tap for actions. */
+function EventView({ block, left, width, onOpen }: { block: EventBlock & { columns: number }; left: number; width: number; onOpen?: (event: CalendarEvent) => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { event } = block;
+  const height = Math.max(22, minuteToY(block.end - block.start));
+  const compact = height < 44;
+  const range = `${formatMinuteOfDay(Math.floor(block.start))} – ${formatMinuteOfDay(Math.floor(block.end) % 1440)}`;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('calendarSync.eventA11y', { title: event.title, range })} onPress={() => onOpen?.(event)}
+      style={({ pressed }) => ({
+        position: 'absolute', top: minuteToY(block.start), left, width, height, zIndex: 1, overflow: 'hidden',
+        borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: event.color,
+        backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
+        paddingHorizontal: 8, paddingVertical: compact ? 2 : 6,
+        borderTopLeftRadius: block.continuesBefore ? 0 : 8, borderTopRightRadius: block.continuesBefore ? 0 : 8,
+        borderBottomLeftRadius: block.continuesAfter ? 0 : 8, borderBottomRightRadius: block.continuesAfter ? 0 : 8,
+      })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <CalendarDays size={11} color={event.color} strokeWidth={2.5} />
+        <AppText variant={compact ? 'caption' : 'footnote'} weight="semibold" numberOfLines={height >= 84 ? 2 : 1} style={{ flexShrink: 1 }}>{event.title}</AppText>
+      </View>
+      {!compact ? (
+        <AppText variant="caption" tone="secondary" tabular numberOfLines={1}>{event.location ? `${range} · ${event.location}` : range}</AppText>
+      ) : null}
+    </Pressable>
   );
 }
 

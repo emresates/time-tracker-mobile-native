@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  BarChart3, Check, Clock3, Crown, Download, FolderPlus, LayoutGrid, Scissors, Smartphone, Sparkles, Tags, Target, Timer, Wallet, X,
+  BarChart3, CalendarDays, Check, Clock3, Crown, Download, FolderPlus, LayoutGrid, Newspaper, Scissors, Smartphone, Sparkles, Tags, Target, Timer, Wallet, X,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -20,7 +20,7 @@ import { formatDate } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 
 const icons: Record<PremiumFeature, LucideIcon> = {
-  analytics: BarChart3, goals: Target, earnings: Wallet, pomodoroStats: Timer, widgets: Smartphone, unlimited: FolderPlus,
+  analytics: BarChart3, weeklyRecap: Newspaper, goals: Target, calendar: CalendarDays, earnings: Wallet, pomodoroStats: Timer, widgets: Smartphone, unlimited: FolderPlus,
   history: Clock3, splitMerge: Scissors, tags: Tags, export: Download, customize: LayoutGrid, pomodoroCustom: Sparkles,
 };
 

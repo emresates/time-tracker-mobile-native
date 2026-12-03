@@ -27,12 +27,13 @@ import { haptics } from '@/utils/haptics';
 
 export default function EditPlannerItem() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ id?: string; date?: string; minute?: string }>();
+  // `title` and `duration` prefill a new item (e.g. copied from a calendar event).
+  const params = useLocalSearchParams<{ id?: string; date?: string; minute?: string; title?: string; duration?: string }>();
   const existing = usePlannerItem(params.id);
   if (params.id && !existing.data) {
     return <AppScreen back="close" title={t('planner.edit')}>{existing.isPending ? <SkeletonList /> : <NotFoundState />}</AppScreen>;
   }
-  return <PlannerForm key={existing.data?.id ?? 'new'} item={existing.data ?? undefined} date={params.date} minute={params.minute} />;
+  return <PlannerForm key={existing.data?.id ?? 'new'} item={existing.data ?? undefined} date={params.date} minute={params.minute} title={params.title} duration={params.duration} />;
 }
 
 const sameRule = (a: RecurrenceRule | null, b: RecurrenceRule | null, startDate: string) =>
@@ -52,7 +53,7 @@ function askScope(labels: ScopeLabels, title: string, allowThis: boolean) {
   });
 }
 
-function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string; minute?: string }) {
+function PlannerForm({ item, date, minute, title, duration }: { item?: PlannerItem; date?: string; minute?: string; title?: string; duration?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const theme = useTheme();
@@ -62,8 +63,9 @@ function PlannerForm({ item, date, minute }: { item?: PlannerItem; date?: string
   const weekStartsOn = useWeekStart();
   const start = useStartTimer();
   const [form, setForm] = useState<PlannerInput>(() => item ?? {
-    title: '', notes: null, date: date ?? dayKey(new Date()),
-    startMinute: Math.min(1425, Math.max(0, Number(minute ?? 540) || 540)), durationMinutes: 60,
+    title: title ?? '', notes: null, date: date ?? dayKey(new Date()),
+    startMinute: Math.min(1425, Math.max(0, Number(minute ?? 540) || 540)),
+    durationMinutes: Math.min(24 * 60, Math.max(15, Math.round((Number(duration ?? 60) || 60) / 15) * 15)),
     color: 'blue', projectId: null, categoryId: null, completed: false,
   });
   const [rule, setRule] = useState<RecurrenceRule | null>(item?.rule ?? null);

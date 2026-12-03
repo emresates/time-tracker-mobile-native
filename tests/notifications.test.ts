@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildNotificationPlan, isQuiet, MAX_SCHEDULED, type PlanInput } from '../src/features/notifications/plan.ts';
+import { buildNotificationPlan, isQuiet, MAX_SCHEDULED, MISSED_START_MINUTES, type PlanInput } from '../src/features/notifications/plan.ts';
 import { applyNotificationPlan, PLAN_PREFIX } from '../src/features/notifications/scheduler.ts';
 import { defaultNotificationSettings, normalizeSettings, useNotificationSettings, type NotificationSettings } from '../src/features/notifications/settings.ts';
 import { minuteOfDay, zonedParts, zonedTimeToInstant } from '../src/features/notifications/zone.ts';
@@ -25,7 +25,9 @@ test('wall clock → instant across zones and DST gaps/overlaps', () => {
   assert.equal(zonedParts(Date.UTC(2026, 11, 6, 21, 30), IST).dayKey, '2026-12-07', 'Istanbul is already on the next day');
 });
 
-const settings = (patch: Partial<NotificationSettings> = {}) => normalizeSettings({ ...defaultNotificationSettings, quietHours: false, ...patch });
+// Smart reminders are off unless a test turns them on, so the other tests count only their own kinds.
+const settings = (patch: Partial<NotificationSettings> = {}) =>
+  normalizeSettings({ ...defaultNotificationSettings, quietHours: false, missedStart: false, idleReminder: false, goalReminder: false, ...patch });
 
 test('quiet hours wrap around midnight', () => {
   const quiet = settings({ quietHours: true, quietStart: 23 * 60, quietEnd: 7 * 60 });
@@ -153,4 +155,60 @@ test('the scheduler only touches what changed, and leaves pomodoro alarms alone'
   assert.equal(scheduled.size, 0, 'pomodoro switch off');
   await applyNotificationPlan(future, false);
   assert.equal(scheduled.size, 0, 'no permission: nothing pending');
+});
+
+const onlySmart = (patch: Partial<NotificationSettings>) => settings({
+  activityReminder: false, activityStart: false, timerReminder: false, dailyPlan: false, dailySummary: false, weeklySummary: false, ...patch,
+});
+
+test('missed start: a nudge after the start unless a matching timer runs', () => {
+  const base = onlySmart({ missedStart: true });
+  const plan = buildNotificationPlan(input({ planner: [item({})], settings: base }));
+  assert.deepEqual(kinds(plan), ['missedStart']);
+  assert.equal(plan[0].at, zonedTimeToInstant('2026-12-07', 18 * 60 + MISSED_START_MINUTES, IST));
+  assert.equal(plan[0].category, 'activity', 'carries the start-timer action');
+  const timer = { id: 't', title: 'x', running: true, elapsedSeconds: 60 };
+  assert.equal(buildNotificationPlan(input({ planner: [item({})], settings: base, timer: { ...timer, projectId: 'p1' } })).length, 0, 'same project runs');
+  assert.equal(buildNotificationPlan(input({ planner: [item({})], settings: base, timer: { ...timer, projectId: 'p2' } })).length, 1, 'another project runs');
+  assert.equal(buildNotificationPlan(input({ planner: [item({ durationMinutes: 5 })], settings: base })).length, 0, 'already over by then');
+});
+
+test('nothing tracked: evening nudge on weekdays, skipped today once time is tracked or a timer runs', () => {
+  const base = onlySmart({ idleReminder: true, idleReminderMinute: 18 * 60 });
+  // Monday 09:00: Mon, Tue, Wed evenings.
+  const plan = buildNotificationPlan(input({ settings: base }));
+  assert.deepEqual(plan.map(entry => entry.id), ['lt-idle-2026-12-07', 'lt-idle-2026-12-08', 'lt-idle-2026-12-09']);
+  assert.equal(plan[0].url, 'lifetracker://timer/start');
+  assert.deepEqual(buildNotificationPlan(input({ settings: base, trackedTodaySeconds: 1800 })).map(entry => entry.id), ['lt-idle-2026-12-08', 'lt-idle-2026-12-09']);
+  assert.equal(buildNotificationPlan(input({ settings: base, timer: { id: 't', title: 'x', running: false, elapsedSeconds: 60 } }))[0].id, 'lt-idle-2026-12-08');
+  // Friday: Saturday and Sunday are skipped on the weekdays setting.
+  const friday = zonedTimeToInstant('2026-12-11', 9 * 60, IST);
+  assert.deepEqual(buildNotificationPlan(input({ now: friday, settings: base })).map(entry => entry.id), ['lt-idle-2026-12-11']);
+  assert.equal(buildNotificationPlan(input({ now: friday, settings: { ...base, idleReminderDays: 'all' } })).length, 3);
+});
+
+test('goal reminder: open daily goals tonight, weekly ones only on the last day, a running timer projected', () => {
+  const base = onlySmart({ goalReminder: true, goalReminderMinute: 20 * 60 });
+  const goal = (patch: Partial<NonNullable<PlanInput['goals']>[number]>) => ({
+    id: 'g', title: 'Kodlama', remainingSeconds: 3600, period: 'Daily' as const, lastDay: true, projectId: 'p1', categoryId: null, ...patch,
+  });
+  const one = buildNotificationPlan(input({ settings: base, goals: [goal({})] }));
+  assert.equal(one.length, 1);
+  assert.equal(one[0].at, zonedTimeToInstant('2026-12-07', 20 * 60, IST));
+  assert.match(one[0].title, /goalTitle.*"time":"60m"/);
+  assert.equal(buildNotificationPlan(input({ settings: base, goals: [goal({ period: 'Weekly', lastDay: false })] })).length, 0, 'week not over');
+  const many = buildNotificationPlan(input({ settings: base, goals: [goal({}), goal({ id: 'h', title: 'Okuma', remainingSeconds: 1200, period: 'Weekly' })] }));
+  assert.match(many[0].title, /goalsTitle.*"count":2/);
+  assert.equal(many[0].body, 'Okuma 20m · Kodlama 60m', 'closest first');
+  // A matching timer running for the 11 hours until 20:00 covers the goal.
+  const timer = { id: 't', title: 'x', running: true, elapsedSeconds: 0, projectId: 'p1' };
+  assert.equal(buildNotificationPlan(input({ settings: base, goals: [goal({})], timer })).length, 0);
+  assert.equal(buildNotificationPlan(input({ settings: base, goals: [] })).length, 0, 'no goals (or no Premium)');
+});
+
+test('weekly report links to the recap and includes the goal score', () => {
+  const base = onlySmart({ weeklySummary: true, weeklySummaryDay: 1, weeklySummaryMinute: 20 * 60 });
+  const [weekly] = buildNotificationPlan(input({ settings: base, weekGoals: { met: 3, total: 4 }, week: { totalSeconds: 3600, previousSeconds: 0, top: [] } }));
+  assert.equal(weekly.url, 'lifetracker://recap');
+  assert.match(weekly.body, /weeklyGoals\{"met":3,"total":4\}/);
 });

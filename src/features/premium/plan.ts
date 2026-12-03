@@ -23,7 +23,7 @@ export type LimitedResource = 'projects' | 'categories' | 'dayTemplates' | 'goal
 
 /** Features shown on the paywall, in order. `feature` params name one of these to open the paywall on it. */
 export const premiumFeatures = [
-  'analytics', 'goals', 'earnings', 'pomodoroStats', 'widgets', 'unlimited', 'history', 'splitMerge', 'tags', 'export',
+  'analytics', 'weeklyRecap', 'goals', 'calendar', 'earnings', 'pomodoroStats', 'widgets', 'unlimited', 'history', 'splitMerge', 'tags', 'export',
   'customize', 'pomodoroCustom',
 ] as const;
 export type PremiumFeature = (typeof premiumFeatures)[number];

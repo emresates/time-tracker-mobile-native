@@ -29,6 +29,7 @@ export async function configureNotifications() {
     ]);
     await Notifications.setNotificationCategoryAsync('timer', [
       { identifier: 'stop-timer', buttonTitle: t('notifications.actions.stopTimer'), options: { opensAppToForeground: true } },
+      { identifier: 'keep-going', buttonTitle: t('notifications.actions.keepGoing'), options: { opensAppToForeground: false } },
       { identifier: 'open-timer', buttonTitle: t('notifications.actions.openTimer'), options: { opensAppToForeground: true } },
     ]);
   } catch {

@@ -65,6 +65,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-localization',
     'expo-sharing',
     '@react-native-community/datetimepicker',
+    // Premium calendar integration: device calendar events are read on the device only (never uploaded).
+    ['expo-calendar', {
+      calendarPermission: 'LifeTracker shows your calendar events in the planner and turns them into time entries. Events stay on your device.',
+    }],
     // Live Activity for the running timer (Lock Screen + Dynamic Island). Needs a development build; Expo Go skips it.
     ['expo-widgets', {
       groupIdentifier: `group.${bundleId}`,
