@@ -2,60 +2,62 @@ import type { TextStyle } from 'react-native';
 
 export type ColorScheme = 'light' | 'dark';
 
+// Brand-tinted neutrals: the app's grays lean toward the icon's night indigo, so every surface feels of one piece.
 const light = {
-  background: '#F7F8FA',
+  background: '#F4F5FA',
   surface: '#FFFFFF',
-  surfaceSecondary: '#EEF0F4',
-  surfacePressed: '#E6E9EF',
-  primary: '#5267DF',
-  primaryPressed: '#4356C6',
-  primarySoft: '#E8EBFB',
+  surfaceSecondary: '#EEF0F7',
+  surfacePressed: '#E5E8F2',
+  primary: '#4F63E0',
+  primaryPressed: '#3F51C8',
+  primarySoft: '#E9ECFD',
   onPrimary: '#FFFFFF',
   /** Text primary/accent on a soft (tinted) background, e.g. accent badges. */
-  primaryText: '#4356C6',
+  primaryText: '#3F51C8',
   /** Text and icons on success/warning/error/primary fills (swipe actions, solid badges). */
   onStatus: '#FFFFFF',
-  text: '#18202E',
+  text: '#141A2E',
   // Secondary and tertiary text meet WCAG AA (4.5:1) on surface and background.
-  textSecondary: '#5A6373',
-  textTertiary: '#687080',
-  border: '#E4E7ED',
-  borderStrong: '#D3D7E0',
+  textSecondary: '#555E75',
+  textTertiary: '#646C82',
+  border: '#E4E7F0',
+  borderStrong: '#D2D6E4',
   // Status colours are also used as text (errors, badges), so they meet 4.5:1 on white and on their soft tint.
-  success: '#287356',
-  successSoft: '#E3F3EC',
+  success: '#26704F',
+  successSoft: '#E2F3EA',
   warning: '#94600F',
   warningSoft: '#FBF0E0',
   error: '#B83946',
   errorSoft: '#FAE6E8',
-  overlay: 'rgba(16, 18, 24, 0.36)',
-  shadow: '#18202E',
+  overlay: 'rgba(10, 13, 32, 0.40)',
+  shadow: '#1A2150',
   timelineNow: '#D75C66',
 };
 
 const dark: typeof light = {
-  background: '#101218',
-  surface: '#181B24',
-  surfaceSecondary: '#222633',
-  surfacePressed: '#2A2F3D',
-  primary: '#8998FF',
-  primaryPressed: '#7383F2',
-  primarySoft: '#262B47',
-  onPrimary: '#101218',
-  primaryText: '#8998FF',
-  onStatus: '#101218',
-  text: '#F1F3F8',
-  textSecondary: '#9BA3B4',
-  textTertiary: '#8B93A5',
-  border: '#2B3040',
-  borderStrong: '#394055',
+  // Night indigo (the icon and the splash), not neutral gray.
+  background: '#0A0D1C',
+  surface: '#131729',
+  surfaceSecondary: '#1B2038',
+  surfacePressed: '#232945',
+  primary: '#8E9CFF',
+  primaryPressed: '#7887F5',
+  primarySoft: '#222850',
+  onPrimary: '#0A0D1C',
+  primaryText: '#9AA7FF',
+  onStatus: '#0A0D1C',
+  text: '#F2F4FF',
+  textSecondary: '#A2AAC6',
+  textTertiary: '#8C94B3',
+  border: '#232843',
+  borderStrong: '#323959',
   success: '#65C39B',
-  successSoft: '#1D3229',
+  successSoft: '#18302A',
   warning: '#E6B66C',
-  warningSoft: '#3A2F1E',
+  warningSoft: '#352B1C',
   error: '#F08089',
-  errorSoft: '#3D2328',
-  overlay: 'rgba(0, 0, 0, 0.55)',
+  errorSoft: '#3A2230',
+  overlay: 'rgba(3, 5, 14, 0.62)',
   shadow: '#000000',
   timelineNow: '#F08089',
 };
@@ -102,7 +104,7 @@ export function resolveEntityColor(value: string | null | undefined, scheme: Col
 
 export const spacing = { none: 0, xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 48 } as const;
 
-export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const radius = { xs: 5, sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
 
 export const fontWeight = {
   regular: '400', medium: '500', semibold: '600', bold: '700', heavy: '800',
@@ -133,9 +135,10 @@ export const springs = {
 
 export const elevation = {
   none: {},
-  low: { shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  medium: { shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
-  high: { shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 10 },
+  // Soft, wide and tinted (shadow colour is the brand ink): depth without a hard edge.
+  low: { shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  medium: { shadowOpacity: 0.10, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  high: { shadowOpacity: 0.18, shadowRadius: 32, shadowOffset: { width: 0, height: 14 }, elevation: 10 },
 } as const;
 
 /** Minimum interactive size (iOS 44pt, Android 48dp). */

@@ -1,18 +1,19 @@
 import { useRouter } from 'expo-router';
-import { ArrowLeftRight, Focus, Pause, Play, Square, Timer as TimerIcon, Trash2 } from 'lucide-react-native';
+import { ArrowLeftRight, CloudOff, Focus, Pause, Play, Square, Timer as TimerIcon, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { AppBadge, AppBanner, AppButton, AppEmptyState, AppListGroup, AppListItem, AppScreen, AppText, ColorDot } from '@/components/ui';
+import { NightSurface, night } from '@/components/brand/NightSurface';
+import { AppBanner, AppButton, AppEmptyState, AppListGroup, AppListItem, AppScreen, AppText, ColorDot } from '@/components/ui';
 import { TourHint } from '@/features/help/components';
-import { TimerClock, useActivityInfo, useTimerCommand } from '@/features/timer/components';
+import { LiveDot, TimerClock, useActivityInfo, useTimerCommand } from '@/features/timer/components';
 import { isActive, timerActivity, timerStartedAt, timerStatus, useTimerStore } from '@/features/timer/engine';
 import { useTheme } from '@/theme/ThemeProvider';
-import { formatDateTime, formatDuration } from '@/utils/format';
+import { formatDateTime, formatDuration, formatTime } from '@/utils/format';
 
 export default function TimerScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, radius, elevation } = useTheme();
   const snapshot = useTimerStore(state => state.snapshot);
   const outbox = useTimerStore(state => state.outbox.length);
   const busy = useTimerStore(state => state.busy);
@@ -50,17 +51,27 @@ export default function TimerScreen() {
         </View>
       )}>
       <TourHint step="timer" text={t('help.tour.timerStop')} />
-      <View style={{ alignItems: 'center', gap: 12, paddingVertical: 36 }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <AppBadge label={running ? t('timer.running') : t('timer.paused')} tone={running ? 'success' : 'warning'} />
-          {active.kind === 'local' || outbox ? <AppBadge label={t(outbox ? 'timer.offlinePending' : 'timer.localOnly')} /> : null}
+      {/* Hero on the night surface, glowing in the activity's color while it runs (like the Today card and widget). */}
+      <View style={[{ borderRadius: radius.xl, borderWidth: 1, borderColor: night.border, backgroundColor: night.base, alignItems: 'center', gap: 10, paddingVertical: 32, paddingHorizontal: 20 }, elevation.medium, { shadowColor: running ? info.color : colors.shadow }]}>
+        <NightSurface glow={info.color} glowOpacity={running ? 0.55 : 0.2} radius={radius.xl - 1} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: night.control }}>
+          {running ? <LiveDot color="#FF5A66" label={t('timer.running')} size={14} />
+            : <View accessible accessibilityLabel={t('timer.paused')}><Pause size={12} color="#F2C27A" fill="#F2C27A" /></View>}
+          <AppText variant="caption" weight="semibold" color={night.textSecondary}>{formatTime(timerStartedAt(active))}</AppText>
         </View>
-        <TimerClock snapshot={active} variant="display" style={{ fontSize: 64, lineHeight: 72, letterSpacing: -2 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
+        <TimerClock snapshot={active} variant="display" color={running ? night.text : night.textSecondary}
+          style={{ fontSize: 68, lineHeight: 76, letterSpacing: -2.5 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <ColorDot color={info.color} size={10} />
-          <AppText variant="title" numberOfLines={2} align="center">{info.title}</AppText>
+          <AppText variant="title" color={night.text} numberOfLines={2} align="center">{info.title}</AppText>
         </View>
-        {info.subtitle ? <AppText tone="secondary" align="center">{info.subtitle}</AppText> : null}
+        {info.subtitle ? <AppText color={night.textSecondary} align="center">{info.subtitle}</AppText> : null}
+        {active.kind === 'local' || outbox ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: night.control }}>
+            <CloudOff size={13} color={night.textSecondary} />
+            <AppText variant="caption" color={night.textSecondary}>{t(outbox ? 'timer.offlinePending' : 'timer.localOnly')}</AppText>
+          </View>
+        ) : null}
       </View>
       {active.kind === 'local' ? <AppBanner message={t('timer.localExplanation')} /> : null}
       {outbox ? <AppBanner tone="warning" message={t('timer.outboxExplanation')} /> : null}

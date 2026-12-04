@@ -9,8 +9,9 @@ import { DonutChart, foldSlices } from '@/components/charts/Distribution';
 import { HourHeatmap } from '@/components/charts/Heatmap';
 import {
   AppButton, AppEmptyState, AppIconButton, AppListGroup, AppListItem, AppProgressBar, AppScreen, AppSegmentedControl, AppText, ScreenSection,
-  SkeletonList, StatCard, StatRow, TrendIndicator,
+  SkeletonList,
 } from '@/components/ui';
+import { PeriodHero } from '@/features/analytics/PeriodHero';
 import { GoalsSummary } from '@/features/goals/components';
 import { markTourStep } from '@/features/help/tour';
 import { FREE_LIMITS } from '@/features/premium/plan';
@@ -138,6 +139,11 @@ export default function Insights() {
         <AppText variant="headline" align="center" style={{ flex: 1 }}>{label}</AppText>
         <AppIconButton icon={ChevronRight} label={t('calendar.next')} hitSlop={8} disabled={range.end > now} onPress={() => setAnchor(shiftPeriod(period, anchor, 1))} />
       </View>
+      {/* The period at a glance, first thing on the screen. */}
+      {!entries.isPending && (total > 0 || previousTotal > 0) ? (
+        <PeriodHero total={total} change={change(total, previousToDate)} average={average} activeDays={activeDays} totalDays={days.length}
+          series={series} labels={buckets.map(bucket => bucket.label)} />
+      ) : null}
       <AppListGroup>
         <AppListItem icon={Sparkles} iconColor={theme.colors.primary} title={t('analytics.title')} subtitle={t('analytics.entryHint')}
           onPress={() => router.push('/analytics')} />
@@ -152,12 +158,6 @@ export default function Insights() {
           action={<AppButton label={t('timer.startNew')} onPress={() => router.push('/timer/start')} />} />
       ) : (
         <>
-          <StatRow>
-            <StatCard label={t('insights.total')} value={formatDuration(total, { compact: true })}
-              trend={<TrendIndicator change={change(total, previousToDate)} />} detail={t('insights.vsPrevious')} />
-            <StatCard label={t('insights.dailyAverage')} value={formatDuration(average, { compact: true })}
-              detail={t('insights.activeDays', { count: activeDays, total: days.length })} />
-          </StatRow>
           <AppListGroup>
             <ListStat label={period === 'year' ? t('insights.mostActiveMonth') : t('insights.mostActiveDay')}
               value={best ? `${period === 'year' ? formatDate(best.start, 'monthYear') : formatDate(best.start, 'long')} · ${formatDuration(best.seconds, { compact: true })}` : '—'} />

@@ -295,7 +295,7 @@ export const en = {
     stopTimerAndStart: 'Stop timer and start',
   },
   timer: {
-    title: 'Timer', start: 'Start timer', startNew: 'Start a timer', startHint: 'Pick a project or just start tracking.',
+    title: 'Timer', start: 'Start timer', startNew: 'Start a timer', startHint: 'Pick a project or just start tracking.', startHintShort: 'Pick a project or just go',
     pause: 'Pause', resume: 'Resume', stop: 'Stop', stopAndSave: 'Stop and save', discard: 'Discard',
     running: 'Running', paused: 'Paused', open: 'Open timer', untitled: 'Time tracking',
     startedAt: 'Started {{time}}', started: 'Started', session: 'Session', pauses: 'Pauses', trackedSoFar: 'Tracked so far',

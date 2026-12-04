@@ -297,7 +297,7 @@ export const tr: Translations = {
     stopTimerAndStart: 'Kronometreyi durdur ve başlat',
   },
   timer: {
-    title: 'Kronometre', start: 'Kronometreyi başlat', startNew: 'Kronometre başlat', startHint: 'Bir proje seç ya da doğrudan takibe başla.',
+    title: 'Kronometre', start: 'Kronometreyi başlat', startNew: 'Kronometre başlat', startHint: 'Bir proje seç ya da doğrudan takibe başla.', startHintShort: 'Proje seç ya da hemen başla',
     pause: 'Duraklat', resume: 'Sürdür', stop: 'Durdur', stopAndSave: 'Durdur ve kaydet', discard: 'Kaydetmeden at',
     running: 'Sürüyor', paused: 'Duraklatıldı', open: 'Kronometreyi aç', untitled: 'Zaman takibi',
     startedAt: '{{time}} başladı', started: 'Başlangıç', session: 'Oturum', pauses: 'Duraklama', trackedSoFar: 'Şu ana kadar',

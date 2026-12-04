@@ -17,7 +17,7 @@ const icons: Record<string, LucideIcon> = { index: House, planner: CalendarDays,
 
 /** Tab bar with the global mini timer docked above it, so the active timer is reachable from every tab. */
 function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: 'transparent' }}>
@@ -25,7 +25,8 @@ function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
       <MiniPomodoro />
       <View accessibilityRole="tablist" style={{
         flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border,
-        paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6,
+        paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8, paddingHorizontal: 6,
+        shadowColor: colors.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: -4 },
       }}>
         {state.routes.map((route, index) => {
           const options = descriptors[route.key].options;
@@ -39,9 +40,12 @@ function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
               onPress={() => { if (!focused) { haptics.selection(); navigateToTab(route.key); } }}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 48 }}>
-              <Icon size={22} color={focused ? colors.primary : colors.textTertiary} strokeWidth={focused ? 2.3 : 1.8} />
-              <AppText variant="caption" color={focused ? colors.primary : colors.textSecondary} weight={focused ? 'semibold' : 'medium'} numberOfLines={1}>
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 48 }}>
+              {/* The selected tab sits in a soft pill. */}
+              <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.primarySoft : 'transparent' }}>
+                <Icon size={21} color={focused ? colors.primaryText : colors.textTertiary} strokeWidth={focused ? 2.3 : 1.8} />
+              </View>
+              <AppText variant="caption" color={focused ? colors.text : colors.textTertiary} weight={focused ? 'bold' : 'medium'} numberOfLines={1}>
                 {label}
               </AppText>
             </Pressable>
