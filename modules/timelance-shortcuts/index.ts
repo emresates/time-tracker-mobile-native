@@ -3,6 +3,8 @@ import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 type TimelanceShortcutsModule = {
   takeCommands(): string;
   publish(json: string): void;
+  /** Sign-out: removes the published state and any queued commands from the App Group. */
+  clear(): void;
   addListener(event: 'onCommand', listener: () => void): EventSubscription;
 };
 

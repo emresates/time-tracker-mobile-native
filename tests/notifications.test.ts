@@ -170,6 +170,7 @@ test('missed start: a nudge after the start unless a matching timer runs', () =>
   const timer = { id: 't', title: 'x', running: true, elapsedSeconds: 60 };
   assert.equal(buildNotificationPlan(input({ planner: [item({})], settings: base, timer: { ...timer, projectId: 'p1' } })).length, 0, 'same project runs');
   assert.equal(buildNotificationPlan(input({ planner: [item({})], settings: base, timer: { ...timer, projectId: 'p2' } })).length, 1, 'another project runs');
+  assert.equal(buildNotificationPlan(input({ planner: [item({})], settings: base, timer: { ...timer, running: false, projectId: 'p1' } })).length, 1, 'same project paused');
   assert.equal(buildNotificationPlan(input({ planner: [item({ durationMinutes: 5 })], settings: base })).length, 0, 'already over by then');
 });
 

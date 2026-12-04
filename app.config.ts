@@ -31,7 +31,8 @@ if (env === 'production') {
 
 const bundleId = process.env.EXPO_PUBLIC_IOS_BUNDLE_ID ?? 'com.lifetracker.mobile.dev';
 const androidPackage = process.env.EXPO_PUBLIC_ANDROID_PACKAGE ?? 'com.lifetracker.mobile.dev';
-const easProjectId = process.env.EAS_PROJECT_ID;
+// EAS project (expo.dev account "secenory"); EAS_PROJECT_ID can override it.
+const easProjectId = process.env.EAS_PROJECT_ID ?? 'ec53ad91-f955-4700-a1b0-eb6f4e82347c';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -43,7 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   runtimeVersion: { policy: 'appVersion' },
-  ...(process.env.EXPO_OWNER ? { owner: process.env.EXPO_OWNER } : {}),
+  owner: process.env.EXPO_OWNER ?? 'secenory',
   ...(easProjectId ? { updates: { url: `https://u.expo.dev/${easProjectId}` } } : {}),
   ios: {
     bundleIdentifier: bundleId,

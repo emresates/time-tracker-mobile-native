@@ -342,7 +342,7 @@ export const tr: Translations = {
     sources: { Timer: 'Kronometre', Manual: 'Manuel', Imported: 'İçe aktarılan' },
     emptyTitle: 'Henüz süre kaydı yok', emptyBody: 'Kronometre başlat ya da harcadığın süreyi ekle.',
     timerFixed: 'Kronometreyle kaydedildi: saatler sabittir. Proje, görev, kategori, not ve etiketleri yine de değiştirebilirsin.',
-    endsNextDay: 'ertesi gün biter',
+    endsNextDay: 'ertesi gün biter', endsOn: 'bitiş: {{date}}',
     overlapWarning_one: 'Başka bir kayıtla çakışıyor ({{range}}).', overlapWarning_other: '{{count}} kayıtla çakışıyor, ör. {{range}}.',
   },
   projects: {

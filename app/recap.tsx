@@ -78,6 +78,19 @@ export default function WeeklyRecap() {
     return { rows, met: rows.reduce((sum, row) => sum + row.met, 0), total: rows.reduce((sum, row) => sum + row.total, 0) };
   }, [goals.data, entries.data, range.end, timeZone, weekStartsOn, from, openedAt]);
 
+  // Longest single entry that started this week. (The report's record is all-time: a longer entry from another
+  // week hid this week's, and a later week's record showed up when looking back.)
+  const longestSeconds = useMemo(() => {
+    const start = range.start.getTime();
+    const end = range.end.getTime();
+    let longest = 0;
+    for (const entry of entries.data ?? []) {
+      const at = Date.parse(entry.startedAt);
+      if (at >= start && at < end && entry.durationSeconds > longest) longest = entry.durationSeconds;
+    }
+    return longest;
+  }, [entries.data, range.start, range.end]);
+
   const planned = plans.data ?? [];
   const plannedDone = planned.filter(item => item.completed).length;
   const plannedSeconds = planned.reduce((sum, item) => sum + item.durationMinutes * 60, 0);
@@ -133,8 +146,7 @@ export default function WeeklyRecap() {
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Highlight icon={Trophy} color={colors.warning} label={t('recap.longest')}
-          value={report?.records.longestEntry && report.records.longestEntry.startedAt >= from
-            ? formatDuration(report.records.longestEntry.seconds, { compact: true }) : '—'}
+          value={longestSeconds > 0 ? formatDuration(longestSeconds, { compact: true }) : '—'}
           detail={t('recap.longestDetail')} />
         <Highlight icon={Sunrise} color={theme.chart[3]} label={t('recap.peak')}
           value={report?.hourly.peakHour != null ? formatMinuteOfDay(report.hourly.peakHour * 60) : '—'}

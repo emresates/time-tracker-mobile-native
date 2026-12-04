@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from 'date-fns';
+import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertTriangle, Combine, Scissors, Trash2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -19,7 +19,7 @@ import { mergeCandidates, splitBounds } from '@/features/time-tracking/splitMerg
 import type { Activity, TimeEntry } from '@/services/api/contracts';
 import { fromDayKey } from '@/utils/dates';
 import { errorMessage } from '@/utils/errors';
-import { formatDuration, formatTime } from '@/utils/format';
+import { formatDate, formatDuration, formatTime } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 
 function combine(day: Date, time: Date) {
@@ -55,6 +55,12 @@ function EntryForm({ entry, date, prefill }: { entry?: TimeEntry; date?: string;
     if (prefill) return new Date(prefill.end);
     const now = new Date(); now.setSeconds(0, 0); return now;
   });
+  // Days between the start and the end (calendar events and long manual entries can span several days).
+  const [endDayOffset] = useState(() => {
+    const from = entry ? Date.parse(entry.startedAt) : prefill?.start;
+    const to = entry ? Date.parse(entry.endedAt) : prefill?.end;
+    return from != null && to != null ? Math.max(0, differenceInCalendarDays(to, from)) : 0;
+  });
   const [activity, setActivity] = useState<Activity>(() => ({ ...entry?.activity, description: entry?.activity.description ?? prefill?.description ?? '' }));
   const [tagsText, setTagsText] = useState(() => (entry?.activity.tags ?? []).join(', '));
   const [saving, setSaving] = useState(false);
@@ -64,12 +70,13 @@ function EntryForm({ entry, date, prefill }: { entry?: TimeEntry; date?: string;
   const { allowLeave } = useDiscardGuard(snapshot !== initial);
 
   const startMs = isTimer && entry ? Date.parse(entry.startedAt) : combine(day, startTime).getTime();
-  let endMs = isTimer && entry ? Date.parse(entry.endedAt) : combine(day, endTime).getTime();
+  let endMs = isTimer && entry ? Date.parse(entry.endedAt) : combine(addDays(day, endDayOffset), endTime).getTime();
   // An end time earlier than the start means the entry crosses midnight; the same time is an empty entry, not 24 hours.
   if (!isTimer && endMs < startMs) endMs = addDays(new Date(endMs), 1).getTime();
   const start = new Date(startMs);
   const end = new Date(endMs);
   const seconds = Math.max(0, (endMs - startMs) / 1000);
+  const spanDays = differenceInCalendarDays(end, start);
 
   const neighbours = useTimeEntries({ from: startOfDay(addDays(start, -1)), until: startOfDay(addDays(end, 2)) });
   const overlaps = useMemo(() => findOverlaps(neighbours.data ?? [], startMs, endMs, entry?.id), [neighbours.data, startMs, endMs, entry?.id]);
@@ -135,7 +142,7 @@ function EntryForm({ entry, date, prefill }: { entry?: TimeEntry; date?: string;
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <AppText variant="footnote" tone="secondary">{t('fields.duration')}</AppText>
         <AppText variant="footnote" weight="semibold" tabular>
-          {formatDuration(seconds)}{end.getDate() !== start.getDate() ? ` · ${t('entries.endsNextDay')}` : ''}
+          {formatDuration(seconds)}{spanDays === 1 ? ` · ${t('entries.endsNextDay')}` : spanDays > 1 ? ` · ${t('entries.endsOn', { date: formatDate(end, 'long') })}` : ''}
         </AppText>
       </View>
       {tracked < seconds - 59 ? <AppText variant="footnote" tone="secondary">{t('entries.trackedNote', { tracked: formatDuration(tracked) })}</AppText> : null}

@@ -10,6 +10,18 @@ private let darwinName = "com.timelance.shortcuts.command" as CFString
 public class TimelanceShortcutsModule: Module {
   private var observing = false
 
+  /** Siri re-reads the project names (App Shortcut parameters) and the control redraws from the stored state. */
+  private func refreshSystem() {
+    DispatchQueue.main.async {
+      if let updater = NSClassFromString("TimelanceShortcutsUpdater") as? NSObject.Type {
+        _ = updater.perform(NSSelectorFromString("update"))
+      }
+      if #available(iOS 18.0, *) {
+        ControlCenter.shared.reloadControls(ofKind: "TimelanceTimerControl")
+      }
+    }
+  }
+
   private var defaults: UserDefaults? {
     guard let group = Bundle.main.object(forInfoDictionaryKey: "ExpoWidgetsAppGroupIdentifier") as? String else { return nil }
     return UserDefaults(suiteName: group)
@@ -26,19 +38,20 @@ public class TimelanceShortcutsModule: Module {
       return json
     }
 
+    /** Sign-out: forgets the published state (project names, running timer) and drops queued commands. */
+    Function("clear") {
+      guard let defaults = self.defaults else { return }
+      defaults.removeObject(forKey: stateKey)
+      defaults.removeObject(forKey: commandsKey)
+      self.refreshSystem()
+    }
+
     /** Stores the state (JSON) for the intents and the control, then refreshes Siri's project names and the control. */
     Function("publish") { (json: String) in
       guard let defaults = self.defaults else { return }
       if defaults.string(forKey: stateKey) == json { return }
       defaults.set(json, forKey: stateKey)
-      DispatchQueue.main.async {
-        if let updater = NSClassFromString("TimelanceShortcutsUpdater") as? NSObject.Type {
-          _ = updater.perform(NSSelectorFromString("update"))
-        }
-        if #available(iOS 18.0, *) {
-          ControlCenter.shared.reloadControls(ofKind: "TimelanceTimerControl")
-        }
-      }
+      self.refreshSystem()
     }
 
     OnStartObserving {

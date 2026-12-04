@@ -13,6 +13,7 @@ import { resetPremium } from '@/features/premium/state';
 import { disconnectStore } from '@/features/premium/purchases';
 import { sweepExportFiles } from '@/features/export/files';
 import { clearWidget, widgetLabels } from '@/features/widgets/WidgetBridge';
+import { TimelanceShortcuts } from '../../../modules/timelance-shortcuts';
 import i18n from '@/locales/i18n';
 
 export async function pendingChangeCount() {
@@ -24,7 +25,7 @@ export async function pendingChangeCount() {
 }
 
 /**
- * Removes everything that shows account data outside the app (home-screen widget, scheduled reminders and pomodoro
+ * Removes everything that shows account data outside the app (home-screen widget, Siri / Control Center state, scheduled reminders and pomodoro
  * alarms, notifications already in the notification centre, export files in the cache) and resets in-memory stores.
  * Local rows stay: after a session expiry the same person can sign back in without losing unsent changes.
  * Runs on sign-out, and whenever the app finds itself signed out (session expiry, boot without a session).
@@ -34,6 +35,8 @@ export async function clearDeviceSurfaces() {
   resetPomodoroStore();
   resetPremium();
   clearWidget({ ...widgetLabels(), nothingPlanned: i18n.t('widget.signedOut'), allDone: '' });
+  // Siri's project names, the control's running state and commands queued by Siri / the control (App Group).
+  try { TimelanceShortcuts?.clear(); } catch { /* a build without the clear function */ }
   await Promise.allSettled([
     schedulePomodoroAlarms(null),
     // Reminders for this account must not fire for the next person on the device.

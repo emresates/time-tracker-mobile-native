@@ -49,8 +49,13 @@ export default function CalendarEventScreen() {
   };
   const open = () => { openDeviceEvent(params.id!, start).catch(error => showToast(errorMessage(error, t), { tone: 'error' })); };
 
-  const when = allDay ? `${formatDate(start, 'long')} · ${t('calendarSync.allDay')}`
-    : `${formatDate(start, 'long')} · ${formatTime(start)} – ${formatTime(end)}`;
+  // Events over several days show the end date too (all-day ends are exclusive: the last day is the one before).
+  const lastDay = allDay ? end - 1 : end;
+  const sameDay = dayKey(new Date(start)) === dayKey(new Date(lastDay));
+  const when = allDay
+    ? `${sameDay ? formatDate(start, 'long') : `${formatDate(start, 'long')} – ${formatDate(lastDay, 'long')}`} · ${t('calendarSync.allDay')}`
+    : sameDay ? `${formatDate(start, 'long')} · ${formatTime(start)} – ${formatTime(end)}`
+      : `${formatDate(start, 'long')} ${formatTime(start)} – ${formatDate(end, 'long')} ${formatTime(end)}`;
 
   return (
     <AppScreen back="close" title={t('calendarSync.event')}>

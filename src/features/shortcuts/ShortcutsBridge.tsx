@@ -40,6 +40,8 @@ export function ShortcutsBridge() {
   useEffect(() => {
     if (TimelanceShortcuts && list) TimelanceShortcuts.publish(published);
   }, [published, list]);
+  // Unmounted on sign-out (and account switch): a publish racing the sign-out cleanup must not leave names behind.
+  useEffect(() => () => { try { TimelanceShortcuts?.clear(); } catch { /* older build */ } }, []);
 
   // Latest values for the command handler, which is subscribed once.
   const latest = useRef({ t, router, owner, list });

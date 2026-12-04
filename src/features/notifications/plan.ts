@@ -115,8 +115,9 @@ export function buildNotificationPlan(input: PlanInput): PlannedNotification[] {
       });
     }
     // Still not started a while after its start: suggest starting the timer (gone as soon as a matching timer runs).
+    // A paused timer isn't tracking anything: it doesn't count (the plan is rebuilt when it resumes).
     const missedAt = start + MISSED_START_MINUTES * 60_000;
-    const covered = !!input.timer && timerCovers(input.timer, item);
+    const covered = !!input.timer?.running && timerCovers(input.timer, item);
     if (settings.missedStart && missedAt > now && !covered && missedAt < start + item.durationMinutes * 60_000) {
       result.push({
         id: `lt-missed-${item.id}`, kind: 'missedStart', at: missedAt, url, category: 'activity', data,

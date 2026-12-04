@@ -340,7 +340,7 @@ export const en = {
     sources: { Timer: 'Timer', Manual: 'Manual', Imported: 'Imported' },
     emptyTitle: 'No time tracked yet', emptyBody: 'Start a timer or log time you already spent.',
     timerFixed: 'Recorded by the timer: the times are fixed. You can still change the project, task, category, notes and tags.',
-    endsNextDay: 'ends the next day',
+    endsNextDay: 'ends the next day', endsOn: 'ends {{date}}',
     overlapWarning_one: 'Overlaps another entry ({{range}}).', overlapWarning_other: 'Overlaps {{count}} entries, e.g. {{range}}.',
   },
   projects: {

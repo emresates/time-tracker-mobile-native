@@ -53,6 +53,12 @@ function askScope(labels: ScopeLabels, title: string, allowThis: boolean) {
   });
 }
 
+/** A numeric route parameter, or `fallback` when it is missing or not a number. */
+function numberParam(value: string | undefined, fallback: number) {
+  const parsed = value == null || value.trim() === '' ? NaN : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function PlannerForm({ item, date, minute, title, duration }: { item?: PlannerItem; date?: string; minute?: string; title?: string; duration?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -64,8 +70,9 @@ function PlannerForm({ item, date, minute, title, duration }: { item?: PlannerIt
   const start = useStartTimer();
   const [form, setForm] = useState<PlannerInput>(() => item ?? {
     title: title ?? '', notes: null, date: date ?? dayKey(new Date()),
-    startMinute: Math.min(1425, Math.max(0, Number(minute ?? 540) || 540)),
-    durationMinutes: Math.min(24 * 60, Math.max(15, Math.round((Number(duration ?? 60) || 60) / 15) * 15)),
+    // Midnight is minute 0: only a missing or invalid value falls back to 09:00 (`|| 540` turned 00:00 into 09:00).
+    startMinute: Math.min(1425, Math.max(0, numberParam(minute, 540))),
+    durationMinutes: Math.min(24 * 60, Math.max(15, Math.round(numberParam(duration, 60) / 15) * 15)),
     color: 'blue', projectId: null, categoryId: null, completed: false,
   });
   const [rule, setRule] = useState<RecurrenceRule | null>(item?.rule ?? null);
