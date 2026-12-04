@@ -19,7 +19,7 @@ const input = (patch: Partial<WidgetInput> = {}): WidgetInput => ({
   tomorrow: { dayStart: at('2026-12-08', 0), dayLabel: 'Tuesday', trackedSeconds: 0, planner: [item({ id: 'd', date: '2026-12-08', startMinute: 10 * 60 })] },
   timer: null,
   week: { totalSeconds: 10 * 3600, top: [{ name: 'Backend', seconds: 4 * 3600, color: ['#000000', '#ffffff'] }, { name: 'Spor', seconds: 3600, color: ['#111111', '#eeeeee'] }] },
-  labels: { today: 'Today', next: 'Next', now: 'Now', nothingPlanned: '-', allDone: 'done', week: 'Week', startTimer: 'Start', paused: 'Paused', planned: 'Planned', openPlanner: 'Open', pause: 'P', resume: 'R', stop: 'S', skip: 'K', ready: 'Ready' },
+  labels: { today: 'Today', next: 'Next', now: 'Now', nothingPlanned: '-', allDone: 'done', week: 'Week', startTimer: 'Start', running: 'Running', paused: 'Paused', planned: 'Planned', openPlanner: 'Open', pause: 'P', resume: 'R', stop: 'S', skip: 'K', ready: 'Ready' },
   colorOf: () => ['#257DE0', '#338CED'],
   instantOf: (key, minute) => zonedTimeToInstant(key, minute, IST),
   formatDuration: seconds => `${Math.round(seconds / 60)}m`, formatClock: seconds => `${Math.round(seconds)}s`,

@@ -36,7 +36,7 @@ export type WidgetCommand = { action: 'pause' | 'resume' | 'stop' | 'skip'; at: 
 export type TodayWidgetProps = {
   labels: {
     today: string; next: string; now: string; nothingPlanned: string; allDone: string; week: string; startTimer: string;
-    paused: string; planned: string; openPlanner: string; pause: string; resume: string; stop: string; skip: string; ready: string;
+    running: string; paused: string; planned: string; openPlanner: string; pause: string; resume: string; stop: string; skip: string; ready: string;
   };
   dayLabel: string;
   /** Saved time today; with a running timer the widget counts up from `todayEffectiveStart`. */

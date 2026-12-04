@@ -3,9 +3,14 @@
 // @expo/ui/swift-ui components. Everything arrives as props from the app (see features/widgets/snapshot.ts);
 // "now" is the timeline entry's date, so current/next blocks move on without the app running, and running clocks
 // are native SwiftUI timers.
-import { Button, Divider, HStack, Image, Link, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+//
+// Look: a calm card while idle; while a timer runs it becomes the brand gradient (blue → violet) with one big clock,
+// so the state reads at a glance. Plan rows carry their color as a bar, like the planner. A clock is never shown
+// twice: today's total only appears next to a timer when it differs from the timer's own time.
+import { Button, Capsule, Circle, HStack, Image, Link, ProgressView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
-  accessibilityLabel, buttonStyle, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, opacity, padding, tint, widgetURL,
+  accessibilityLabel, background, buttonStyle, containerBackground, font, foregroundStyle, frame, kerning, layoutPriority, lineLimit,
+  minimumScaleFactor, monospacedDigit, opacity, padding, shapes, textCase, tint, widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { TodayWidgetProps } from '@/features/widgets/snapshot';
@@ -13,9 +18,21 @@ import type { TodayWidgetProps } from '@/features/widgets/snapshot';
 const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
+  // Tinted / clear home screens drop backgrounds and recolor everything: keep the layout, skip the gradients.
+  const vivid = !environment.widgetRenderingMode || environment.widgetRenderingMode === 'fullColor';
   const pick = (color: [string, string]) => (dark ? color[1] : color[0]);
-  const secondary = dark ? '#9BA3B4' : '#6B7385';
-  const accent = dark ? '#8998FF' : '#4F63D9';
+  const ink = dark ? '#F4F6FF' : '#0E1330';
+  const secondary = dark ? '#A3AACB' : '#6B7385';
+  const surface = dark ? '#1C2350' : '#EEF1FF';
+  const accent = dark ? '#8FA2FF' : '#3F5BD9';
+  const danger = dark ? '#FF7A7A' : '#E5484D';
+  // Running timer: the app icon's night navy in both modes; the controls carry the brand blue.
+  const brandButton = '#4F6EFF';
+  const idleBackground = { type: 'linearGradient' as const, colors: dark ? ['#151B40', '#0B1030'] : ['#FFFFFF', '#F2F4FF'], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } };
+  const brandBackground = { type: 'linearGradient' as const, colors: ['#151B40', '#0B1030'], startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } };
+  const onBrand = '#FFFFFF';
+  const onBrandSecondary = '#A9B3DC';
+
   const family = environment.widgetFamily ?? 'systemSmall';
   const nowValue = environment.date ? new Date(environment.date as unknown as string).getTime() : props.generatedAt;
   const now = Number.isFinite(nowValue) ? nowValue : props.generatedAt;
@@ -65,213 +82,252 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
     }
   }
   if (timer && !timer.running) timer = { ...timer, staticLabel: clockText(frozenRemaining ?? frozenElapsed) };
+  const branded = !!timer && vivid;
+  // Today's total equals the timer when the timer is today's only time: then it is not shown a second time.
+  const totalDiffers = !timer || timer.kind !== 'timer' || (todayStart !== null ? Math.abs(todayStart - timer.effectiveStart) > 60_000
+    : frozenTotal !== null && Math.abs(frozenTotal - frozenElapsed) > 60);
 
-  const total = (size: number) => todayStart
-    ? <Text timerInterval={{ lower: new Date(todayStart), upper: far(todayStart) }} countsDown={false}
-        modifiers={[font({ size, weight: 'bold', design: 'rounded' }), monospacedDigit()]} />
-    : <Text modifiers={[font({ size, weight: 'bold', design: 'rounded' }), monospacedDigit(), lineLimit(1)]}>{frozenTotal !== null ? clockText(frozenTotal) : props.trackedLabel}</Text>;
+  // One line that shrinks before it wraps (a narrow widget broke a clock into "14:0 / 4").
+  const fit = [lineLimit(1), minimumScaleFactor(0.55), layoutPriority(1)];
+  const number = (size: number, color: string) => [font({ size, weight: 'bold', design: 'rounded' }), monospacedDigit(), foregroundStyle(color), ...fit];
+
+  const total = (size: number, color = ink) => todayStart
+    ? <Text timerInterval={{ lower: new Date(todayStart), upper: far(todayStart) }} countsDown={false} modifiers={number(size, color)} />
+    : <Text modifiers={number(size, color)}>{frozenTotal !== null ? clockText(frozenTotal) : props.trackedLabel}</Text>;
+
+  const clock = (size: number, color: string) => {
+    if (!timer) return null;
+    if (timer.running && timer.endsAt) {
+      return <Text timerInterval={{ lower: new Date(Math.min(now, timer.endsAt)), upper: new Date(timer.endsAt) }} countsDown modifiers={number(size, color)} />;
+    }
+    if (timer.running) {
+      return <Text timerInterval={{ lower: new Date(timer.effectiveStart), upper: far(timer.effectiveStart) }} countsDown={false} modifiers={number(size, color)} />;
+    }
+    return <Text modifiers={[...number(size, color), opacity(0.75)]}>{timer.staticLabel}</Text>;
+  };
+
+  const label = (text: string, color = secondary) => (
+    <Text modifiers={[font({ size: 11, weight: 'semibold' }), kerning(0.6), textCase('uppercase'), foregroundStyle(color), lineLimit(1)]}>{text}</Text>
+  );
 
   // Interactive controls (iOS 17+): run in the widget without opening the app.
   const press = (action: 'pause' | 'resume' | 'stop' | 'skip') => () => (timer
     ? { commands: [...commands, { action, at: Date.now(), target: timer.id }] }
     : {});
-  const control = (target: string, symbol: string, label: string, action: 'pause' | 'resume' | 'stop' | 'skip', size: number, color: string) => (
+  const round = (target: string, action: 'pause' | 'resume' | 'stop' | 'skip', symbol: string, text: string, size: number, fill: string, glyph: string) => (
     <Button key={target} target={target} onPress={press(action)} modifiers={[buttonStyle('plain')]}>
-      <Image systemName={symbol as 'pause.circle.fill'} color={color} size={size} modifiers={[accessibilityLabel(label)]} />
+      <ZStack modifiers={[frame({ width: size, height: size }), accessibilityLabel(text)]}>
+        <Circle modifiers={[foregroundStyle(fill)]} />
+        <Image systemName={symbol as 'pause.fill'} color={glyph} size={size * 0.38} />
+      </ZStack>
     </Button>
   );
-  const controls = (size: number) => timer ? (
-    <HStack spacing={size * 0.6}>
+  // On the gradient: a white play/pause and a red stop; on a plain card: accent and red.
+  const controls = (size: number, onGradient: boolean) => timer ? (
+    <HStack spacing={size * 0.35}>
       {timer.running
-        ? control('toggle', 'pause.circle.fill', props.labels.pause, 'pause', size, accent)
-        : control('toggle', 'play.circle.fill', props.labels.resume, 'resume', size, accent)}
-      {timer.kind === 'pomodoro' && timer.next ? control('skip', 'forward.end.circle.fill', props.labels.skip, 'skip', size, secondary) : null}
-      {control('stop', 'stop.circle.fill', props.labels.stop, 'stop', size, dark ? '#EB6263' : '#D64545')}
+        ? round('toggle', 'pause', 'pause.fill', props.labels.pause, size, onGradient ? brandButton : accent, onBrand)
+        : round('toggle', 'resume', 'play.fill', props.labels.resume, size, onGradient ? brandButton : accent, onBrand)}
+      {timer.kind === 'pomodoro' && timer.next
+        ? round('skip', 'skip', 'forward.end.fill', props.labels.skip, size, onGradient ? '#FFFFFF26' : surface, onGradient ? onBrand : ink)
+        : null}
+      {round('stop', 'stop', 'stop.fill', props.labels.stop, size, danger, onBrand)}
     </HStack>
   ) : null;
 
-  // One line that shrinks before it wraps: next to the buttons a small widget is narrow (it broke as "14:0 / 4").
-  const fit = [lineLimit(1), minimumScaleFactor(0.6), layoutPriority(1)];
-  const clock = (size: number) => {
-    if (!timer) return null;
-    if (timer.running && timer.endsAt) {
-      return <Text timerInterval={{ lower: new Date(Math.min(now, timer.endsAt)), upper: new Date(timer.endsAt) }} countsDown
-        modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), ...fit]} />;
-    }
-    if (timer.running) {
-      return <Text timerInterval={{ lower: new Date(timer.effectiveStart), upper: far(timer.effectiveStart) }} countsDown={false}
-        modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), ...fit]} />;
-    }
-    return <Text modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(secondary), ...fit]}>{timer.staticLabel}</Text>;
-  };
-
-  const timerBlock = (titleSize: number, clockSize: number) => timer ? (
-    <HStack spacing={8}>
-      <Image systemName={timer.running ? (timer.kind === 'pomodoro' ? 'brain.head.profile' : 'timer') : 'pause.circle.fill'} color={pick(timer.color)} size={titleSize + 4} />
-      <VStack alignment="leading" spacing={1}>
-        <Text modifiers={[font({ size: titleSize, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
-        <Text modifiers={[font({ size: titleSize - 2 }), foregroundStyle(secondary), lineLimit(1)]}>{timer.running ? timer.detail : `${timer.detail} · ${props.labels.paused}`}</Text>
-      </VStack>
-      <Spacer />
-      {clock(clockSize)}
-      {controls(clockSize + 4)}
-    </HStack>
+  // What the timer tracks (project / category, with its color) and its state.
+  const timerHeading = (size: number, onGradient: boolean) => timer ? (
+    <VStack alignment="leading" spacing={2}>
+      <HStack spacing={6}>
+        <Circle modifiers={[foregroundStyle(pick(timer.color)), frame({ width: size - 4, height: size - 4 })]} />
+        <Text modifiers={[font({ size, weight: 'semibold' }), foregroundStyle(onGradient ? onBrand : ink), lineLimit(1)]}>{timer.title}</Text>
+      </HStack>
+      <Text modifiers={[font({ size: size - 2, weight: 'medium' }), foregroundStyle(onGradient ? onBrandSecondary : secondary), lineLimit(1)]}>
+        {timer.running ? (timer.detail || props.labels.running) : (timer.detail ? `${timer.detail} · ${props.labels.paused}` : props.labels.paused)}
+      </Text>
+    </VStack>
   ) : null;
 
-  const row = (item: (typeof items)[number], size: number) => {
+  // A planned block: color bar, title, time; the current one is bold, past and done ones fade.
+  const planRow = (item: (typeof items)[number], size: number) => {
     const live = item.start <= now && item.end > now && !item.done;
     return (
       <Link key={item.id} destination={`lifetracker://planner/edit?id=${encodeURIComponent(item.id)}`}>
-        <HStack spacing={8} modifiers={[opacity(item.done || item.end <= now ? 0.5 : 1)]}>
-          <Image systemName={item.done ? 'checkmark.circle.fill' : live ? 'circle.inset.filled' : 'circle.fill'} color={pick(item.color)} size={item.done || live ? size : size - 5} />
-          <Text modifiers={[font({ size: size - 1, weight: 'medium' }), monospacedDigit(), foregroundStyle(secondary), frame({ width: size * 3.3, alignment: 'leading' })]}>{item.time}</Text>
-          <Text modifiers={[font({ size, weight: live ? 'semibold' : 'regular' }), lineLimit(1)]}>{item.title}</Text>
+        <HStack spacing={8} modifiers={[opacity(item.done || item.end <= now ? 0.45 : 1)]}>
+          <Capsule modifiers={[foregroundStyle(pick(item.color)), frame({ width: 4, height: size * 2.3 })]} />
+          <VStack alignment="leading" spacing={1}>
+            <Text modifiers={[font({ size, weight: live ? 'bold' : 'semibold' }), foregroundStyle(ink), lineLimit(1)]}>{item.title}</Text>
+            <Text modifiers={[font({ size: size - 2, weight: 'medium' }), monospacedDigit(), foregroundStyle(live ? pick(item.color) : secondary), lineLimit(1)]}>
+              {live ? `${props.labels.now} · ${item.time}` : item.time}
+            </Text>
+          </VStack>
           <Spacer />
+          {item.done ? <Image systemName="checkmark.circle.fill" color={pick(item.color)} size={size + 1} /> : null}
         </HStack>
       </Link>
     );
   };
 
   const empty = (size: number) => (
-    <Text modifiers={[font({ size }), foregroundStyle(secondary), lineLimit(2)]}>{items.length ? props.labels.allDone : props.labels.nothingPlanned}</Text>
+    <Text modifiers={[font({ size, weight: 'medium' }), foregroundStyle(secondary), lineLimit(2)]}>{items.length ? props.labels.allDone : props.labels.nothingPlanned}</Text>
   );
 
-  const header = (
-    <HStack spacing={5}>
-      <Image systemName="clock.fill" color={accent} size={12} />
-      <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(secondary), lineLimit(1)]}>{family === 'systemSmall' ? props.labels.today : props.dayLabel}</Text>
-      <Spacer />
-    </HStack>
-  );
-
-  const nextLine = (size: number) => {
+  // Small widget's "next" card: what is on now, or the next block.
+  const nextCard = () => {
     const target = current ?? upcoming[0] ?? null;
-    if (!target) return empty(size - 1);
+    if (!target) return empty(13);
     return (
-      <VStack alignment="leading" spacing={1}>
-        <Text modifiers={[font({ size: size - 2, weight: 'medium' }), foregroundStyle(current ? pick(target.color) : secondary)]}>
-          {`${current ? props.labels.now : props.labels.next} · ${target.time}`}
-        </Text>
-        <Text modifiers={[font({ size, weight: 'semibold' }), lineLimit(2)]}>{target.title}</Text>
-      </VStack>
+      <HStack spacing={7} modifiers={[padding({ horizontal: 8, vertical: 7 }), frame({ maxWidth: 10_000, alignment: 'leading' }), background(surface, shapes.roundedRectangle({ cornerRadius: 12 }))]}>
+        <Capsule modifiers={[foregroundStyle(pick(target.color)), frame({ width: 3, height: 26 })]} />
+        <VStack alignment="leading" spacing={1}>
+          <Text modifiers={[font({ size: 10, weight: 'semibold' }), foregroundStyle(current ? pick(target.color) : secondary), lineLimit(1)]}>
+            {`${current ? props.labels.now : props.labels.next} · ${target.time}`}
+          </Text>
+          <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(ink), lineLimit(1)]}>{target.title}</Text>
+        </VStack>
+      </HStack>
     );
   };
 
-  // The running timer's project / category with its color, and its state below (small and medium widgets).
-  const timerTitle = (size: number) => timer ? (
-    <VStack alignment="leading" spacing={1}>
-      <HStack spacing={5}>
-        <Image systemName="circle.fill" color={pick(timer.color)} size={size - 4} />
-        <Text modifiers={[font({ size, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
+  const startButton = (size: number) => (
+    <Link destination="lifetracker://timer/start">
+      <HStack spacing={5} modifiers={[padding({ horizontal: size * 0.85, vertical: size * 0.5 }), background(accent, shapes.capsule())]}>
+        <Image systemName="play.fill" color={onBrand} size={size - 2} />
+        <Text modifiers={[font({ size, weight: 'semibold' }), foregroundStyle(onBrand), lineLimit(1)]}>{props.labels.startTimer}</Text>
       </HStack>
-      <Text modifiers={[font({ size: size - 1 }), foregroundStyle(secondary), lineLimit(1)]}>{timer.running ? timer.detail : `${timer.detail} · ${props.labels.paused}`}</Text>
-    </VStack>
-  ) : null;
+    </Link>
+  );
 
   // Fill the whole widget, content anchored top-left (stacks otherwise shrink to their content and center).
   const fill = frame({ maxWidth: 10_000, maxHeight: 10_000, alignment: 'topLeading' });
   const openUrl = timer ? (timer.kind === 'pomodoro' ? 'lifetracker://focus' : 'lifetracker://timer') : 'lifetracker://planner?view=day';
+  const root = (onGradient: boolean) => [fill, widgetURL(openUrl), containerBackground(onGradient ? brandBackground : idleBackground, 'widget')];
 
   if (family === 'systemSmall') {
-    return (
-      // While a timer runs it takes the whole widget: one clock, not the timer and today's total side by side.
-      timer ? (
-        <VStack alignment="leading" spacing={4} modifiers={[fill, widgetURL(openUrl)]}>
-          {timerTitle(13)}
+    if (timer) {
+      return (
+        <VStack alignment="leading" spacing={0} modifiers={root(branded)}>
+          {timerHeading(13, branded)}
           <Spacer />
-          {clock(28)}
-          <HStack spacing={8}>
-            {controls(28)}
+          {clock(34, branded ? onBrand : ink)}
+          <HStack spacing={0} modifiers={[padding({ top: 6 })]}>
+            {controls(34, branded)}
             <Spacer />
           </HStack>
         </VStack>
-      ) : (
-        <VStack alignment="leading" spacing={4} modifiers={[fill, widgetURL(openUrl)]}>
-          {header}
-          {total(26)}
+      );
+    }
+    return (
+      <VStack alignment="leading" spacing={0} modifiers={root(false)}>
+        <HStack spacing={0}>
+          {label(props.labels.today)}
           <Spacer />
-          {nextLine(14)}
-        </VStack>
-      )
+          <Link destination="lifetracker://timer/start">
+            <ZStack modifiers={[frame({ width: 26, height: 26 }), accessibilityLabel(props.labels.startTimer)]}>
+              <Circle modifiers={[foregroundStyle(accent)]} />
+              <Image systemName="play.fill" color={onBrand} size={10} />
+            </ZStack>
+          </Link>
+        </HStack>
+        {total(32)}
+        <Spacer />
+        {nextCard()}
+      </VStack>
     );
   }
+
+  const list = (count: number, size: number) => {
+    const rows = [...(current ? [current] : []), ...upcoming].slice(0, count);
+    return rows.length ? rows.map(item => planRow(item, size)) : [empty(size)];
+  };
 
   if (family === 'systemMedium') {
-    return (
-      <HStack spacing={14} alignment="top" modifiers={[fill]}>
-        <VStack alignment="leading" spacing={4} modifiers={[frame({ width: 132, alignment: 'topLeading' }), widgetURL(openUrl)]}>
-          {header}
-          {timer ? (
-            <VStack alignment="leading" spacing={4}>
-              {timerTitle(12)}
-              <Spacer />
-              {clock(24)}
-              {controls(24)}
-            </VStack>
-          ) : total(26)}
-          {timer ? null : <Text modifiers={[font({ size: 11 }), foregroundStyle(secondary)]}>{`${props.labels.planned} ${props.plannedLabel}`}</Text>}
+    const left = timer ? (
+      <VStack alignment="leading" spacing={0} modifiers={[
+        padding({ all: 12 }), frame({ minWidth: 148, maxWidth: 148, maxHeight: 10_000, alignment: 'topLeading' }),
+        ...(vivid ? [background(brandBackground, shapes.roundedRectangle({ cornerRadius: 18 }))] : []),
+      ]}>
+        {timerHeading(12, vivid)}
+        <Spacer />
+        {clock(28, vivid ? onBrand : ink)}
+        <HStack spacing={0} modifiers={[padding({ top: 6 })]}>
+          {controls(28, vivid)}
           <Spacer />
-          {timer ? null : (
-            <Link destination="lifetracker://timer/start">
-              <HStack spacing={4}>
-                <Image systemName="play.circle.fill" color={accent} size={16} />
-                <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(accent), lineLimit(1)]}>{props.labels.startTimer}</Text>
-              </HStack>
-            </Link>
-          )}
-        </VStack>
-        <VStack alignment="leading" spacing={7} modifiers={[fill]}>
-          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(secondary)]}>{props.labels.next}</Text>
-          {[...(current ? [current] : []), ...upcoming].slice(0, 3).map(item => row(item, 13))}
-          {current || upcoming.length ? null : empty(13)}
+        </HStack>
+      </VStack>
+    ) : (
+      <VStack alignment="leading" spacing={2} modifiers={[frame({ minWidth: 132, maxWidth: 132, maxHeight: 10_000, alignment: 'topLeading' })]}>
+        {label(props.dayLabel)}
+        {total(32)}
+        <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(secondary), lineLimit(1)]}>{`${props.labels.planned} ${props.plannedLabel}`}</Text>
+        <Spacer />
+        {startButton(12)}
+      </VStack>
+    );
+    return (
+      <HStack spacing={14} alignment="top" modifiers={root(false)}>
+        {left}
+        <VStack alignment="leading" spacing={9} modifiers={[fill, padding({ vertical: timer && vivid ? 4 : 0 })]}>
+          {label(timer ? props.dayLabel : props.labels.next)}
+          {list(3, 13)}
           <Spacer />
         </VStack>
       </HStack>
     );
   }
 
-  // Large: day overview, timer, today's blocks and the week.
-  const visible = items.filter(item => item.end > now || item.done).slice(0, 6);
+  // Large: the day, the timer (or a start button), today's blocks and the week.
+  const visible = items.filter(item => item.end > now || item.done).slice(0, 5);
   return (
-    <VStack alignment="leading" spacing={10} modifiers={[fill, padding({ vertical: 2 }), widgetURL(openUrl)]}>
-      <HStack spacing={6}>
-        <VStack alignment="leading" spacing={0}>
-          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(secondary)]}>{props.dayLabel}</Text>
-          {total(28)}
+    <VStack alignment="leading" spacing={12} modifiers={root(false)}>
+      <HStack alignment="bottom" spacing={8}>
+        <VStack alignment="leading" spacing={2}>
+          {label(props.dayLabel)}
+          {totalDiffers ? total(32) : <Text modifiers={number(32, ink)}>{props.plannedLabel}</Text>}
+          {totalDiffers ? null : <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(secondary)]}>{props.labels.planned}</Text>}
         </VStack>
         <Spacer />
-        <VStack alignment="trailing" spacing={0}>
-          <Text modifiers={[font({ size: 11 }), foregroundStyle(secondary)]}>{props.labels.planned}</Text>
-          <Text modifiers={[font({ size: 17, weight: 'semibold', design: 'rounded' }), monospacedDigit()]}>{props.plannedLabel}</Text>
-        </VStack>
+        {totalDiffers ? (
+          <VStack alignment="trailing" spacing={2}>
+            {label(props.labels.planned)}
+            <Text modifiers={[font({ size: 17, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(ink)]}>{props.plannedLabel}</Text>
+          </VStack>
+        ) : null}
       </HStack>
-      {timer ? timerBlock(14, 22) : (
-        <Link destination="lifetracker://timer/start">
-          <HStack spacing={6}>
-            <Image systemName="play.circle.fill" color={accent} size={18} />
-            <Text modifiers={[font({ size: 14, weight: 'semibold' }), foregroundStyle(accent)]}>{props.labels.startTimer}</Text>
-            <Spacer />
-          </HStack>
-        </Link>
-      )}
-      <Divider />
-      <VStack alignment="leading" spacing={8}>
-        {visible.length ? visible.map(item => row(item, 14)) : empty(14)}
+      {timer ? (
+        <HStack spacing={10} modifiers={[
+          padding({ all: 14 }), frame({ maxWidth: 10_000 }),
+          background(vivid ? brandBackground : surface, shapes.roundedRectangle({ cornerRadius: 20 })),
+        ]}>
+          <VStack alignment="leading" spacing={6}>
+            {timerHeading(14, vivid)}
+            {clock(30, vivid ? onBrand : ink)}
+          </VStack>
+          <Spacer />
+          {controls(38, vivid)}
+        </HStack>
+      ) : startButton(14)}
+      <VStack alignment="leading" spacing={9}>
+        {label(props.labels.today)}
+        {visible.length ? visible.map(item => planRow(item, 14)) : empty(14)}
       </VStack>
       <Spacer />
-      <Divider />
-      <VStack alignment="leading" spacing={5}>
+      <VStack alignment="leading" spacing={7}>
         <HStack>
-          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(secondary)]}>{props.labels.week}</Text>
+          {label(props.labels.week)}
           <Spacer />
-          <Text modifiers={[font({ size: 12, weight: 'semibold' }), monospacedDigit()]}>{props.weekLabel}</Text>
+          <Text modifiers={[font({ size: 13, weight: 'bold', design: 'rounded' }), monospacedDigit(), foregroundStyle(ink)]}>{props.weekLabel}</Text>
         </HStack>
         {(props.top ?? []).map(project => (
-          <HStack key={project.name} spacing={8}>
-            <Text modifiers={[font({ size: 11 }), lineLimit(1), frame({ width: 90, alignment: 'leading' })]}>{project.name}</Text>
+          <VStack key={project.name} alignment="leading" spacing={3}>
+            <HStack spacing={6}>
+              <Circle modifiers={[foregroundStyle(pick(project.color)), frame({ width: 7, height: 7 })]} />
+              <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(ink), lineLimit(1)]}>{project.name}</Text>
+              <Spacer />
+              <Text modifiers={[font({ size: 12, weight: 'medium' }), monospacedDigit(), foregroundStyle(secondary), lineLimit(1)]}>{project.label}</Text>
+            </HStack>
             <ProgressView value={Math.max(0.02, Math.min(1, project.fraction))} modifiers={[tint(pick(project.color))]} />
-            <Text modifiers={[font({ size: 11 }), monospacedDigit(), foregroundStyle(secondary), lineLimit(1), frame({ width: 70, alignment: 'trailing' })]}>{project.label}</Text>
-          </HStack>
+          </VStack>
         ))}
       </VStack>
     </VStack>

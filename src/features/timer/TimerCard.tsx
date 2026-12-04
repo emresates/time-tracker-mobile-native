@@ -8,7 +8,7 @@ import { formatTime } from '@/utils/format';
 import { SpotlightTarget } from '@/features/help/spotlight';
 import { PomodoroCard } from '@/features/focus/components';
 import { usePomodoro } from '@/features/focus/pomodoro';
-import { TimerClock, useActivityInfo, useTimerCommand } from './components';
+import { LiveDot, TimerClock, useActivityInfo, useTimerCommand } from './components';
 import { isActive, stopForeignTimer, timerActivity, timerStartedAt, timerStatus, useTimerStore } from './engine';
 
 /** Active timer summary with controls, or a start prompt when idle. */
@@ -71,13 +71,22 @@ export function TimerCard() {
       <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' }}>
         <View style={{ height: 3, backgroundColor: running ? info.color : colors.border }} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('timer.open')} onPress={() => router.push('/timer')} style={{ padding: 14, gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AppBadge label={running ? t('timer.running') : t('timer.paused')} tone={running ? 'success' : 'warning'} />
-            {active.kind === 'local' || outbox ? <AppBadge label={t('timer.offlinePending')} /> : null}
+          {/* Clock with the recording mark (or a pause mark); the start time balances the row on the right. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TimerClock snapshot={active} variant="largeTitle" />
+            {running ? <LiveDot color={colors.error} label={t('timer.running')} /> : (
+              <View accessible accessibilityLabel={t('timer.paused')} style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+                <Pause size={16} color={colors.warning} fill={colors.warning} />
+              </View>
+            )}
             <View style={{ flex: 1 }} />
-            <AppText variant="caption" tone="tertiary">{t('timer.startedAt', { time: formatTime(timerStartedAt(active)) })}</AppText>
+            <View style={{ alignItems: 'flex-end' }}>
+              <AppText variant="caption" tone="tertiary">{t('timer.started')}</AppText>
+              <AppText variant="headline" tone="secondary">{formatTime(timerStartedAt(active))}</AppText>
+            </View>
           </View>
-          <TimerClock snapshot={active} variant="largeTitle" />
+          {/* A timer started offline stays on this device (the server can't backdate a start) and is saved when stopped. */}
+          {active.kind === 'local' || outbox ? <View style={{ flexDirection: 'row' }}><AppBadge label={t(outbox ? 'timer.offlinePending' : 'timer.localOnly')} /></View> : null}
           <AppText variant="headline" numberOfLines={1}>{info.title}</AppText>
           {info.subtitle ? <AppText variant="footnote" tone="secondary" numberOfLines={1}>{info.subtitle}</AppText> : null}
         </Pressable>
@@ -92,3 +101,4 @@ export function TimerCard() {
     </View>
   );
 }
+

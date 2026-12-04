@@ -53,7 +53,7 @@ export default function TimerScreen() {
       <View style={{ alignItems: 'center', gap: 12, paddingVertical: 36 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <AppBadge label={running ? t('timer.running') : t('timer.paused')} tone={running ? 'success' : 'warning'} />
-          {active.kind === 'local' || outbox ? <AppBadge label={t('timer.offlinePending')} /> : null}
+          {active.kind === 'local' || outbox ? <AppBadge label={t(outbox ? 'timer.offlinePending' : 'timer.localOnly')} /> : null}
         </View>
         <TimerClock snapshot={active} variant="display" style={{ fontSize: 64, lineHeight: 72, letterSpacing: -2 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>

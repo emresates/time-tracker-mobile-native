@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { Maximize2, Pause, Play, Square } from 'lucide-react-native';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Animated, Easing, Pressable, View } from 'react-native';
 import { AppIconButton, AppText, ColorDot, showToast, type AppTextProps } from '@/components/ui';
 import { useCategories, useProjects, useTasks } from '@/features/data/hooks';
 import type { Activity } from '@/services/api/contracts';
@@ -138,15 +138,40 @@ export function MiniTimer() {
         <ColorDot color={running ? info.color : colors.textTertiary} size={10} />
         <View style={{ flex: 1 }}>
           <AppText variant="subhead" weight="semibold" numberOfLines={1}>{info.title}</AppText>
-          <AppText variant="caption" tone="secondary" numberOfLines={1}>
-            {snapshot.kind === 'local' || pendingCommands ? t('timer.offlinePending') : running ? t('timer.running') : t('timer.paused')}
-          </AppText>
+          {/* Running is shown by the pulsing dot; the line names the project / category instead. */}
+          {(() => {
+            const line = pendingCommands ? t('timer.offlinePending') : snapshot.kind === 'local' ? t('timer.localOnly') : running ? info.subtitle : t('timer.paused');
+            return line ? <AppText variant="caption" tone="secondary" numberOfLines={1}>{line}</AppText> : null;
+          })()}
         </View>
+        {running ? <LiveDot color={colors.error} label={t('timer.running')} size={16} /> : null}
         <TimerClock snapshot={snapshot} variant="headline" />
       </Pressable>
       <AppIconButton icon={running ? Pause : Play} label={running ? t('timer.pause') : t('timer.resume')} onPress={() => command(running ? 'pause' : 'resume')} />
       <AppIconButton icon={Square} label={t('timer.stop')} color={colors.error} onPress={() => command('stop')} />
       <AppIconButton icon={Maximize2} label={t('timer.open')} size={17} onPress={() => router.push('/timer')} />
+    </View>
+  );
+}
+
+/** Recording mark: a red dot with a soft pulse (static when Reduce Motion is on). */
+export function LiveDot({ color, label, size = 22 }: { color: string; label: string; size?: number }) {
+  const { reduceMotion } = useTheme();
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduceMotion) return;
+    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.ease), useNativeDriver: true }));
+    loop.start();
+    return () => { loop.stop(); pulse.setValue(0); };
+  }, [pulse, reduceMotion]);
+  return (
+    <View accessible accessibilityLabel={label} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {reduceMotion ? null : (
+        <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: color,
+          opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }),
+          transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }] }} />
+      )}
+      <View style={{ width: size * 0.45, height: size * 0.45, borderRadius: size, backgroundColor: color }} />
     </View>
   );
 }

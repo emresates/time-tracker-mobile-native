@@ -299,10 +299,10 @@ export const tr: Translations = {
   timer: {
     title: 'Kronometre', start: 'Kronometreyi başlat', startNew: 'Kronometre başlat', startHint: 'Bir proje seç ya da doğrudan takibe başla.',
     pause: 'Duraklat', resume: 'Sürdür', stop: 'Durdur', stopAndSave: 'Durdur ve kaydet', discard: 'Kaydetmeden at',
-    running: 'Çalışıyor', paused: 'Duraklatıldı', open: 'Kronometreyi aç', untitled: 'Zaman takibi',
+    running: 'Sürüyor', paused: 'Duraklatıldı', open: 'Kronometreyi aç', untitled: 'Zaman takibi',
     startedAt: '{{time}} başladı', started: 'Başlangıç', session: 'Oturum', pauses: 'Duraklama', trackedSoFar: 'Şu ana kadar',
     pausesExcluded: 'Duraklatılan süre sayılmaz.',
-    offlinePending: 'Eşitleme bekliyor',
+    offlinePending: 'Eşitleme bekliyor', localOnly: 'Durdurunca eşitlenir',
     localExplanation: 'Çevrimdışıyken başlatıldı. Durdurduğunda her çalışma aralığı manuel kayıt olarak kaydedilip eşitlenir.',
     outboxExplanation: 'Bazı kronometre işlemleri henüz sunucuya ulaşmadı. Bağlantı gelince gönderilecek; sunucu ulaştıkları anı kaydeder.',
     activeTitle: 'Zaten çalışan bir kronometre var', activeMessage: 'Ne yapmak istersin?',

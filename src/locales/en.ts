@@ -300,7 +300,7 @@ export const en = {
     running: 'Running', paused: 'Paused', open: 'Open timer', untitled: 'Time tracking',
     startedAt: 'Started {{time}}', started: 'Started', session: 'Session', pauses: 'Pauses', trackedSoFar: 'Tracked so far',
     pausesExcluded: 'Paused time is not counted.',
-    offlinePending: 'Waiting to sync',
+    offlinePending: 'Waiting to sync', localOnly: 'Syncs when stopped',
     localExplanation: 'Started while offline. When you stop it, each running stretch is saved as a manual entry and synced.',
     outboxExplanation: 'Some timer actions have not reached the server yet. They will be sent when you are back online; the server records the time it receives them.',
     activeTitle: 'A timer is already running', activeMessage: 'What would you like to do?',

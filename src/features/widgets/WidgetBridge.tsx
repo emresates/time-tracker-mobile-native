@@ -56,7 +56,7 @@ const translate = () => i18n.t.bind(i18n) as unknown as T;
 export function widgetLabels(t: T = translate()): TodayWidgetProps['labels'] {
   return {
     today: t('widget.today'), next: t('widget.next'), now: t('widget.now'), nothingPlanned: t('widget.nothingPlanned'),
-    allDone: t('widget.allDone'), week: t('widget.week'), startTimer: t('widget.startTimer'), paused: t('timer.paused'),
+    allDone: t('widget.allDone'), week: t('widget.week'), startTimer: t('widget.startTimer'), running: t('timer.running'), paused: t('timer.paused'),
     planned: t('widget.planned'), openPlanner: t('widget.openPlanner'), pause: t('timer.pause'), resume: t('timer.resume'),
     stop: t('timer.stop'), skip: t('focus.skip'), ready: t('focus.ready'),
   };
@@ -127,7 +127,8 @@ export async function gatherWidgetInput(ownerId: string, now = Date.now()): Prom
     timer = {
       id: snapshot.kind === 'local' ? snapshot.id : snapshot.timer.id,
       kind: 'timer', title: description || scope.name || t('timer.untitled'),
-      detail: description && scope.name ? scope.name : t(timerStatus(snapshot) === 'Running' ? 'timer.running' : 'timer.paused'),
+      // Empty unless the title is the description: the widget adds the running / paused state itself.
+      detail: description && scope.name ? scope.name : '',
       color: scope.color, running: timerStatus(snapshot) === 'Running', elapsedSeconds: elapsedSeconds(snapshot, now), remainingSeconds: null,
     };
   } else if (session) {
