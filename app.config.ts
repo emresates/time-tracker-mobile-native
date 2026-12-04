@@ -13,8 +13,9 @@ const linkPaths = ['/verify-email', '/reset-password'];
 
 // Production builds must point to a real HTTPS API and must use identifiers supplied by the owner.
 if (env === 'production') {
-  const missing = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_IOS_BUNDLE_ID', 'EXPO_PUBLIC_ANDROID_PACKAGE', 'EXPO_PUBLIC_LINK_HOST']
-    .filter(name => !process.env[name]);
+  // The API address may be given as EXPO_PUBLIC_API_URL or EXPO_PUBLIC_API_BASE_URL (the app reads either).
+  const missing = [...(apiUrl ? [] : ['EXPO_PUBLIC_API_URL']), ...['EXPO_PUBLIC_IOS_BUNDLE_ID', 'EXPO_PUBLIC_ANDROID_PACKAGE', 'EXPO_PUBLIC_LINK_HOST']
+    .filter(name => !process.env[name])];
   if (missing.length) throw new Error(`Production build requires: ${missing.join(', ')}`);
   const url = new URL(apiUrl!);
   if (url.protocol !== 'https:' || ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname)) {
