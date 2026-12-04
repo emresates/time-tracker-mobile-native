@@ -4,7 +4,9 @@
 // "now" is the timeline entry's date, so current/next blocks move on without the app running, and running clocks
 // are native SwiftUI timers.
 import { Button, Divider, HStack, Image, Link, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { accessibilityLabel, buttonStyle, font, foregroundStyle, frame, lineLimit, monospacedDigit, opacity, padding, tint, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import {
+  accessibilityLabel, buttonStyle, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, opacity, padding, tint, widgetURL,
+} from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { TodayWidgetProps } from '@/features/widgets/snapshot';
 
@@ -88,17 +90,19 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
     </HStack>
   ) : null;
 
+  // One line that shrinks before it wraps: next to the buttons a small widget is narrow (it broke as "14:0 / 4").
+  const fit = [lineLimit(1), minimumScaleFactor(0.6), layoutPriority(1)];
   const clock = (size: number) => {
     if (!timer) return null;
     if (timer.running && timer.endsAt) {
       return <Text timerInterval={{ lower: new Date(Math.min(now, timer.endsAt)), upper: new Date(timer.endsAt) }} countsDown
-        modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit()]} />;
+        modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), ...fit]} />;
     }
     if (timer.running) {
       return <Text timerInterval={{ lower: new Date(timer.effectiveStart), upper: far(timer.effectiveStart) }} countsDown={false}
-        modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit()]} />;
+        modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), ...fit]} />;
     }
-    return <Text modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(secondary)]}>{timer.staticLabel}</Text>;
+    return <Text modifiers={[font({ size, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(secondary), ...fit]}>{timer.staticLabel}</Text>;
   };
 
   const timerBlock = (titleSize: number, clockSize: number) => timer ? (
@@ -153,27 +157,42 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
     );
   };
 
+  // The running timer's project / category with its color, and its state below (small and medium widgets).
+  const timerTitle = (size: number) => timer ? (
+    <VStack alignment="leading" spacing={1}>
+      <HStack spacing={5}>
+        <Image systemName="circle.fill" color={pick(timer.color)} size={size - 4} />
+        <Text modifiers={[font({ size, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
+      </HStack>
+      <Text modifiers={[font({ size: size - 1 }), foregroundStyle(secondary), lineLimit(1)]}>{timer.running ? timer.detail : `${timer.detail} · ${props.labels.paused}`}</Text>
+    </VStack>
+  ) : null;
+
   // Fill the whole widget, content anchored top-left (stacks otherwise shrink to their content and center).
   const fill = frame({ maxWidth: 10_000, maxHeight: 10_000, alignment: 'topLeading' });
   const openUrl = timer ? (timer.kind === 'pomodoro' ? 'lifetracker://focus' : 'lifetracker://timer') : 'lifetracker://planner?view=day';
 
   if (family === 'systemSmall') {
     return (
-      <VStack alignment="leading" spacing={4} modifiers={[fill, widgetURL(openUrl)]}>
-        {header}
-        {total(26)}
-        <Spacer />
-        {timer ? (
-          <VStack alignment="leading" spacing={2}>
-            <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
-            <HStack spacing={4}>
-              {clock(17)}
-              <Spacer />
-              {controls(24)}
-            </HStack>
-          </VStack>
-        ) : nextLine(14)}
-      </VStack>
+      // While a timer runs it takes the whole widget: one clock, not the timer and today's total side by side.
+      timer ? (
+        <VStack alignment="leading" spacing={4} modifiers={[fill, widgetURL(openUrl)]}>
+          {timerTitle(13)}
+          <Spacer />
+          {clock(28)}
+          <HStack spacing={8}>
+            {controls(28)}
+            <Spacer />
+          </HStack>
+        </VStack>
+      ) : (
+        <VStack alignment="leading" spacing={4} modifiers={[fill, widgetURL(openUrl)]}>
+          {header}
+          {total(26)}
+          <Spacer />
+          {nextLine(14)}
+        </VStack>
+      )
     );
   }
 
@@ -182,16 +201,17 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
       <HStack spacing={14} alignment="top" modifiers={[fill]}>
         <VStack alignment="leading" spacing={4} modifiers={[frame({ width: 132, alignment: 'topLeading' }), widgetURL(openUrl)]}>
           {header}
-          {total(26)}
-          <Text modifiers={[font({ size: 11 }), foregroundStyle(secondary)]}>{`${props.labels.planned} ${props.plannedLabel}`}</Text>
-          <Spacer />
           {timer ? (
-            <VStack alignment="leading" spacing={3}>
-              <Text modifiers={[font({ size: 12, weight: 'semibold' }), lineLimit(1)]}>{timer.title}</Text>
-              {clock(17)}
+            <VStack alignment="leading" spacing={4}>
+              {timerTitle(12)}
+              <Spacer />
+              {clock(24)}
               {controls(24)}
             </VStack>
-          ) : (
+          ) : total(26)}
+          {timer ? null : <Text modifiers={[font({ size: 11 }), foregroundStyle(secondary)]}>{`${props.labels.planned} ${props.plannedLabel}`}</Text>}
+          <Spacer />
+          {timer ? null : (
             <Link destination="lifetracker://timer/start">
               <HStack spacing={4}>
                 <Image systemName="play.circle.fill" color={accent} size={16} />

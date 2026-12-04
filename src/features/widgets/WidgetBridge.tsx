@@ -96,6 +96,13 @@ export async function gatherWidgetInput(ownerId: string, now = Date.now()): Prom
   const weekStart = zonedTimeToInstant(addDaysToDayKey(todayKey, -back), 0, zone);
   const entries = await listTimeEntries(ownerId, { from: new Date(weekStart), until: new Date(now) });
   const projects = new Map((await listEntities(ownerId, 'Project')).map(project => [project.id, project]));
+  const categories = new Map((await listEntities(ownerId, 'Category')).map(category => [category.id, category]));
+  // What the timer tracks: its project, else its category (so the widget never just says "Time tracking").
+  const scopeOf = (activity: { projectId?: string | null; categoryId?: string | null }) => {
+    const project = activity.projectId ? projects.get(activity.projectId) : undefined;
+    const category = activity.categoryId ? categories.get(activity.categoryId) : undefined;
+    return { name: project?.data.name ?? category?.data.name ?? null, color: color(project?.data.color ?? category?.data.color) };
+  };
   const byProject = new Map<string, number>();
   let weekSeconds = 0;
   let todaySeconds = 0;
@@ -115,17 +122,18 @@ export async function gatherWidgetInput(ownerId: string, now = Date.now()): Prom
   const timerStates: NonNullable<WidgetInput['timerStates']> = [];
   if (snapshot && isActive(snapshot)) {
     const activity = timerActivity(snapshot);
-    const project = activity.projectId ? projects.get(activity.projectId) : undefined;
+    const scope = scopeOf(activity);
+    const description = activity.description?.trim();
     timer = {
       id: snapshot.kind === 'local' ? snapshot.id : snapshot.timer.id,
-      kind: 'timer', title: activity.description?.trim() || project?.data.name || t('timer.untitled'),
-      detail: project && activity.description?.trim() ? project.data.name : t(timerStatus(snapshot) === 'Running' ? 'timer.running' : 'timer.paused'),
-      color: color(project?.data.color), running: timerStatus(snapshot) === 'Running', elapsedSeconds: elapsedSeconds(snapshot, now), remainingSeconds: null,
+      kind: 'timer', title: description || scope.name || t('timer.untitled'),
+      detail: description && scope.name ? scope.name : t(timerStatus(snapshot) === 'Running' ? 'timer.running' : 'timer.paused'),
+      color: scope.color, running: timerStatus(snapshot) === 'Running', elapsedSeconds: elapsedSeconds(snapshot, now), remainingSeconds: null,
     };
   } else if (session) {
-    const project = session.activity.projectId ? projects.get(session.activity.projectId) : undefined;
-    const title = session.activity.description?.trim() || project?.data.name || t('focus.pomodoro');
-    timer = pomodoroInput(session, now, title, color(project?.data.color), t);
+    const scope = scopeOf(session.activity);
+    const title = session.activity.description?.trim() || scope.name || t('focus.pomodoro');
+    timer = pomodoroInput(session, now, title, scope.color, t);
     let added = 0;
     let current = session;
     for (const transition of upcomingTransitions(session, 12)) {
@@ -134,7 +142,7 @@ export async function gatherWidgetInput(ownerId: string, now = Date.now()): Prom
       added += step.records.filter(record => record.end > dayStart && record.end <= tomorrowStart)
         .reduce((sum, record) => sum + (record.end - record.start) / 1000, 0);
       current = step.session;
-      timerStates.push({ at: transition.at, timer: pomodoroInput(current, transition.at, title, color(project?.data.color), t), addedSeconds: transition.at < tomorrowStart ? added : 0 });
+      timerStates.push({ at: transition.at, timer: pomodoroInput(current, transition.at, title, scope.color, t), addedSeconds: transition.at < tomorrowStart ? added : 0 });
     }
   }
 

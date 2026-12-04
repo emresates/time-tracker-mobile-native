@@ -59,6 +59,21 @@ export const en = {
       timer_fixed: 'Timer entries keep their recorded times. Add a manual entry to correct the interval.',
     },
   },
+  whatsNew: {
+    title: 'What’s new', heading: 'What’s new in Timelance', version: 'Version {{version}}', continue: 'Continue',
+    items: {
+      siri: { title: 'Siri and Shortcuts', body: 'Say “Start a timer in Timelance”, or start a project by name. You can also build automations in Shortcuts.' },
+      controlCenter: { title: 'Control Center', body: 'Start and stop the timer from Control Center, the Lock Screen or the Action button. Edit Control Center → Add a Control → Timelance.' },
+      recap: { title: 'Your week', body: 'Every week, see where your time went, your best day and how it compares with last week.' },
+      calendar: { title: 'Calendar integration', body: 'Your calendar events in the planner; turn meetings into entries with one tap.' },
+      goals: { title: 'Goals and streaks', body: 'Set daily and weekly time goals and grow your streak.' },
+    },
+  },
+  shortcuts: {
+    started: 'Timer started', startedNamed: '{{name}} started', stopped: 'Timer stopped, entry saved',
+    alreadyRunning: 'The timer is already running', notRunning: 'No timer is running',
+    focusActive: 'A Pomodoro is running; finish it first',
+  },
   welcome: {
     slogan: 'Track your time, plan your day, see where it goes.',
     slidesA11y: 'Introduction, page {{current}} of {{total}}',

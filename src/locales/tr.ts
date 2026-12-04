@@ -61,6 +61,21 @@ export const tr: Translations = {
       timer_fixed: 'Kronometre kayıtlarının saatleri sabittir. Aralığı düzeltmek için manuel kayıt ekle.',
     },
   },
+  whatsNew: {
+    title: 'Yenilikler', heading: 'Timelance’te neler yeni', version: 'Sürüm {{version}}', continue: 'Devam et',
+    items: {
+      siri: { title: 'Siri ve Kestirmeler', body: '“Timelance kronometresini başlat” de ya da bir projeyi adıyla başlat. Kestirmeler’de otomasyon da kurabilirsin.' },
+      controlCenter: { title: 'Denetim Merkezi', body: 'Kronometreyi Denetim Merkezi’nden, kilit ekranından ya da Eylem düğmesinden başlat ve durdur. Denetim Merkezi’ni düzenle → Denetim ekle → Timelance.' },
+      recap: { title: 'Haftan', body: 'Her hafta zamanının özetini, en verimli gününü ve geçen haftayla kıyasını gör.' },
+      calendar: { title: 'Takvim entegrasyonu', body: 'Takvim etkinliklerin planlayıcıda; toplantıları tek dokunuşla kayda çevir.' },
+      goals: { title: 'Hedefler ve seriler', body: 'Günlük ve haftalık süre hedefleri koy, serini büyüt.' },
+    },
+  },
+  shortcuts: {
+    started: 'Kronometre başladı', startedNamed: '{{name}} başladı', stopped: 'Kronometre durdu, kayıt saklandı',
+    alreadyRunning: 'Kronometre zaten çalışıyor', notRunning: 'Çalışan bir kronometre yok',
+    focusActive: 'Bir Pomodoro sürüyor; önce onu bitir',
+  },
   welcome: {
     slogan: 'Zamanını takip et, gününü planla, nereye gittiğini gör.',
     slidesA11y: 'Tanıtım, sayfa {{current}} / {{total}}',

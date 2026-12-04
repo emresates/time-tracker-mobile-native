@@ -79,6 +79,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-calendar', {
       calendarPermission: 'Timelance shows your calendar events in the planner and turns them into time entries. Events stay on your device.',
     }],
+    // Siri, Shortcuts and the Control Center control. Must stay above 'expo-widgets' (it patches that plugin's files).
+    './plugins/withTimelanceShortcuts.js',
     // Live Activity for the running timer (Lock Screen + Dynamic Island). Needs a development build; Expo Go skips it.
     ['expo-widgets', {
       groupIdentifier: `group.${bundleId}`,

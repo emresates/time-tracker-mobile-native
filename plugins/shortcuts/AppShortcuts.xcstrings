@@ -1,0 +1,66 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Start ${project} in ${applicationName}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} ile ${project} başlat"
+          }
+        }
+      }
+    },
+    "Track ${project} in ${applicationName}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} ile ${project} takibini başlat"
+          }
+        }
+      }
+    },
+    "Start a timer in ${applicationName}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} kronometresini başlat"
+          }
+        }
+      }
+    },
+    "Start tracking in ${applicationName}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} ile takibe başla"
+          }
+        }
+      }
+    },
+    "Stop the timer in ${applicationName}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} kronometresini durdur"
+          }
+        }
+      }
+    },
+    "Stop tracking in ${applicationName}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName} takibini durdur"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -1,0 +1,86 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Start or stop timer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kronometreyi başlat veya durdur"
+          }
+        }
+      }
+    },
+    "Stops the running timer, or starts one with your last activity.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışan kronometreyi durdurur ya da son etkinliğinle yenisini başlatır."
+          }
+        }
+      }
+    },
+    "Project": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proje"
+          }
+        }
+      }
+    },
+    "Start timer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kronometreyi başlat"
+          }
+        }
+      }
+    },
+    "Starts the timer for a project, or with your last activity.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kronometreyi bir proje için ya da son etkinliğinle başlatır."
+          }
+        }
+      }
+    },
+    "Start timer for ${project}": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${project} için kronometreyi başlat"
+          }
+        }
+      }
+    },
+    "Stop timer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kronometreyi durdur"
+          }
+        }
+      }
+    },
+    "Stops the running timer and saves the entry.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışan kronometreyi durdurur ve kaydı saklar."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

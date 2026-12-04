@@ -1,6 +1,7 @@
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
-import { Database, FileText, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { Database, FileText, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ import { legalUrl, openLegal } from '@/utils/legal';
 
 export default function AboutSettings() {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const signedIn = useSession(state => state.status === 'signedIn');
   let apiHost = '—';
   try { apiHost = new URL(getApiBaseUrl()).host; } catch { /* misconfigured build: shown as a dash */ }
@@ -31,6 +33,11 @@ export default function AboutSettings() {
         <AppListItem title={t('settings.about.environment')} value={environment} />
         {signedIn ? <AppListItem title={t('settings.about.server')} value={apiHost} /> : null}
       </AppListGroup>
+      {signedIn ? (
+        <AppListGroup>
+          <AppListItem icon={Sparkles} title={t('whatsNew.title')} onPress={() => router.push('/whats-new')} />
+        </AppListGroup>
+      ) : null}
       {legalUrl('privacy') ? (
         <AppListGroup>
           <AppListItem icon={ShieldCheck} title={t('auth.legal.privacy')} onPress={() => openLegal('privacy', i18n.language)} />
