@@ -23,6 +23,7 @@ import { bootLocal, prepareAccount } from '@/providers/boot';
 import { useSession } from '@/services/api/session';
 import { onReconnect } from '@/services/network';
 import { onTimerChangedFromSync, startSyncTriggers, synchronize } from '@/services/sync/engine';
+import { noteAppUse } from '@/features/review/prompt';
 import { usePreferences } from '@/stores/preferences';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -34,6 +35,7 @@ export default function RootLayout() {
     void bootLocal().finally(() => {
       setBooted(true);
       void SplashScreen.hideAsync().catch(() => undefined);
+      void noteAppUse().catch(() => undefined);
     });
   }, []);
   const language = usePreferences(state => state.language);

@@ -64,6 +64,8 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
   const eventRange = useMemo(() => {
     if (view === 'week') { const first = startOfWeek(anchor, { weekStartsOn }); return { from: first, to: addDays(first, 7) }; }
     if (view === 'agenda') return { from: anchor, to: addDays(anchor, AGENDA_DAYS) };
+    // The month grid always shows 6 weeks from the week of the 1st.
+    if (view === 'month') { const first = startOfWeek(startOfMonth(anchor), { weekStartsOn }); return { from: first, to: addDays(first, 42) }; }
     return { from: anchor, to: addDays(anchor, 1) };
   }, [view, anchor, weekStartsOn]);
   const calendarEvents = useCalendarEvents(eventRange.from, eventRange.to);
@@ -161,7 +163,7 @@ function PlannerScreen({ initial, initialView }: { initial: Date; initialView: P
             events={calendarEvents} onOpenEvent={openEvent} />
         ) : view === 'month' ? (
           <ScrollView contentContainerStyle={{ paddingVertical: 12, paddingBottom: 80 }}>
-            <MonthView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} entries={entries.data ?? []}
+            <MonthView anchor={anchor} weekStartsOn={weekStartsOn} items={items.data ?? []} entries={entries.data ?? []} events={calendarEvents}
               onSelectDay={day => { setAnchor(day); setView('day'); }} onDayActions={setActionsDay} />
           </ScrollView>
         ) : (

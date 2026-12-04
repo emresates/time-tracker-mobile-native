@@ -160,11 +160,18 @@ export function WeekView({ anchor, weekStartsOn, items, onOpen, onCreate, onSele
   );
 }
 
+/** A calendar event in the month grid: a ring in the calendar's color, so it reads apart from the filled plan dots. */
+function EventRing({ color }: { color: string }) {
+  return <View style={{ width: 6, height: 6, borderRadius: 3, borderWidth: 1.5, borderColor: color }} />;
+}
+
 const absoluteFill = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
-export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, onDayActions }: {
+export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, onDayActions, events = [] }: {
   anchor: Date; weekStartsOn: WeekStart; items: PlannerItem[]; entries: TimeEntry[]; onSelectDay: (day: Date) => void;
   onDayActions?: (day: Date) => void;
+  /** Device calendar events of the visible grid (Premium calendar integration), shown as rings next to the plan dots. */
+  events?: CalendarEvent[];
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -176,6 +183,10 @@ export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, o
     return map;
   }, [items]);
   const tracked = useMemo(() => new Map(days.map(day => [dayKey(day), totalIn(entries, day, addDays(day, 1))])), [entries, days]);
+  const eventsByDay = useMemo(() => new Map(days.map(day => {
+    const onDay = eventsOnDay(events, day.getTime(), addDays(day, 1).getTime());
+    return [dayKey(day), [...onDay.allDay, ...onDay.timed]] as const;
+  })), [events, days]);
   const max = Math.max(3600, ...tracked.values());
   const today = new Date();
   return (
@@ -191,11 +202,13 @@ export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, o
             const key = dayKey(day);
             const plans = byDay.get(key) ?? [];
             const seconds = tracked.get(key) ?? 0;
+            const dayEvents = eventsByDay.get(key) ?? [];
             const inMonth = isSameMonth(day, anchor);
             const isToday = isSameDay(day, today);
             return (
               <Pressable key={key} accessibilityRole="button"
-                accessibilityLabel={`${formatDate(day, 'long')}, ${t('planner.monthCell', { count: plans.length, tracked: formatDuration(seconds) })}`}
+                accessibilityLabel={[formatDate(day, 'long'), t('planner.monthCell', { count: plans.length, tracked: formatDuration(seconds) }),
+                  dayEvents.length ? t('planner.monthEvents', { count: dayEvents.length }) : null].filter(Boolean).join(', ')}
                 onPress={() => onSelectDay(day)}
                 onLongPress={onDayActions ? () => { haptics.impact(); onDayActions(day); } : undefined} accessibilityHint={onDayActions ? t('planner.dayActionsHint') : undefined}
                 style={({ pressed }) => ({
@@ -207,6 +220,11 @@ export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, o
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2 }}>
                   {plans.slice(0, 4).map(plan => <ColorDot key={plan.id} color={theme.entityColor(plan.color)} size={6} />)}
                 </View>
+                {dayEvents.length ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2 }}>
+                    {dayEvents.slice(0, 4).map(event => <EventRing key={event.key} color={event.color} />)}
+                  </View>
+                ) : null}
                 <View style={{ flex: 1 }} />
                 {seconds > 0 ? (
                   <View style={{ height: 3, borderRadius: 2, backgroundColor: theme.colors.surfaceSecondary, overflow: 'hidden' }}>
@@ -221,6 +239,9 @@ export function MonthView({ anchor, weekStartsOn, items, entries, onSelectDay, o
       <View style={{ flexDirection: 'row', gap: 16, paddingTop: 8, paddingHorizontal: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ColorDot color={theme.colors.textSecondary} size={6} /><AppText variant="caption" tone="secondary">{t('planner.legendPlanned')}</AppText></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: theme.chart[0] }} /><AppText variant="caption" tone="secondary">{t('planner.legendTracked')}</AppText></View>
+        {events.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><EventRing color={theme.colors.textSecondary} /><AppText variant="caption" tone="secondary">{t('planner.legendEvents')}</AppText></View>
+        ) : null}
       </View>
     </View>
   );

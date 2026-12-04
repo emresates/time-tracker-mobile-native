@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
 import { Check, ChevronRight, Flame, Plus, Target } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { AppProgressBar, AppText } from '@/components/ui';
 import { useLookups } from '@/features/data/lookups';
 import { usePremiumGate } from '@/features/premium/gate';
+import { maybeAskForReview } from '@/features/review/prompt';
 import type { GoalView } from '@/services/api/contracts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatDuration } from '@/utils/format';
@@ -101,6 +103,15 @@ export function GoalsSummary({ limit = 3, hideWhenEmpty = false }: { limit?: num
   const progress = useGoalProgress(goals.data);
   const gate = usePremiumGate();
   const list = goals.data ?? [];
+  // A reached goal or a growing streak is a good moment to ask for a rating (rules in review/policy.ts).
+  const values = [...progress.values()];
+  const goalMet = values.some(item => item.current.met);
+  const streak = Math.max(0, ...values.map(item => item.streak));
+  useEffect(() => {
+    if (!goalMet && streak === 0) return;
+    const timer = setTimeout(() => { void maybeAskForReview({ goalMet, streak }); }, 1500);
+    return () => clearTimeout(timer);
+  }, [goalMet, streak]);
   if (goals.isPending || (hideWhenEmpty && !list.length)) return null;
   return (
     <View style={{ gap: 10 }}>
