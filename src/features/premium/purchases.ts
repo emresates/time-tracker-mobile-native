@@ -116,6 +116,36 @@ export async function loadPlans(): Promise<Partial<Record<PlanPeriod, StorePlan>
   return plans;
 }
 
+/**
+ * Why no plan could be shown, in plain technical terms (RevenueCat error code and message, or what the offering
+ * actually contains). Shown in small print under the "plans unavailable" banner so a misconfigured store or dashboard
+ * can be diagnosed from a TestFlight build. Contains no personal data.
+ */
+export async function diagnosePlans(error: unknown): Promise<string> {
+  if (error) {
+    const value = error as { code?: unknown; readableErrorCode?: unknown; message?: unknown; underlyingErrorMessage?: unknown };
+    return [value.code, value.readableErrorCode, value.message, value.underlyingErrorMessage]
+      .filter(part => part !== undefined && part !== null && part !== '').map(String).join(' · ') || String(error);
+  }
+  const Purchases = getSdk();
+  if (!Purchases) return 'sdk: not configured';
+  try {
+    const offerings = await Purchases.getOfferings();
+    const all = Object.values(offerings.all);
+    if (!offerings.current) {
+      return all.length
+        ? `no current offering · offerings: ${all.map(item => `${item.identifier}(${item.availablePackages.length})`).join(', ')}`
+        : 'no offerings returned (products could not be fetched from the store, or none are attached to an offering)';
+    }
+    const packages = offerings.current.availablePackages;
+    if (!packages.length) return `offering "${offerings.current.identifier}" has no packages with store products`;
+    return `offering "${offerings.current.identifier}" has no Monthly/Annual package · packages: ${packages
+      .map(item => `${item.packageType}:${item.product.identifier}`).join(', ')}`;
+  } catch (failure) {
+    return diagnosePlans(failure);
+  }
+}
+
 export class PurchaseCancelled extends Error {
   constructor() { super('purchase_cancelled'); }
 }

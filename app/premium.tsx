@@ -9,10 +9,10 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertTriangle } from 'lucide-react-native';
-import { AppBanner, AppIconButton, AppSwitch, AppText, showToast } from '@/components/ui';
+import { AppBanner, AppButton, AppIconButton, AppSwitch, AppText, showToast } from '@/components/ui';
 import { PremiumGradient, premiumGold, premiumGradient } from '@/features/premium/components';
 import { FREE_LIMITS, isPremiumFeature, premiumFeatures, yearlySavings, type PremiumFeature } from '@/features/premium/plan';
-import { loadPlans, manageSubscription, purchase, PurchaseCancelled, restore, storeAvailable, type PlanPeriod, type StorePlan } from '@/features/premium/purchases';
+import { diagnosePlans, loadPlans, manageSubscription, purchase, PurchaseCancelled, restore, storeAvailable, type PlanPeriod, type StorePlan } from '@/features/premium/purchases';
 import { refreshServerPremium, setDevPremium, setStorePremium, usePremium, usePremiumStore } from '@/features/premium/state';
 import { useTheme } from '@/theme/ThemeProvider';
 import { errorMessage } from '@/utils/errors';
@@ -52,6 +52,12 @@ export default function Paywall() {
     queryFn: async () => (preview ? samplePlans : loadPlans()),
   });
   const selected = plans.data?.[period] ?? plans.data?.yearly ?? plans.data?.monthly ?? null;
+  // When no plan can be shown, ask the store why (error code, or what the offering contains) and show it in small print.
+  const diagnosis = useQuery({
+    queryKey: ['premium', 'diagnosis', plans.dataUpdatedAt, plans.errorUpdatedAt],
+    enabled: !preview && storeAvailable() && !premium && !plans.isPending && (plans.isError || !selected),
+    queryFn: () => diagnosePlans(plans.error),
+  });
   const savings = plans.data?.monthly && plans.data.yearly ? yearlySavings(plans.data.monthly.price, plans.data.yearly.price) : 0;
   // The feature that opened the paywall leads the list.
   const features = focus ? [focus, ...premiumFeatures.filter(item => item !== focus)] : [...premiumFeatures];
@@ -152,7 +158,11 @@ export default function Paywall() {
               ) : plans.isPending ? (
                 <View style={{ paddingVertical: 24 }}><ActivityIndicator color={colors.primary} /></View>
               ) : plans.isError || !selected ? (
-                <AppBanner icon={AlertTriangle} tone="warning" message={t('premium.plansUnavailable')} />
+                <>
+                  <AppBanner icon={AlertTriangle} tone="warning" message={t('premium.plansUnavailable')} />
+                  {diagnosis.data ? <AppText variant="caption" tone="tertiary" selectable>{diagnosis.data}</AppText> : null}
+                  <AppButton label={t('common.retry')} variant="secondary" onPress={() => { void plans.refetch(); void diagnosis.refetch(); }} />
+                </>
               ) : (
                 <>
                   {plans.data.yearly ? (
