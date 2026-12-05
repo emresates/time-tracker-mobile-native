@@ -7,7 +7,9 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { FormInput } from '@/components/forms/FormInput';
 import { Pressable, type TextInputInstance } from 'react-native';
-import { AppButton, AppEmptyState, AppScreen, AppText, InlineError } from '@/components/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { AppButton, AppEmptyState, AppScreen, AppText, InlineError, showToast } from '@/components/ui';
+import { useProfile } from '@/features/data/hooks';
 import { resetPasswordSchema, verifyEmailSchema } from '@/schemas/auth';
 import { auth } from '@/services/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -32,6 +34,32 @@ export function EmailTokenScreen({ mode }: { mode: 'verify' | 'reset' }) {
   const [visible, setVisible] = useState(false);
   const { colors } = useTheme();
   const passwordRef = useRef<TextInputInstance>(null);
+  const client = useQueryClient();
+  // Signed in with an unverified address: the code screen can send a new email itself.
+  const profile = useProfile();
+  const unverifiedEmail = mode === 'verify' && profile.data && !profile.data.emailVerified ? profile.data.email : null;
+  const [resendError, setResendError] = useState<unknown>(null);
+  const [sending, setSending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+  const resend = async () => {
+    if (!unverifiedEmail) return;
+    setResendError(null);
+    setSending(true);
+    try {
+      await auth.requestVerification(unverifiedEmail);
+      showToast(t('settings.account.verificationSent'), { tone: 'success' });
+      setCooldown(60);
+    } catch (err) {
+      setResendError(err);
+    } finally {
+      setSending(false);
+    }
+  };
   const { control, handleSubmit, formState, setValue } = useForm({
     resolver: zodResolver(mode === 'reset' ? resetPasswordSchema : verifyEmailSchema),
     defaultValues: { token: '', password: '' },
@@ -44,6 +72,8 @@ export function EmailTokenScreen({ mode }: { mode: 'verify' | 'reset' }) {
       if (mode === 'reset') await auth.resetPassword(values.token.trim(), values.password ?? '');
       else await auth.verifyEmail(values.token.trim());
       setDone(true);
+      // The profile's "unverified" badge updates right away.
+      if (mode === 'verify') void client.invalidateQueries({ queryKey: ['profile'] });
     } catch (err) {
       setError(err);
     }
@@ -74,6 +104,14 @@ export function EmailTokenScreen({ mode }: { mode: 'verify' | 'reset' }) {
           ) : null}
           <InlineError error={error} />
           <AppButton label={mode === 'reset' ? t('auth.savePassword') : t('auth.verify')} size="lg" loading={formState.isSubmitting} onPress={() => void submit()} fullWidth />
+          {unverifiedEmail ? (
+            <>
+              <AppText variant="footnote" tone="secondary" align="center">{t('auth.verifySentTo', { email: unverifiedEmail })}</AppText>
+              <AppButton label={cooldown > 0 ? t('auth.resendIn', { seconds: cooldown }) : t('settings.account.resendVerification')} variant="ghost"
+                loading={sending} disabled={cooldown > 0} onPress={() => void resend()} fullWidth />
+              <InlineError error={resendError} />
+            </>
+          ) : null}
         </>
       )}
     </AppScreen>

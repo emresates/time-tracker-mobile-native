@@ -4,6 +4,7 @@
   },
   "build": {
     "development": {
+      "environment": "development",
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
@@ -12,6 +13,7 @@
       }
     },
     "preview": {
+      "environment": "preview",
       "distribution": "internal",
       "channel": "preview",
       "env": {
@@ -19,9 +21,9 @@
       }
     },
     "production": {
+      "environment": "production",
       "channel": "production",
       "autoIncrement": false,
-      "environment": "production",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
         "EXPO_PUBLIC_IOS_BUNDLE_ID": "com.emresates.timelance",
