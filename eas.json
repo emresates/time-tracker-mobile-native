@@ -1,28 +1,38 @@
 {
-  "cli": { "appVersionSource": "local" },
+  "cli": {
+    "appVersionSource": "local"
+  },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
-      "env": { "EXPO_PUBLIC_APP_ENV": "development" }
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development"
+      }
     },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
-      "env": { "EXPO_PUBLIC_APP_ENV": "preview" }
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "preview"
+      }
     },
     "production": {
       "channel": "production",
       "autoIncrement": false,
+      "environment": "production",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
         "EXPO_PUBLIC_IOS_BUNDLE_ID": "com.emresates.timelance",
         "EXPO_PUBLIC_ANDROID_PACKAGE": "com.emresates.timelance",
         "EXPO_PUBLIC_API_URL": "https://timelance.hostless.app",
-        "EXPO_PUBLIC_LINK_HOST": "timelance.hostless.app"
+        "EXPO_PUBLIC_LINK_HOST": "timelance.hostless.app",
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_ZqzIaZrWrrdiVQyORVknHMeOsoh"
       }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {}
+  }
 }
