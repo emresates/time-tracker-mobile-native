@@ -101,7 +101,7 @@ export const en = {
     resetPassword: 'Reset password', resetIntro: "Enter your account email. We'll send a link to choose a new password.",
     sendResetLink: 'Send reset link', resetSentTitle: 'Check your inbox', resetSentBody: 'If an account uses this address, a reset link is on its way.',
     enterResetCode: 'I have a reset code', resetCodeIntro: 'Open the link in the email, or paste the code from it below.',
-    verifyEmail: 'Verify email', verifyIntro: 'Open the link in the email, or paste the code from it below.',
+    verifyEmail: 'Verify email', verifyIntro: 'Open the link in the email, or paste the code from it below.', verifySentTo: 'The verification email goes to {{email}}.', resendIn: 'Resend in {{seconds}}s',
     code: 'Code', verify: 'Verify', savePassword: 'Save password',
     emailVerified: 'Email verified', passwordUpdated: 'Password updated', passwordUpdatedBody: 'Sign in with your new password on all your devices.',
   },

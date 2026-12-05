@@ -103,7 +103,7 @@ export const tr: Translations = {
     resetPassword: 'Parolayı sıfırla', resetIntro: 'Hesabının e-posta adresini gir. Yeni parola belirlemen için bir bağlantı göndereceğiz.',
     sendResetLink: 'Sıfırlama bağlantısı gönder', resetSentTitle: 'Gelen kutunu kontrol et', resetSentBody: 'Bu adresle bir hesap varsa sıfırlama bağlantısı yolda.',
     enterResetCode: 'Sıfırlama kodum var', resetCodeIntro: 'E-postadaki bağlantıyı aç ya da içindeki kodu aşağıya yapıştır.',
-    verifyEmail: 'E-postayı doğrula', verifyIntro: 'E-postadaki bağlantıyı aç ya da içindeki kodu aşağıya yapıştır.',
+    verifyEmail: 'E-postayı doğrula', verifyIntro: 'E-postadaki bağlantıyı aç ya da içindeki kodu aşağıya yapıştır.', verifySentTo: 'Doğrulama e-postası {{email}} adresine gider.', resendIn: '{{seconds}} sn sonra yeniden gönderebilirsin',
     code: 'Kod', verify: 'Doğrula', savePassword: 'Parolayı kaydet',
     emailVerified: 'E-posta doğrulandı', passwordUpdated: 'Parola güncellendi', passwordUpdatedBody: 'Tüm cihazlarında yeni parolanla giriş yap.',
   },

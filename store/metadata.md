@@ -11,9 +11,9 @@ Copy each field into App Store Connect. Limits are Apple's; the counts next to e
 | Primary category | Productivity |
 | Secondary category | Business |
 | Age rating | 4+ (no objectionable content) |
-| Privacy Policy URL | https://time-tracker.hostless.app/privacy |
-| Terms of Use (EULA) | https://time-tracker.hostless.app/terms (add the link at the end of the description, as below) |
-| Support URL | https://time-tracker.hostless.app/support |
+| Privacy Policy URL | https://timelance.hostless.app/privacy |
+| Terms of Use (EULA) | https://timelance.hostless.app/terms (add the link at the end of the description, as below) |
+| Support URL | https://timelance.hostless.app/support |
 | Copyright | 2026 Timelance |
 
 ## Türkçe (tr)
@@ -69,8 +69,8 @@ GİZLİLİK
 Üçüncü taraf analitik ya da reklam yok. Takvim etkinliklerin cihazında kalır. Hesabını ve verilerini istediğin zaman uygulamadan silebilirsin.
 
 Abonelik, mevcut dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir. Aboneliğini App Store hesap ayarlarından yönetebilirsin.
-Kullanım Koşulları: https://time-tracker.hostless.app/terms
-Gizlilik Politikası: https://time-tracker.hostless.app/privacy
+Kullanım Koşulları: https://timelance.hostless.app/terms
+Gizlilik Politikası: https://timelance.hostless.app/privacy
 ```
 
 **Bu sürümdeki yenilikler:**
@@ -129,8 +129,8 @@ PRIVACY
 No third-party analytics or ads. Your calendar events stay on your device. Delete your account and data from the app at any time.
 
 The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage it in your App Store account settings.
-Terms of Use: https://time-tracker.hostless.app/terms
-Privacy Policy: https://time-tracker.hostless.app/privacy
+Terms of Use: https://timelance.hostless.app/terms
+Privacy Policy: https://timelance.hostless.app/privacy
 ```
 
 **What's new:**
