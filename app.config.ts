@@ -50,7 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: bundleId,
     buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
-    supportsTablet: true,
+    supportsTablet: false,
     config: { usesNonExemptEncryption: false },
     // The splash is dark in both modes: light status bar text until the app takes over.
     infoPlist: { UIStatusBarStyle: 'UIStatusBarStyleLightContent' },
