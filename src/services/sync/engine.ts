@@ -18,6 +18,8 @@ export type SyncStore = {
   lastSyncedAt: string | null;
   /** Error code of the last failed run, null when the last run succeeded. */
   lastError: string | null;
+  /** Technical detail of the last failure (HTTP status, server code and message, or the thrown error), for diagnosis. */
+  lastErrorDetail: string | null;
   pending: number;
   conflicts: number;
   failed: number;
@@ -26,8 +28,18 @@ export type SyncStore = {
 };
 
 export const useSync = create<SyncStore>(() => ({
-  running: false, lastSyncedAt: null, lastError: null, pending: 0, conflicts: 0, failed: 0, failures: 0, nextRetryAt: 0,
+  running: false, lastSyncedAt: null, lastError: null, lastErrorDetail: null, pending: 0, conflicts: 0, failed: 0, failures: 0, nextRetryAt: 0,
 }));
+
+/** Short, data-free description of a sync failure: status, code and message only (no payloads, no tokens). */
+function describeFailure(error: unknown) {
+  if (error instanceof ApiError) {
+    const fields = Object.entries(error.fieldErrors).map(([field, messages]) => `${field}: ${messages.join(', ')}`).join('; ');
+    return [error.kind, error.status || null, error.code, error.message, fields].filter(Boolean).join(' · ').slice(0, 400);
+  }
+  if (error instanceof Error) return `${error.name}: ${error.message}`.slice(0, 400);
+  return String(error).slice(0, 400);
+}
 
 export type SyncIndicator = 'synced' | 'syncing' | 'offline' | 'pending' | 'conflict' | 'error';
 export function syncIndicator(state: SyncStore, online: boolean | null): SyncIndicator {
@@ -273,14 +285,14 @@ export function synchronize(options: { force?: boolean } = {}): Promise<void> {
       // Changes made while pulling go out in the same run.
       await push(ownerId, device);
       markServerReachable();
-      useSync.setState({ lastError: null, failures: 0, nextRetryAt: 0 });
+      useSync.setState({ lastError: null, lastErrorDetail: null, failures: 0, nextRetryAt: 0 });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'unknown';
       if (error instanceof ApiError && (error.kind === 'network' || error.kind === 'timeout') && useNetwork.getState().online) markServerUnreachable();
       const failures = useSync.getState().failures + 1;
       const transient = error instanceof ApiError && error.transient;
       // Exponential backoff for automatic retries: 2s, 4s, 8s … capped at 5 minutes.
-      useSync.setState({ lastError: code, failures, nextRetryAt: transient ? Date.now() + Math.min(300_000, 2000 * 2 ** (failures - 1)) : 0 });
+      useSync.setState({ lastError: code, lastErrorDetail: describeFailure(error), failures, nextRetryAt: transient ? Date.now() + Math.min(300_000, 2000 * 2 ** (failures - 1)) : 0 });
     } finally {
       useSync.setState({ running: false });
       await refreshSyncCounts(ownerId).catch(() => undefined);
@@ -319,7 +331,7 @@ export function startSyncTriggers() {
 }
 
 export function resetSyncState() {
-  useSync.setState({ running: false, lastSyncedAt: null, lastError: null, pending: 0, conflicts: 0, failed: 0, failures: 0, nextRetryAt: 0 });
+  useSync.setState({ running: false, lastSyncedAt: null, lastError: null, lastErrorDetail: null, pending: 0, conflicts: 0, failed: 0, failures: 0, nextRetryAt: 0 });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

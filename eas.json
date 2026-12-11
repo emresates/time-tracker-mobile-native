@@ -26,6 +26,7 @@
       "autoIncrement": false,
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
+        "IOS_BUILD_NUMBER": "2",
         "EXPO_PUBLIC_IOS_BUNDLE_ID": "com.emresates.timelance",
         "EXPO_PUBLIC_ANDROID_PACKAGE": "com.emresates.timelance",
         "EXPO_PUBLIC_API_URL": "https://timelance.hostless.app",

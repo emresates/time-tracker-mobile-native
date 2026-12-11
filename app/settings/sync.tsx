@@ -75,6 +75,8 @@ export default function SyncSettings() {
         <AppListItem title={t('settings.sync.pending')} value={formatNumber(sync.pending)} />
         {sync.lastError ? <AppListItem title={t('settings.sync.lastError')} subtitle={syncErrorMessage(sync.lastError, t)} /> : null}
       </AppListGroup>
+      {/* Technical detail of the failure (status, code, message), selectable so it can be copied for support. */}
+      {sync.lastError && sync.lastErrorDetail ? <AppText variant="caption" tone="tertiary" selectable>{sync.lastErrorDetail}</AppText> : null}
       <AppButton label={t('settings.sync.syncNow')} icon={RefreshCw} loading={sync.running} disabled={online === false}
         onPress={() => void synchronize({ force: true })} fullWidth />
 
