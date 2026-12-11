@@ -104,7 +104,7 @@ export default function Onboarding() {
             <View key={index} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? colors.primary : colors.surfaceSecondary }} />
           ))}
         </View>
-        {step < total - 1 ? <AppLink label={t('onboarding.skip')} tone="secondary" role="button" onPress={() => void finish(false)} /> : null}
+        {step < total - 1 ? <AppLink label={t('onboarding.skip')} tone="secondary" role="button" onPress={() => step < 3 ? setStep(3) : void finish(false)} /> : null}
       </View>
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: spacing.xxl, gap: spacing.xl }}>
         {step < 3 ? (
